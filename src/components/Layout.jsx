@@ -1,0 +1,211 @@
+import { Suspense, useMemo, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { hasPermission, hasRole, useAuth } from "@/features/auth/AuthContext";
+import LiveSync from "@/features/auth/LiveSync";
+import { NAV_SECTIONS } from "@/app/routes";
+import LoadingSpinner from "./LoadingSpinner";
+import RouteErrorBoundary from "./RouteErrorBoundary";
+import { Menu, X, UserPlus, ChevronRight, LogOut } from "lucide-react";
+
+/**
+ * Filter the nav by what the user is actually allowed to see:
+ *   - `minRole` on an entry → gated by role tier (Track 1).
+ *   - `permission` on an entry → gated by the group's permission set (Track 3).
+ *   - no gate → always visible to any authenticated user.
+ *
+ * A section with zero visible items is dropped from the sidebar entirely so
+ * empty section headers don't render.
+ */
+function visibleSections(sections, user) {
+  if (!user) return [];
+  return sections
+    .map((section) => {
+      const items = section.items.filter((item) => {
+        if (item.minRole && !hasRole(user.role, item.minRole)) return false;
+        if (item.permission && !hasPermission(user, item.permission)) return false;
+        return true;
+      });
+      return { ...section, items };
+    })
+    .filter((section) => section.items.length > 0);
+}
+
+export default function Layout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Presentational only — controls the off-canvas drawer below the lg breakpoint.
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const sections = useMemo(() => visibleSections(NAV_SECTIONS, user), [user]);
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
+  const closeSidebar = () => setSidebarOpen(false);
+
+  return (
+    <div className="flex h-screen bg-primary-50">
+      {/* Live-sync: refetches on-screen data when the DB advances (SSE). */}
+      <LiveSync />
+      {/* Backdrop — mobile only, closes the drawer on tap */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-gray-900/50 backdrop-blur-sm lg:hidden"
+          onClick={closeSidebar}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar — off-canvas drawer under lg, static column at lg+ */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-gradient-to-b from-primary-700 to-primary-900 flex flex-col shadow-xl flex-shrink-0 transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        {/* Brand */}
+        <div className="px-6 py-5 border-b border-white/10">
+          <div className="flex items-center gap-3">
+            {/* The lockup already carries the wordmark, so no text logotype
+                beside it. White artwork — only safe on this dark rail.
+                logo-wordmark.png is image.png with its transparent padding
+                trimmed; the raw file is 60% empty vertically and renders tiny. */}
+            <div className="min-w-0">
+              <img
+                src="/logo-wordmark.png"
+                alt="QuickMoney"
+                className="h-9 w-auto max-w-full object-contain object-left"
+              />
+              <p className="text-[11px] text-primary-300/70 font-medium mt-2">Analytics Platform</p>
+            </div>
+            <button
+              onClick={closeSidebar}
+              className="ml-auto p-1.5 rounded-lg hover:bg-white/10 text-primary-300/60 hover:text-white transition-colors lg:hidden"
+              aria-label="Close navigation"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto scrollbar-thin">
+          {sections.map((section) => (
+            <div key={section.label}>
+              <p className="px-3 mb-2 mt-3 text-[10px] font-semibold text-primary-300/50 uppercase tracking-widest">
+                {section.label}
+              </p>
+              {section.items.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end={item.end}
+                  onMouseEnter={() => item.Component.preload?.()}
+                  onFocus={() => item.Component.preload?.()}
+                  onClick={closeSidebar}
+                  className={({ isActive }) =>
+                    `group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
+                      isActive
+                        ? "bg-white/15 text-white shadow-sm"
+                        : "text-primary-200/70 hover:bg-white/8 hover:text-white"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <item.icon
+                        className={`w-[18px] h-[18px] flex-shrink-0 ${
+                          isActive ? "text-white" : "text-primary-300/60 group-hover:text-primary-200"
+                        }`}
+                      />
+                      <span className="flex-1">{item.label}</span>
+                      {item.isNew && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-accent-500 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-sm">
+                          <span className="relative flex h-1.5 w-1.5">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+                            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
+                          </span>
+                          New
+                        </span>
+                      )}
+                      {isActive &&<ChevronRight className="w-3.5 h-3.5 text-accent-400" />}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+              {section.label !== "Affiliate Portal" && <div className="my-3 border-t border-white/8" />}
+            </div>
+          ))}
+        </nav>
+
+        {/* Footer */}
+        <div className="px-4 py-4 border-t border-white/10">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
+                <UserPlus className="w-3.5 h-3.5 text-primary-300/60" />
+              </div>
+              <div className="flex flex-col leading-tight">
+                <span className="text-xs text-primary-200/70 font-medium">{user?.username}</span>
+                {user?.role && (
+                  <span className="text-[10px] uppercase tracking-wider text-primary-300/50">
+                    {user.role}
+                  </span>
+                )}
+              </div>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-primary-300/50 hover:text-white transition-colors"
+              title="Logout"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-[10px] text-primary-300/40 font-medium">Analysis Dashboard</p>
+          {/* <p className="text-[10px] text-primary-300/30 mt-0.5">QM_PROD_SLAVE_DB</p> */}
+        </div>
+      </aside>
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        {/* Mobile top bar — hidden once the sidebar becomes static at lg */}
+        <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200 shadow-sm flex-shrink-0">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="p-2 -ml-1 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors"
+            aria-label="Open navigation"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2 min-w-0">
+            {/* This bar is white and the lockup is white artwork, so it sits on
+                a brand-navy chip rather than disappearing into the background. */}
+            <span className="flex items-center rounded-lg bg-primary-800 px-2 py-1 flex-shrink-0">
+              <img src="/logo-wordmark.png" alt="QuickMoney" className="h-6 w-auto" />
+            </span>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="ml-auto p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+            aria-label="Logout"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </header>
+
+        <main className="flex-1 overflow-auto min-h-0">
+          <div className="p-4 sm:p-6 lg:p-6 xl:p-8 max-w-[1600px] w-full ">
+            <RouteErrorBoundary resetKey={pathname}>
+              <Suspense fallback={<LoadingSpinner />}>
+                <Outlet />
+              </Suspense>
+            </RouteErrorBoundary>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
