@@ -5,28 +5,14 @@ import {
   Receipt,
   TrendingUp,
 } from "lucide-react";
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import useGlobalFilters from "@/hooks/useGlobalFilters";
 import FilterBar from "@/components/FilterBar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
-import { TOOLTIP_STYLE } from "@/constants/charts";
-import {
-  formatCurrency,
-  formatNumber,
-  fmtCompact,
-  fmtPct,
-} from "@/lib/format";
+import { KpiCard } from "@/features/intel/components/KpiGrid";
+import SectionTable from "@/features/intel/components/SectionTable";
+import SectionChart from "@/features/intel/components/SectionChart";
 import { useExecutiveOverview } from "../api";
 
 const GROUP_ICON = {
@@ -35,25 +21,6 @@ const GROUP_ICON = {
   "Volume & conversion": TrendingUp,
   Money: IndianRupee,
 };
-
-/** Render a KPI value using the backend's `fmt` hint. `text` values arrive
- *  already formatted server-side (e.g. "123 | 45") and are passed through. */
-function renderValue(kpi) {
-  if (kpi.value === null || kpi.value === undefined) {
-    return <span className="text-gray-400">—</span>;
-  }
-  switch (kpi.fmt) {
-    case "inr":
-      return formatCurrency(Number(kpi.value));
-    case "pct":
-      return fmtPct(Number(kpi.value));
-    case "text":
-      return kpi.value;
-    case "int":
-    default:
-      return formatNumber(Number(kpi.value));
-  }
-}
 
 function groupKpis(kpis) {
   const groups = [];
@@ -68,152 +35,18 @@ function groupKpis(kpis) {
   return groups;
 }
 
-function KpiCard({ kpi }) {
-  const pending = kpi.pending;
-  return (
-    <div
-      className={`card p-4 ${pending ? "border-dashed border-gray-300 bg-gray-50/60" : ""}`}
-      title={pending ? "Pending: source not yet migrated to the revamp backend" : undefined}
-    >
-      <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">
-        {kpi.label}
-        {pending && (
-          <span className="ml-1 text-[9px] font-bold text-amber-600">PENDING</span>
-        )}
-      </p>
-      <p
-        className={`text-2xl font-extrabold mt-1 ${
-          pending ? "text-gray-400" : "text-gray-900"
-        }`}
-      >
-        {renderValue(kpi)}
-      </p>
-      {kpi.note && <p className="text-[11px] text-gray-500 mt-1">{kpi.note}</p>}
-    </div>
-  );
-}
-
-function fmtCell(value, fmt) {
-  if (value === null || value === undefined) return "—";
-  if (fmt === "inr") return fmtCompact(Number(value));
-  if (fmt === "pct") return fmtPct(Number(value));
-  if (fmt === "int") return formatNumber(Number(value));
-  return value;
-}
-
-function SectionTable({ section }) {
-  const cols = section.columns ?? [];
-  const rows = section.rows ?? [];
-  return (
-    <div className="card overflow-hidden">
-      <div className="px-5 py-3 border-b border-gray-100">
-        <span className="text-sm font-semibold text-gray-700">{section.title}</span>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead>
-            <tr className="bg-gray-50 border-b border-gray-100">
-              {cols.map((c) => (
-                <th
-                  key={c.key}
-                  className={`px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide ${
-                    c.fmt === "text" ? "text-left" : "text-right"
-                  }`}
-                >
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr
-                key={i}
-                className={`${row.total ? "bg-primary-50 font-semibold" : i % 2 ? "bg-gray-50/50" : "bg-white"}`}
-              >
-                {cols.map((c) => (
-                  <td
-                    key={c.key}
-                    className={`px-5 py-3 ${
-                      c.fmt === "text"
-                        ? "text-left text-gray-700"
-                        : "text-right font-medium text-gray-800"
-                    }`}
-                  >
-                    {fmtCell(row[c.key], c.fmt)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {section.note && (
-        <div className="px-5 py-2.5 border-t border-gray-100 text-xs text-gray-400">
-          {section.note}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const LINE_COLORS = ["#00457F", "#C24D05", "#9A3D08"];
-
-function SectionLines({ section }) {
-  const rows = section.rows ?? [];
-  const series = section.series ?? [];
-  const x = section.x ?? "date";
-  return (
-    <div className="card">
-      <div className="px-5 py-3 border-b border-gray-100">
-        <span className="text-sm font-semibold text-gray-700">{section.title}</span>
-      </div>
-      <div className="p-4">
-        <ResponsiveContainer width="100%" height={320}>
-          <LineChart data={rows} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-            <XAxis
-              dataKey={x}
-              tick={{ fontSize: 11, fill: "#94a3b8" }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              tick={{ fontSize: 11, fill: "#94a3b8" }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v) => formatNumber(v)}
-            />
-            <Tooltip {...TOOLTIP_STYLE} formatter={(v, name) => [formatNumber(v), name]} />
-            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            {series.map(([key, label], i) => (
-              <Line
-                key={key}
-                type="monotone"
-                dataKey={key}
-                name={label}
-                stroke={LINE_COLORS[i % LINE_COLORS.length]}
-                strokeWidth={2.5}
-                dot={{ r: 3 }}
-              />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-function renderSection(section) {
-  if (section.type === "lines") return <SectionLines key={section.title} section={section} />;
-  return <SectionTable key={section.title} section={section} />;
+function renderSection(section, idx) {
+  if (section.type === "lines" || section.type === "bars") {
+    return <SectionChart key={section.title || idx} section={section} />;
+  }
+  return <SectionTable key={section.title || idx} section={section} />;
 }
 
 /** Pretty-print the data-freshness ISO timestamp as "11-Nov-2026 18:25 IST". */
 function freshnessLabel(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
+  if (Number.isNaN(d.getTime())) return String(iso);
   return `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} IST`;
 }
 
@@ -293,8 +126,8 @@ export default function ExecutiveOverviewPage() {
                 </h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {items.map((kpi) => (
-                  <KpiCard key={kpi.label} kpi={kpi} />
+                {items.map((kpi, idx) => (
+                  <KpiCard key={kpi.label || idx} kpi={kpi} />
                 ))}
               </div>
             </section>

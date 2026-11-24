@@ -1,0 +1,208 @@
+import { useMemo } from "react";
+import { useLocation } from "react-router-dom";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner";
+import ErrorState from "@/components/ErrorState";
+import LiveBadge from "@/components/LiveBadge";
+import { INTEL_PAGES_BY_KEY, INTEL_PAGES_BY_PATH } from "../pages";
+import { useIntelMeta, useIntelPage } from "../api";
+import useIntelFilters from "../hooks/useIntelFilters";
+import IntelFilterBar from "../components/IntelFilterBar";
+import PageBar from "../components/PageBar";
+import NeedsPanel from "../components/NeedsPanel";
+import KpiGrid from "../components/KpiGrid";
+import SectionTable from "../components/SectionTable";
+import SectionChart from "../components/SectionChart";
+import ExportButton from "../components/ExportButton";
+
+function freshnessLabel(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return `${d.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })} ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} IST`;
+}
+
+export default function IntelPage({ pageKey: propKey }) {
+  const { pathname } = useLocation();
+  const pageConfig =
+    INTEL_PAGES_BY_PATH[pathname] ||
+    INTEL_PAGES_BY_KEY[propKey] || {
+      key: "overview",
+      label: "Lending Intelligence",
+      question: "",
+    };
+
+  const pageKey = pageConfig.key || propKey || "overview";
+
+  const metaQuery = useIntelMeta();
+  const filters = useIntelFilters(pageKey, metaQuery.data);
+  const pageQuery = useIntelPage(pageKey, filters.apiParams);
+
+  // Active filters summary string for RowTooltip
+  const activeFiltersText = useMemo(() => {
+    const parts = [
+      filters.from === filters.to ? filters.from : `${filters.from} → ${filters.to}`,
+    ];
+    if (filters.channel) parts.push(`Channel: ${filters.channel}`);
+    if (filters.lf) {
+      parts.push(`Lender: ${filters.lf === "none" ? "None" : filters.lf.split(" ")[0]}`);
+    }
+    for (const [k, v] of Object.entries(filters.pageParams)) {
+      if (v && k !== "page" && k !== "q") {
+        parts.push(`${k}: ${v}`);
+      }
+    }
+    return parts.join(" · ");
+  }, [filters.from, filters.to, filters.channel, filters.lf, filters.pageParams]);
+
+  // Check for 503 "rollup not ready" response
+  const is503NotReady =
+    pageQuery.error?.response?.status === 503 ||
+    (typeof pageQuery.error?.response?.data?.detail === "string" &&
+      pageQuery.error.response.data.detail.toLowerCase().includes("not ready"));
+
+  const errorDetail =
+    pageQuery.error?.response?.data?.detail || pageQuery.error?.message;
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="page-title">{pageConfig.label}</h1>
+          {pageConfig.question && (
+            <p className="text-sm text-gray-500 mt-1">{pageConfig.question}</p>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <ExportButton pageKey={pageKey} params={filters.apiParams} />
+          <LiveBadge
+            lastUpdated={pageQuery.lastUpdated}
+            onRefresh={() => {
+              metaQuery.refetch();
+              pageQuery.refetch();
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Global Filter Bar */}
+      <IntelFilterBar
+        filters={filters}
+        meta={metaQuery.data}
+        pageKey={pageKey}
+      />
+
+      {/* Page-Specific Control Bar */}
+      <PageBar
+        pageKey={pageKey}
+        filters={filters}
+        data={pageQuery.data}
+        meta={metaQuery.data}
+      />
+
+      {/* 503 Rollup Not Ready Notice */}
+      {is503NotReady && (
+        <div className="card p-8 border-amber-200 bg-amber-50/50 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-gray-900">
+            Data is being prepared — the analytics rollup is not live or is stale
+          </h3>
+          <p className="text-sm text-gray-600 max-w-xl mx-auto">
+            {typeof errorDetail === "string"
+              ? errorDetail
+              : "The analytics engine is currently processing new journey facts. Please try again in a few moments."}
+          </p>
+          <button
+            type="button"
+            onClick={() => pageQuery.refetch()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition-colors"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Retry Now
+          </button>
+        </div>
+      )}
+
+      {/* Other Errors */}
+      {pageQuery.isError && !is503NotReady && !pageQuery.data && (
+        <ErrorState error={pageQuery.error} onRetry={pageQuery.refetch} />
+      )}
+
+      {/* Loading Spinner */}
+      {pageQuery.isPending && !pageQuery.data && !is503NotReady && (
+        <div className="py-12">
+          <LoadingSpinner />
+        </div>
+      )}
+
+      {/* Main Content */}
+      {pageQuery.data && (
+        <>
+          {/* Freshness Bar */}
+          {pageQuery.data?.meta?.data_until && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Live QuickMoney data to{" "}
+                <b className="text-gray-700 font-semibold">
+                  {freshnessLabel(pageQuery.data.meta.data_until)}
+                </b>
+              </span>
+              {pageQuery.data?.range ? (
+                <>
+                  <span className="text-gray-300">·</span>
+                  <span>
+                    comparing <b>{pageQuery.data.range.current}</b> vs{" "}
+                    <b>{pageQuery.data.range.prior}</b> ({pageQuery.data.range.label})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-gray-300">·</span>
+                  <span>
+                    {filters.basis === "event" ? "event dates" : "signups"}{" "}
+                    <b>{filters.from}</b> → <b>{filters.to}</b>
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Needs Panel */}
+          <NeedsPanel needs={pageQuery.data.needs} />
+
+          {/* KPIs */}
+          <KpiGrid
+            kpis={pageQuery.data.kpis}
+            standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
+          />
+
+          {/* Sections */}
+          <div className="space-y-6">
+            {(pageQuery.data.sections || []).map((section, idx) => {
+              if (section.type === "lines" || section.type === "bars") {
+                return <SectionChart key={idx} section={section} />;
+              }
+              return (
+                <SectionTable
+                  key={idx}
+                  section={section}
+                  pageKey={pageKey}
+                  standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
+                  activeFiltersText={activeFiltersText}
+                  onChannelClick={(ch) => filters.setChannel(ch)}
+                />
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

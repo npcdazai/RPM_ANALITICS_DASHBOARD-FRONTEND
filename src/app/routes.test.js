@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/features/overview/pages/OverviewPage", () => ({ default: () => null }));
 
 const { APP_ROUTES, NAV_SECTIONS, UNLISTED_ROUTES } = await import("./routes");
+const { INTEL_PAGES } = await import("@/features/intel/pages");
 
 describe("route config", () => {
-  it("has unique paths", () => {
+  it("has unique paths across all routes", () => {
     const paths = APP_ROUTES.map((r) => r.path);
     expect(new Set(paths).size).toBe(paths.length);
   });
@@ -19,6 +20,14 @@ describe("route config", () => {
     }
   });
 
+  it("gives every non-admin entry a permission key", () => {
+    for (const item of NAV_SECTIONS.flatMap((s) => s.items)) {
+      if (!item.minRole) {
+        expect(item.permission, item.path).toBeTruthy();
+      }
+    }
+  });
+
   it("can preload every lazy page chunk", () => {
     for (const route of APP_ROUTES.filter((r) => r.path !== "/")) {
       expect(typeof route.Component.preload, route.path).toBe("function");
@@ -26,11 +35,8 @@ describe("route config", () => {
   });
 
   it("keeps the URL-only pages routed", () => {
-    // Asserted by containment, not exact equality: hiding a page from the
-    // sidebar is a deliberate, recurring request, and an exact list turns every
-    // such change into a failing test that says nothing about what broke.
     const paths = UNLISTED_ROUTES.map((r) => r.path);
-    for (const path of ["/utm", "/dropoff", "/credit", "/bre"]) {
+    for (const path of ["/business/executive-overview", "/utm", "/dropoff", "/credit", "/bre"]) {
       expect(paths, path).toContain(path);
     }
   });
@@ -40,5 +46,43 @@ describe("route config", () => {
     for (const route of UNLISTED_ROUTES) {
       expect(navPaths.has(route.path), route.path).toBe(false);
     }
+  });
+
+  it("registers all 25 Intel pages with unique paths and valid permissions", () => {
+    expect(INTEL_PAGES).toHaveLength(25);
+    const intelPaths = INTEL_PAGES.map((p) => p.path);
+    expect(new Set(intelPaths).size).toBe(25);
+
+    const navItemsByPath = Object.fromEntries(
+      NAV_SECTIONS.flatMap((s) => s.items).map((i) => [i.path, i]),
+    );
+
+    for (const intelPage of INTEL_PAGES) {
+      const registered = navItemsByPath[intelPage.path];
+      expect(registered, `Missing route for ${intelPage.path}`).toBeDefined();
+      expect(registered.label).toBe(intelPage.label);
+      expect(registered.permission).toBe(intelPage.permission);
+      expect(registered.permission.startsWith("dash.")).toBe(true);
+      expect(registered.icon).toBe(intelPage.icon);
+      expect(registered.Component).toBeDefined();
+    }
+  });
+
+  it("preserves exact Intel group order in NAV_SECTIONS", () => {
+    const expectedGroups = [
+      "Overview",
+      "Business",
+      "Sources & lenders",
+      "Journey",
+      "Collections",
+      "Money",
+      "Records",
+      "Analytics",
+      "Key Metrics",
+      "Admin",
+    ];
+
+    const actualGroups = NAV_SECTIONS.map((s) => s.label);
+    expect(actualGroups).toEqual(expectedGroups);
   });
 });
