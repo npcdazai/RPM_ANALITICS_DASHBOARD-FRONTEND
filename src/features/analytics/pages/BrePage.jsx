@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  Settings, CheckCircle, XCircle, AlertTriangle, Clock, Shield, BarChart3, TrendingUp,
+  Settings, CheckCircle, Clock, Shield, BarChart3, TrendingUp,
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,

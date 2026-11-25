@@ -14,7 +14,9 @@ import {
   UserCog,
   UserPlus,
 } from "lucide-react";
-import OverviewPage from "@/features/overview/pages/OverviewPage";
+// Lazy like every other page: the dashboard home pulls in recharts (~400 kB),
+// which must not load with the login page or the 25 intel pages.
+const OverviewPage = page(() => import("@/features/overview/pages/OverviewPage"));
 import { INTEL_GROUPS, INTEL_PAGES } from "@/features/intel/pages";
 
 /** Lazy page whose chunk can be fetched ahead of navigation (sidebar hover). */

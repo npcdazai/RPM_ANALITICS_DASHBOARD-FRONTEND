@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  CreditCard, BarChart3, TrendingUp, ShieldCheck, Award, PieChart as PieIcon,
+  CreditCard, BarChart3, TrendingUp, ShieldCheck, Award,
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { KeyRound, Loader2, LogOut, Plus, UserCog, UserPlus } from "lucide-react";
 import toast from "react-hot-toast";
 import Modal from "@/components/Modal";
@@ -58,10 +58,6 @@ export default function UsersPage() {
 
   const groups = groupsQ.data ?? [];
 
-  const groupById = useMemo(
-    () => Object.fromEntries(groups.map((g) => [g.id, g])),
-    [groups],
-  );
 
   const resetForm = () =>
     setForm({ username: "", password: "", role: "viewer", group_id: "" });

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import useApiQuery, { apiKey } from "@/hooks/useApiQuery";
 import api from "@/lib/apiClient";
 import { REFRESH } from "@/config/env";
+import { pollUnlessLive } from "@/lib/liveStatus";
 
 /*
  * Analytics endpoints. Everything here is read-only.
@@ -38,7 +39,7 @@ export function useFunnelStages(dateFrom, dateTo, mode = "activity") {
   const query = useQuery({
     queryKey: apiKey(path),
     queryFn: ({ signal }) => api.get(path, { timeout: 0, signal }).then((r) => r.data),
-    refetchInterval: REFRESH.slow,
+    refetchInterval: pollUnlessLive(REFRESH.slow),
     staleTime: REFRESH.slow,
   });
   return {

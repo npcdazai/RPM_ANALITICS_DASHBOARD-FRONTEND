@@ -1,8 +1,25 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import usePagedInfinite from "@/hooks/usePagedInfinite";
 import PaginationBar from "./PaginationBar";
 import { InfiniteSentinel, SkeletonRows } from "./InfiniteScroll";
+
+/**
+ * One row, memoized. Infinite-scroll appends re-render only the new rows:
+ * earlier rows keep their object identity and `columns` keeps its identity
+ * across the table's own fetch-state renders (the parent does not re-render).
+ */
+const DataRow = memo(function DataRow({ row, columns, dim }) {
+  return (
+    <tr className={`hover:bg-gray-50/50 transition-colors ${dim ? "opacity-60" : ""}`}>
+      {columns.map((col) => (
+        <td key={col.key} className="table-cell">
+          {col.render ? col.render(row[col.key], row) : row[col.key]}
+        </td>
+      ))}
+    </tr>
+  );
+});
 
 /**
  * DataTable with server-side pagination AND infinite scrolling (shared paging
@@ -100,14 +117,7 @@ export default function PagedDataTable({
                 <SkeletonRows cols={columns.length} />
               ) : (
                 table.rows.map((row, i) => (
-                  <tr key={row._id ?? row.id ?? i}
-                      className={`hover:bg-gray-50/50 transition-colors ${table.isRefreshing ? "opacity-60" : ""}`}>
-                    {columns.map((col) => (
-                      <td key={col.key} className="table-cell">
-                        {col.render ? col.render(row[col.key], row) : row[col.key]}
-                      </td>
-                    ))}
-                  </tr>
+                  <DataRow key={row._id ?? row.id ?? i} row={row} columns={columns} dim={table.isRefreshing} />
                 ))
               )}
               {table.rows.length > 0 && (

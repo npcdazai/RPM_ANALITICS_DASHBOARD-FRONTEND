@@ -16,3 +16,9 @@ describe("getErrorMessage", () => {
     expect(getErrorMessage({}, "Upload failed")).toBe("Upload failed");
   });
 });
+
+describe("request timeout", () => {
+  it("explains a timed-out request", () => {
+    expect(getErrorMessage({ code: "ECONNABORTED" })).toMatch(/took too long/);
+  });
+});

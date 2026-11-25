@@ -12,7 +12,11 @@ export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
  * through it so the bearer token is attached; a bare fetch() is rejected by the
  * backend with 401.
  */
-const api = axios.create({ baseURL: API_BASE_URL });
+// Default timeout above the slowest cached-aggregate scans (~40-50 s) so a
+// hung connection can't leave a page spinning forever. Requests known to run
+// longer opt out per call (e.g. /funnel/stages passes `timeout: 0`).
+export const REQUEST_TIMEOUT_MS = 120_000;
+const api = axios.create({ baseURL: API_BASE_URL, timeout: REQUEST_TIMEOUT_MS });
 
 // Attach the bearer token to every request.
 api.interceptors.request.use((config) => {
@@ -58,6 +62,9 @@ export function getErrorMessage(err, fallback = "Something went wrong. Please tr
     return detail.map((d) => d?.msg).filter(Boolean).join("; ") || fallback;
   }
   if (err?.code === "ERR_NETWORK") return "Unable to reach the server. Please try again.";
+  if (err?.code === "ECONNABORTED" || err?.code === "ETIMEDOUT") {
+    return "The server took too long to respond. Please try again in a moment.";
+  }
   return fallback;
 }
 

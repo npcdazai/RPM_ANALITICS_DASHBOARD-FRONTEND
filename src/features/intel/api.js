@@ -235,7 +235,7 @@ export async function pollAndDownloadExport(jobId, onProgress) {
       if (!job.download_url) {
         throw new Error("Export completed but no download URL returned.");
       }
-      const fileRes = await api.get(job.download_url, { responseType: "blob" });
+      const fileRes = await api.get(job.download_url, { responseType: "blob", timeout: 0 }); // big files: no timeout
       triggerBlobDownload(fileRes.data, job.filename || `QM_export_${jobId}.xlsx`);
       return job;
     }

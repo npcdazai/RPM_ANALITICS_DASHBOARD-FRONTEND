@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   RefreshCcw, IndianRupee, Clock, TrendingUp, CreditCard, BarChart3,
-  TableProperties, Calendar, Building2, Activity, RotateCcw
+  TableProperties, Calendar, Activity, RotateCcw
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,

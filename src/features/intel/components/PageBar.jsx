@@ -18,7 +18,6 @@ import {
   saveTargetInputs,
   uploadAllocFile,
   uploadTargetFile,
-  useIntelRules,
 } from "../api";
 import { buildFyQuarters } from "../lib/quarters";
 
@@ -67,6 +66,11 @@ function Group({ children }) {
 const thisMonth = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+/** "2026-11" → "November 2026" */
+const monthLabel = (m) => {
+  const [y, mm] = String(m).split("-").map(Number);
+  return y && mm ? new Date(y, mm - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" }) : m;
 };
 const todayStr = () => {
   const d = new Date();
@@ -168,8 +172,10 @@ function DayTargetUpload({ pageKey, month, canEdit }) {
 
 function TargetBar({ filters, data, user }) {
   const month = (filters.pageParams.month || data?.month || thisMonth()).slice(0, 7);
-  const rulesQ = useIntelRules();
-  const saved = rulesQ.data?.rules?.targets?.[month] || data?.target_inputs || {};
+  // Prefill from the page response like the portal (intel.html:231 `d?.target_inputs`), so the
+  // bar needs only the page's own permission (GET /intel/rules needs dash.rules). Only use
+  // the response once it is for the month shown.
+  const saved = (data?.month === month && data?.target_inputs) || {};
   const [form, setForm] = useState({});
   useEffect(() => {
     setForm({
@@ -180,7 +186,7 @@ function TargetBar({ filters, data, user }) {
       coll_amount: saved.coll_amount ?? "",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month, rulesQ.data]);
+  }, [month, data?.month, JSON.stringify(saved)]);
   const canEdit = hasPermission(user, "dash.targets.edit");
   const { run, busy } = useWrite("target");
   const field = (k, label, w = "w-24", step) => (
@@ -190,8 +196,17 @@ function TargetBar({ filters, data, user }) {
              onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />
     </div>
   );
+  const dflt = data?.month === month ? data?.target_default : null;
   return (
     <>
+      {dflt && (
+        <div className="w-full basis-full px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-800">
+          <b>Default target shown.</b> No target is saved for {monthLabel(month)}, so the page uses{" "}
+          <b>{dflt.label}</b>&apos;s target (prefilled below) to show how the month is tracking.{" "}
+          {canEdit ? "Check or change the values and press Save target to keep them for this month."
+                   : "Ask someone with target-edit access to save this month's target."}
+        </div>
+      )}
       <Group>
         <div className={box}>
           <Label>Month</Label>

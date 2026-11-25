@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Search } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "@/lib/apiClient";
@@ -19,6 +19,26 @@ import { Cell } from "./SectionTable";
  *   - header click sorts on the server; the search box (debounced) searches
  *     on the server; both reset to page 1. Filters of the page reset too.
  */
+/**
+ * One row. Memoized: when infinite scroll appends a page, rows already on
+ * screen keep their object identity (mergeRows) and their props, so only the
+ * new rows render — appending costs O(new rows), not O(all loaded rows).
+ */
+const PagedRow = memo(function PagedRow({ row, odd, dim, cols, section, standards, onLink }) {
+  return (
+    <tr
+      className={`${odd ? "bg-gray-50/50" : "bg-white"} ${onLink ? "cursor-pointer hover:bg-primary-50/60" : ""} ${
+        dim ? "opacity-60" : ""
+      }`}
+      onClick={onLink ? () => onLink(row[cols[0]?.key]) : undefined}
+    >
+      {cols.map((c) => (
+        <Cell key={c.key} section={section} col={c} row={row} standards={standards} />
+      ))}
+    </tr>
+  );
+});
+
 export default function PagedSectionTable({ section, pageKey, tableParams, standards, onLink }) {
   const paging = section.paging;
   const cols = useMemo(
@@ -48,6 +68,11 @@ export default function PagedSectionTable({ section, pageKey, tableParams, stand
     scrollRef.current?.scrollTo?.({ top: 0 });
   }, [table.startPage, table.sort.key, table.sort.dir, table.q, table.pageSize]);
 
+  // Stable click handler for the memoized rows (the parent passes a new arrow each render).
+  const onLinkRef = useRef(onLink);
+  onLinkRef.current = onLink;
+  const handleLink = useCallback((value) => onLinkRef.current?.(value), []);
+
   const [downloading, setDownloading] = useState(false);
   const downloadCsv = async () => {
     setDownloading(true);
@@ -56,6 +81,7 @@ export default function PagedSectionTable({ section, pageKey, tableParams, stand
         params: { ...(tableParams || {}), format: "csv", sort: table.sort.key, dir: table.sort.dir,
                   ...(table.q ? { q: table.q } : {}) },
         responseType: "blob",
+        timeout: 0,   // streams every matching row; can exceed the default timeout
       });
       triggerBlobDownload(res.data, `QM_${pageKey}_${paging.id}.csv`);
     } catch (e) {
@@ -149,17 +175,16 @@ export default function PagedSectionTable({ section, pageKey, tableParams, stand
                 <SkeletonRows cols={cols.length} />
               ) : (
                 table.rows.map((row, i) => (
-                  <tr
+                  <PagedRow
                     key={row._id ?? i}
-                    className={`${i % 2 ? "bg-gray-50/50" : "bg-white"} ${linkable ? "cursor-pointer hover:bg-primary-50/60" : ""} ${
-                      table.isRefreshing ? "opacity-60" : ""
-                    }`}
-                    onClick={linkable ? () => onLink(row[cols[0]?.key]) : undefined}
-                  >
-                    {cols.map((c) => (
-                      <Cell key={c.key} section={section} col={c} row={row} standards={standards} />
-                    ))}
-                  </tr>
+                    row={row}
+                    odd={i % 2 === 1}
+                    dim={table.isRefreshing}
+                    cols={cols}
+                    section={section}
+                    standards={standards}
+                    onLink={linkable ? handleLink : undefined}
+                  />
                 ))
               )}
               {table.rows.length > 0 && (

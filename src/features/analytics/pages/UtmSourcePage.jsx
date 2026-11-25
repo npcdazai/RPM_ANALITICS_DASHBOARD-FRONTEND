@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  Legend, PieChart, Pie, Cell, ComposedChart, Line, AreaChart, Area,
+  Legend, PieChart, Pie, Cell, AreaChart, Area,
 } from "recharts";
 import { formatIndian, fmtPct, fmtMonth } from "@/lib/format";
 import StatsCard from "@/components/StatsCard";

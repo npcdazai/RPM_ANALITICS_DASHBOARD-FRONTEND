@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The route table eagerly imports the Overview page; its UI is irrelevant here.
+// Every page (Overview included) is lazy; the mock keeps the test free of its UI.
 vi.mock("@/features/overview/pages/OverviewPage", () => ({ default: () => null }));
 
 const { APP_ROUTES, NAV_SECTIONS, UNLISTED_ROUTES } = await import("./routes");
@@ -29,7 +29,7 @@ describe("route config", () => {
   });
 
   it("can preload every lazy page chunk", () => {
-    for (const route of APP_ROUTES.filter((r) => r.path !== "/")) {
+    for (const route of APP_ROUTES) {   // "/" too: Overview is lazy (keeps recharts off the first load)
       expect(typeof route.Component.preload, route.path).toBe("function");
     }
   });

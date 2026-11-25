@@ -1,14 +1,13 @@
 import { useState } from "react";
 import {
-  DoorOpen, Activity, CheckCircle, AlertTriangle, Clock, BarChart3, PieChart as PieIcon,
+  DoorOpen, Activity, CheckCircle, AlertTriangle, Clock, PieChart as PieIcon,
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  Legend, PieChart, Pie, Cell, ComposedChart, Line,
+  Legend, PieChart, Pie, Cell,
 } from "recharts";
 import { formatIndian, fmtPct } from "@/lib/format";
 import ProductCard from "@/components/ProductCard";
-import StatsCard from "@/components/StatsCard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";

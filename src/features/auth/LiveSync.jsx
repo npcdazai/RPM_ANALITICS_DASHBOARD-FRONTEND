@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { getToken } from "@/lib/apiClient";
 import { API_BASE_URL } from "@/config/env";
+import { isLive, setLive } from "@/lib/liveStatus";
 
 // Every open dashboard receives the "invalidate" event at the same moment. A
 // random delay spreads their refetches over a few seconds so the API sees a
@@ -29,14 +30,21 @@ export default function LiveSync() {
 
     const scheduleRefresh = () => {
       clearTimeout(timer);
-      timer = setTimeout(
-        () => queryClient.invalidateQueries(),
-        Math.random() * MAX_JITTER_MS,
-      );
+      timer = setTimeout(() => {
+        // On-screen queries refetch now. Paged (infinite) tables are only marked
+        // stale: refetching them would re-download every page the user scrolled
+        // through; they refresh on the next page / sort / filter / focus.
+        queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "paged" });
+        queryClient.invalidateQueries({ queryKey: ["paged"], refetchType: "none" });
+      }, Math.random() * MAX_JITTER_MS);
     };
 
     const url = `${API_BASE_URL}/events?access_token=${encodeURIComponent(token)}`;
     const es = new EventSource(url);
+
+    // Connected = the server's first "sync" event arrived. While live, queries
+    // stop 30 s polling (see lib/liveStatus.js).
+    es.addEventListener("sync", () => setLive(true));
 
     es.addEventListener("invalidate", () => {
       // A background tab doesn't need live numbers — catch up when it's shown.
@@ -55,12 +63,20 @@ export default function LiveSync() {
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
-    // EventSource reconnects on its own after a network error; nothing to do.
-    es.onerror = () => {};
+    // EventSource reconnects on its own after a network error. While it is
+    // down, fall back to polling: refetching the on-screen queries once makes
+    // each one re-evaluate its interval (now the normal cadence).
+    es.onerror = () => {
+      if (isLive()) {
+        setLive(false);
+        queryClient.refetchQueries({ type: "active", predicate: (q) => q.queryKey[0] !== "paged" });
+      }
+    };
 
     return () => {
       es.close();
       clearTimeout(timer);
+      setLive(false);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [user, queryClient]);

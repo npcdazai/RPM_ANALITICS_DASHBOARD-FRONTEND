@@ -13,3 +13,11 @@ describe("shouldRetry", () => {
     expect(shouldRetry(2, { response: { status: 500 } })).toBe(false);
   });
 });
+
+describe("shouldRetry — timeouts and cancellations", () => {
+  it("does not retry a timed-out or cancelled request", () => {
+    expect(shouldRetry(0, { code: "ECONNABORTED" })).toBe(false);
+    expect(shouldRetry(0, { code: "ETIMEDOUT" })).toBe(false);
+    expect(shouldRetry(0, { code: "ERR_CANCELED" })).toBe(false);
+  });
+});

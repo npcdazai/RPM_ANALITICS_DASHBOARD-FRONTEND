@@ -95,8 +95,6 @@ export default function OverviewPage() {
   const mtdSignups =
     monthly?.signups?.find((d) => d.month === currentMonth)?.cnt || 0;
   const mtdKyc = monthly?.kyc?.find((d) => d.month === currentMonth)?.cnt || 0;
-  const mtdFees =
-    monthly?.fees?.find((d) => d.month === currentMonth)?.cnt || 0;
   const avgSignupsPerDay = Math.round(mtdSignups / new Date().getDate());
 
   const ytdSignups =

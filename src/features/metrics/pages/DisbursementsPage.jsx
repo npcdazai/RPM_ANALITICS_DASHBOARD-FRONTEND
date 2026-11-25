@@ -5,9 +5,9 @@ import {
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
-  CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell, AreaChart, Area,
+  CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell, Area,
 } from "recharts";
-import { formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth, fmtPct, formatNumber } from "@/lib/format";
+import { formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth, formatNumber } from "@/lib/format";
 import ProductCard from "@/components/ProductCard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -15,7 +15,7 @@ import DataTable from "@/components/DataTable";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
-import { TOOLTIP_STYLE, CHART_COLORS } from "@/constants/charts";
+import { TOOLTIP_STYLE } from "@/constants/charts";
 import { useDisbursementsSummary, useHourlyDisbursements } from "@/features/metrics/api";
 
 const toDateStr = (d) =>
@@ -27,7 +27,6 @@ const last7DaysStr = toDateStr(new Date(Date.now() - 6 * 864e5));
 const last30DaysStr = toDateStr(new Date(Date.now() - 29 * 864e5));
 const mtdStartStr = `${todayStr.slice(0, 7)}-01`;
 
-const COLORS = CHART_COLORS;
 
 export default function DisbursementsPage() {
   const [dateFrom, setDateFrom] = useState(todayStr);
