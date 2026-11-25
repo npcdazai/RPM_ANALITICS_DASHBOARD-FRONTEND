@@ -30,6 +30,17 @@ export function detectIntelPreset(from, to, firstSignup) {
   return "custom";
 }
 
+/** Days in the default range (the "Last 7 days" preset). */
+export const DEFAULT_RANGE_DAYS = 7;
+
+/** Start of the default range ending on `to` (YYYY-MM-DD): to − 6 days. */
+export function defaultFrom(to) {
+  const d = new Date(`${to}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return todayIST(DEFAULT_RANGE_DAYS - 1);
+  d.setUTCDate(d.getUTCDate() - (DEFAULT_RANGE_DAYS - 1));
+  return d.toISOString().slice(0, 10);
+}
+
 const COMMON = new Set(["from", "to", "basis", "view", "channel", "lf"]);
 
 /**
@@ -39,9 +50,9 @@ export default function useIntelFilters(pageKey, meta) {
   const [params, setParams] = useSearchParams();
   const pageConfig = INTEL_PAGES_BY_KEY[pageKey];
 
-  const today = todayIST();
-  const from = params.get("from") || today;
-  const to = params.get("to") || today;
+  // Default range = the "Last 7 days" preset (today − 6 … today, IST).
+  const to = params.get("to") || todayIST();
+  const from = params.get("from") || defaultFrom(to);
   const basis = params.get("basis") || "cohort";
   const view = params.get("view") || "channel";
   const channel = params.get("channel") || "";

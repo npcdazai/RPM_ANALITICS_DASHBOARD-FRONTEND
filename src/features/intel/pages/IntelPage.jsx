@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { useLocation } from "react-router-dom";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
@@ -12,8 +12,14 @@ import PageBar from "../components/PageBar";
 import NeedsPanel from "../components/NeedsPanel";
 import KpiGrid from "../components/KpiGrid";
 import SectionTable from "../components/SectionTable";
-import SectionChart from "../components/SectionChart";
 import ExportButton from "../components/ExportButton";
+import LazySection, { ChartSkeleton } from "../components/LazySection";
+
+// The chart library (recharts, ~400 kB) loads only when a page has a chart
+// section and that section scrolls near the viewport.
+const SectionChart = lazy(() => import("../components/SectionChart"));
+// Sections rendered immediately (top of the page); the rest render on scroll.
+const EAGER_SECTIONS = 2;
 
 function freshnessLabel(iso) {
   if (!iso) return "—";
@@ -24,6 +30,22 @@ function freshnessLabel(iso) {
     month: "short",
     year: "numeric",
   })} ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} IST`;
+}
+
+/** Portal status line (intel.html:579-580): "(refreshed N min ago)". Shown in
+ *  amber once the analytics refresh is over an hour old, so a stalled rollup
+ *  is visible instead of silently serving old numbers. */
+function refreshedAgo(iso) {
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return null;
+  const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+  const label = min < 120 ? `${min} min` : `${Math.round(min / 60)} h`;
+  return (
+    <span className={min > 60 ? "text-amber-600 font-semibold" : ""}>
+      {" "}(refreshed {label} ago)
+    </span>
+  );
 }
 
 export default function IntelPage({ pageKey: propKey }) {
@@ -153,6 +175,7 @@ export default function IntelPage({ pageKey: propKey }) {
                 <b className="text-gray-700 font-semibold">
                   {freshnessLabel(pageQuery.data.meta.data_until)}
                 </b>
+                {refreshedAgo(pageQuery.data.meta.built_at)}
               </span>
               {pageQuery.data?.range ? (
                 <>
@@ -174,6 +197,14 @@ export default function IntelPage({ pageKey: propKey }) {
             </div>
           )}
 
+          {/* Filter change on this page: previous numbers stay (dimmed) until the new response lands */}
+          {pageQuery.isPlaceholderData && (
+            <div className="flex items-center gap-2 text-xs font-semibold text-primary-600" role="status">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading the new selection…
+            </div>
+          )}
+
+          <div className={`space-y-6 transition-opacity ${pageQuery.isPlaceholderData ? "opacity-50 pointer-events-none" : ""}`}>
           {/* Needs Panel */}
           <NeedsPanel needs={pageQuery.data.needs} />
 
@@ -186,20 +217,26 @@ export default function IntelPage({ pageKey: propKey }) {
           {/* Sections */}
           <div className="space-y-6">
             {(pageQuery.data.sections || []).map((section, idx) => {
-              if (section.type === "lines" || section.type === "bars") {
-                return <SectionChart key={idx} section={section} />;
-              }
+              const isChart = section.type === "lines" || section.type === "bars";
               return (
-                <SectionTable
-                  key={idx}
-                  section={section}
-                  pageKey={pageKey}
-                  standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
-                  activeFiltersText={activeFiltersText}
-                  onChannelClick={(ch) => filters.setChannel(ch)}
-                />
+                <LazySection key={idx} eager={idx < EAGER_SECTIONS} minHeight={isChart ? 360 : 240}>
+                  {isChart ? (
+                    <Suspense fallback={<ChartSkeleton />}>
+                      <SectionChart section={section} />
+                    </Suspense>
+                  ) : (
+                    <SectionTable
+                      section={section}
+                      pageKey={pageKey}
+                      standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
+                      activeFilters={activeFiltersText}
+                      onLink={(name) => filters.setChannel(name)}
+                    />
+                  )}
+                </LazySection>
               );
             })}
+          </div>
           </div>
         </>
       )}

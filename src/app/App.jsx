@@ -24,7 +24,10 @@ export default function App() {
               <Route element={<ProtectedRoute />}>
                 <Route element={<Layout />}>
                   {APP_ROUTES.map(({ path, Component }) => (
-                    <Route key={path} path={path} element={<Component />} />
+                    // key={path}: pages sharing one component (all 25 intel pages use
+                    // IntelPage) remount on navigation, so the next page starts with a
+                    // loader instead of the previous page's data and local form state.
+                    <Route key={path} path={path} element={<Component key={path} />} />
                   ))}
                 </Route>
               </Route>

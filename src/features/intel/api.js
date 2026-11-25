@@ -51,10 +51,14 @@ export function cleanIntelParams(pageKey, rawParams = {}) {
  */
 export function useIntelPage(key, params = {}, options = {}) {
   const cleanParams = cleanIntelParams(key, params);
-  return useApiQuery(`/intel/${key}`, {
+  const path = `/intel/${key}`;
+  return useApiQuery(path, {
     params: cleanParams,
     refresh: REFRESH.slow, // 5 minutes
     enabled: Boolean(key) && key !== "rules",
+    // Keep the previous response on screen only while THIS page's filters
+    // change; another page's data is never shown (the page shows its loader).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey?.[0] === path ? prev : undefined),
     ...options,
   });
 }
@@ -165,7 +169,19 @@ export async function downloadTargetTemplate(month) {
     params: { month },
     responseType: "blob",
   });
-  triggerBlobDownload(res.data, `QM_targets_template_${month || "month"}.csv`);
+  triggerBlobDownload(res.data, targetTemplateName(month, res.headers?.["content-disposition"]));
+}
+
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The server's file name (portal ops.target_template_csv: QM_daily_targets_Nov2026.csv);
+ *  rebuilt from the month when the Content-Disposition header is not exposed by CORS. */
+export function targetTemplateName(month, disposition) {
+  const m = /filename="?([^";]+)"?/i.exec(disposition || "");
+  if (m) return m[1];
+  const [y, mm] = String(month || "").split("-");
+  const i = Number(mm) - 1;
+  return y && i >= 0 && i < 12 ? `QM_daily_targets_${MON[i]}${y}.csv` : "QM_daily_targets.csv";
 }
 
 export async function downloadAllocTemplate() {

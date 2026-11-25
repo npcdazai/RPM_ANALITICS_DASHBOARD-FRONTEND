@@ -90,7 +90,7 @@ export function detectPreset(dateFrom, dateTo) {
   return "custom";
 }
 
-export const DEFAULT_PERIOD_KEY = "today";
+export const DEFAULT_PERIOD_KEY = "last7";
 
 /* The two brands the MIS portal tracks today. "all" is the UI default and
  * means "do not filter". Keep the values lower-case so the backend can match

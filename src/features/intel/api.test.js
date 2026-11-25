@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cleanIntelParams } from "./api";
+import { cleanIntelParams, targetTemplateName } from "./api";
+
+describe("targetTemplateName", () => {
+  it("uses the server's Content-Disposition name when exposed", () => {
+    expect(targetTemplateName("2026-11", 'attachment; filename="QM_daily_targets_Nov2026.csv"'))
+      .toBe("QM_daily_targets_Nov2026.csv");
+  });
+  it("rebuilds the portal name from the month otherwise", () => {
+    expect(targetTemplateName("2026-02")).toBe("QM_daily_targets_Feb2026.csv");
+    expect(targetTemplateName(undefined)).toBe("QM_daily_targets.csv");
+  });
+});
 
 describe("cleanIntelParams", () => {
   it("includes common filters and removes empty/all", () => {
