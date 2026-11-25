@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
-import { FileClock, Loader2, RefreshCcw } from "lucide-react";
-import { useAudit } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { FileClock, RefreshCcw } from "lucide-react";
+import PagedDataTable from "@/components/table/PagedDataTable";
 
 const OUTCOME_STYLES = {
   ok: "bg-emerald-50 text-emerald-700",
@@ -30,30 +31,34 @@ const PAGE_SIZE = 50;
 export default function AuditPage() {
   const [actionPrefix, setActionPrefix] = useState("");
   const [actor, setActor] = useState("");
+  const [actorQ, setActorQ] = useState("");
   const [outcome, setOutcome] = useState("");
-  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const qc = useQueryClient();
+
+  // debounce the free-text actor filter so typing doesn't fire a request per key
+  useEffect(() => {
+    const t = setTimeout(() => setActorQ(actor.trim()), 300);
+    return () => clearTimeout(t);
+  }, [actor]);
 
   const params = useMemo(
     () => ({
-      limit: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
-      action_prefix: actionPrefix || undefined,
-      actor: actor.trim() || undefined,
-      outcome: outcome || undefined,
+      ...(actionPrefix ? { action_prefix: actionPrefix } : {}),
+      ...(actorQ ? { actor: actorQ } : {}),
+      ...(outcome ? { outcome } : {}),
     }),
-    [actionPrefix, actor, outcome, page],
+    [actionPrefix, actorQ, outcome],
   );
 
-  const q = useAudit(params);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["paged", "/admin/audit/page"] });
 
   function resetFilters() {
     setActionPrefix("");
     setActor("");
     setOutcome("");
-    setPage(0);
   }
 
-  const rows = q.data ?? [];
 
   return (
     <div className="p-6 lg:p-8 max-w-[1400px] mx-auto">
@@ -66,13 +71,13 @@ export default function AuditPage() {
           <div>
             <h1 className="text-xl font-semibold text-gray-900">Audit log</h1>
             <p className="text-sm text-gray-500">
-              Most recent first · {rows.length} row{rows.length === 1 ? "" : "s"} shown
+              Most recent first · {total.toLocaleString("en-IN")} matching row{total === 1 ? "" : "s"}
             </p>
           </div>
         </div>
         <button
           type="button"
-          onClick={() => q.refetch()}
+          onClick={refresh}
           className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50"
         >
           <RefreshCcw className="w-4 h-4" />
@@ -89,7 +94,6 @@ export default function AuditPage() {
               type="button"
               onClick={() => {
                 setActionPrefix(p.value);
-                setPage(0);
               }}
               className={`text-xs px-2.5 py-1.5 rounded-md border transition-colors ${
                 actionPrefix === p.value
@@ -110,7 +114,6 @@ export default function AuditPage() {
             value={actor}
             onChange={(e) => {
               setActor(e.target.value);
-              setPage(0);
             }}
             placeholder="username"
             className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none"
@@ -124,7 +127,6 @@ export default function AuditPage() {
             value={outcome}
             onChange={(e) => {
               setOutcome(e.target.value);
-              setPage(0);
             }}
             className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none"
           >
@@ -145,109 +147,49 @@ export default function AuditPage() {
         )}
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        {q.isLoading ? (
-          <div className="flex items-center gap-3 p-8 text-gray-500">
-            <Loader2 className="w-5 h-5 animate-spin" /> Loading…
-          </div>
-        ) : q.error ? (
-          <div className="p-6 text-sm text-red-700 bg-red-50">
-            {q.error?.response?.status === 403
-              ? "You need the superadmin role to view this page."
-              : "Could not load audit log."}
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="p-10 text-center text-gray-400 text-sm">
-            No rows match the current filters.
-          </div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500">
-              <tr>
-                <th className="text-left px-4 py-3">When</th>
-                <th className="text-left px-4 py-3">Actor</th>
-                <th className="text-left px-4 py-3">Action</th>
-                <th className="text-left px-4 py-3">Outcome</th>
-                <th className="text-left px-4 py-3">IP</th>
-                <th className="text-left px-4 py-3">Metadata</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b border-gray-50 last:border-0 align-top">
-                  <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
-                    {formatTs(r.ts)}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    <div className="font-medium text-gray-900">
-                      {r.actor_username || "—"}
-                    </div>
-                    {r.actor_role && (
-                      <div className="text-[10px] uppercase tracking-wider text-gray-400">
-                        {r.actor_role}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-xs font-mono text-gray-800 whitespace-nowrap">
-                    {r.action}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] uppercase tracking-wider font-semibold ${
-                        OUTCOME_STYLES[r.outcome] || "bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      {r.outcome}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-xs font-mono text-gray-500">
-                    {r.client_ip || "—"}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    {r.metadata ? (
-                      <pre className="max-w-[420px] overflow-x-auto text-[11px] bg-gray-50 border border-gray-100 rounded p-2 text-gray-700">
-                        {JSON.stringify(r.metadata, null, 2)}
-                      </pre>
-                    ) : (
-                      <span className="text-gray-400">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {/* Pager */}
-      <div className="mt-4 flex items-center justify-between text-sm text-gray-500">
-        <div>
-          Page {page + 1}
-          {q.isFetching && " · refreshing…"}
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page === 0}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-            className="px-3 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-          >
-            ← Newer
-          </button>
-          <button
-            type="button"
-            disabled={rows.length < PAGE_SIZE}
-            onClick={() => setPage((p) => p + 1)}
-            className="px-3 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-          >
-            Older →
-          </button>
-        </div>
-      </div>
+      {/* Table — server-side pagination + infinite scroll (GET /admin/audit/page) */}
+      <PagedDataTable
+        url="/admin/audit/page"
+        params={params}
+        defaultSort="ts"
+        defaultPageSize={PAGE_SIZE}
+        searchable
+        searchPlaceholder="Search action, actor, IP, metadata…"
+        emptyText="No rows match the current filters."
+        onTotal={setTotal}
+        maxHeight={640}
+        columns={AUDIT_COLUMNS}
+      />
     </div>
   );
 }
+
+const AUDIT_COLUMNS = [
+  { key: "ts", label: "When", sortable: true,
+    render: (v) => <span className="text-xs text-gray-500 whitespace-nowrap">{formatTs(v)}</span> },
+  { key: "actor_username", label: "Actor", sortable: true,
+    render: (v, r) => (
+      <div className="text-xs">
+        <div className="font-medium text-gray-900">{v || "—"}</div>
+        {r.actor_role && <div className="text-[10px] uppercase tracking-wider text-gray-400">{r.actor_role}</div>}
+      </div>
+    ) },
+  { key: "action", label: "Action", sortable: true,
+    render: (v) => <span className="text-xs font-mono text-gray-800 whitespace-nowrap">{v}</span> },
+  { key: "outcome", label: "Outcome", sortable: true,
+    render: (v) => (
+      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] uppercase tracking-wider font-semibold ${
+        OUTCOME_STYLES[v] || "bg-gray-100 text-gray-700"}`}>{v}</span>
+    ) },
+  { key: "client_ip", label: "IP", sortable: true,
+    render: (v) => <span className="text-xs font-mono text-gray-500">{v || "—"}</span> },
+  { key: "metadata", label: "Metadata",
+    render: (v) => (v ? (
+      <pre className="max-w-[420px] overflow-x-auto text-[11px] bg-gray-50 border border-gray-100 rounded p-2 text-gray-700">
+        {JSON.stringify(v, null, 2)}
+      </pre>
+    ) : <span className="text-gray-400">—</span>) },
+];
 
 function formatTs(iso) {
   if (!iso) return "—";

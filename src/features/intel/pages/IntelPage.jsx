@@ -5,7 +5,8 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { INTEL_PAGES_BY_KEY, INTEL_PAGES_BY_PATH } from "../pages";
-import { useIntelMeta, useIntelPage } from "../api";
+import { cleanIntelParams, useIntelMeta, useIntelPage } from "../api";
+import PagedSectionTable from "../components/PagedSectionTable";
 import useIntelFilters from "../hooks/useIntelFilters";
 import IntelFilterBar from "../components/IntelFilterBar";
 import PageBar from "../components/PageBar";
@@ -63,6 +64,14 @@ export default function IntelPage({ pageKey: propKey }) {
   const metaQuery = useIntelMeta();
   const filters = useIntelFilters(pageKey, metaQuery.data);
   const pageQuery = useIntelPage(pageKey, filters.apiParams);
+  // Paged tables re-use the page's own request filters (minus page-only paging keys).
+  const tableParams = useMemo(() => {
+    const p = cleanIntelParams(pageKey, filters.apiParams);
+    delete p.page;
+    delete p.limit;
+    delete p.after;
+    return p;
+  }, [pageKey, filters.apiParams]);
 
   // Active filters summary string for RowTooltip
   const activeFiltersText = useMemo(() => {
@@ -224,6 +233,14 @@ export default function IntelPage({ pageKey: propKey }) {
                     <Suspense fallback={<ChartSkeleton />}>
                       <SectionChart section={section} />
                     </Suspense>
+                  ) : section.paging ? (
+                    <PagedSectionTable
+                      section={section}
+                      pageKey={pageKey}
+                      tableParams={tableParams}
+                      standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
+                      onLink={(name) => filters.setChannel(name)}
+                    />
                   ) : (
                     <SectionTable
                       section={section}

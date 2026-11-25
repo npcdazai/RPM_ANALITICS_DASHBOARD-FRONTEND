@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { ChevronLeft, ChevronRight, Download, Save, Search, Trash2, Upload } from "lucide-react";
+import { Download, Save, Search, Trash2, Upload } from "lucide-react";
 import { getErrorMessage } from "@/lib/apiClient";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import {
@@ -21,7 +21,6 @@ import {
   useIntelRules,
 } from "../api";
 import { buildFyQuarters } from "../lib/quarters";
-import { CursorStack } from "../lib/cursorStack";
 
 /*
  * Page-specific controls — port of the portal's pageBar + bindOps
@@ -614,44 +613,35 @@ function StandardsBar({ data, meta, user }) {
   );
 }
 
-function LeadsBar({ filters, data, onExportCsv, exporting }) {
+// Paging, page size, sorting, infinite scroll and the CSV of all matching rows
+// live in the Journeys table itself (PagedSectionTable). This bar holds the
+// page-level search, which also drives the "Matching journeys" KPI.
+function LeadsBar({ filters, data }) {
   const p = filters.pageParams;
-  const stack = useRef(new CursorStack());
   const [q, setQ] = useState(p.q || "");
   useEffect(() => setQ(p.q || ""), [p.q]);
-  const page = Number(p.page || 1);
-  const search = () => {
-    stack.current.clear();
-    filters.update({ q: q || null, after: null, page: null });
-  };
+  // debounced: typing searches after a pause; Enter searches at once
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if ((q || "") !== (p.q || "")) filters.update({ q: q.trim() || null, after: null, page: null });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // drop a stale legacy cursor from old links (it belonged to other filters)
+  useEffect(() => {
+    if (p.after || p.page) filters.update({ after: null, page: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Group>
       <div className={box}>
         <Search className="w-4 h-4 text-gray-400" />
         <input className={`${input} min-w-[260px]`} placeholder="customer, application, phone, channel, state…"
-               value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} />
+               value={q} maxLength={80} onChange={(e) => setQ(e.target.value)}
+               onKeyDown={(e) => e.key === "Enter" && filters.update({ q: q.trim() || null, after: null, page: null })} />
       </div>
-      <button type="button" className={btnGhost} onClick={search}>Search</button>
-      <button type="button" className={btnGhost} disabled={page <= 1}
-              onClick={() => {
-                const prev = stack.current.pop();
-                filters.update({ after: prev || null, page: page - 1 > 1 ? page - 1 : null });
-              }}>
-        <ChevronLeft className="w-3.5 h-3.5" /> Prev
-      </button>
-      <span className="text-xs text-gray-500">
-        Page {data?.page ?? page}{data?.total != null ? ` · ${data.total.toLocaleString("en-IN")} journeys` : ""}
-      </span>
-      <button type="button" className={btnGhost} disabled={!data?.next_after}
-              onClick={() => {
-                stack.current.push(p.after || "");
-                filters.update({ after: data.next_after, page: page + 1 });
-              }}>
-        Next <ChevronRight className="w-3.5 h-3.5" />
-      </button>
-      <button type="button" className={btnGhost} disabled={exporting} onClick={onExportCsv}>
-        <Download className="w-3.5 h-3.5" /> {exporting ? "Exporting…" : "Export CSV (all matching)"}
-      </button>
+      {data?.total != null && (
+        <span className="text-xs text-gray-500">{data.total.toLocaleString("en-IN")} matching journeys</span>
+      )}
       <span className="text-[11px] text-gray-400">Phone search: full 10-digit number only.</span>
     </Group>
   );

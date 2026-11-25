@@ -80,8 +80,19 @@ export function useCampaignSummary({ dateFrom, dateTo, entity, segment }) {
   }
   if (entity) params.set("entity", entity);
   if (segment) params.set("segment", segment);
+  // the campaign list is paged from /campaign/list (PagedDataTable), not shipped here
+  params.set("campaigns", "false");
   const qs = params.toString();
   return useApiQuery(`/campaign/summary${qs ? `?${qs}` : ""}`);
+}
+
+/** Filters for the paged campaign list (same filters as the summary). */
+export function campaignListParams({ dateFrom, dateTo, entity, segment }) {
+  return {
+    ...(dateFrom && dateTo ? { date_from: dateFrom, date_to: dateTo } : {}),
+    ...(entity ? { entity } : {}),
+    ...(segment ? { segment } : {}),
+  };
 }
 
 /* -------------------------------------------------------------- Products -- */

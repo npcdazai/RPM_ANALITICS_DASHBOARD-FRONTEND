@@ -57,7 +57,7 @@ function cellTone(section, col, row, value, f, standards) {
   return { tone: TONE[sign || ach || gap || std] || "", stdTitle };
 }
 
-function Cell({ section, col, row, standards }) {
+export function Cell({ section, col, row, standards }) {
   let f = col.fmt === "auto" ? row.fmt || "int" : col.fmt;
   if (section.delta && col.key === "abs" && row.fmt === "pct") f = "pp";
   const v = row[col.key];

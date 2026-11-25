@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/apiClient";
 
 const KEYS = {
@@ -6,6 +6,8 @@ const KEYS = {
   permissions: ["admin", "permissions"],
   matrix: ["admin", "matrix"],
   users: ["admin", "users"],
+  // the Users page reads GET /admin/users/page (usePagedInfinite key prefix)
+  usersPaged: ["paged", "/admin/users/page"],
 };
 
 /** All known groups + user-count per group. */
@@ -46,6 +48,7 @@ export function useCreateUser() {
       (await api.post("/admin/users", { username, password, role, group_id })).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEYS.users });
+      qc.invalidateQueries({ queryKey: KEYS.usersPaged });
       qc.invalidateQueries({ queryKey: KEYS.groups }); // user_count per group changes
     },
   });
@@ -58,6 +61,7 @@ export function useSetUserGroup() {
       (await api.patch(`/admin/users/${userId}/group`, { group_id: groupId })).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEYS.users });
+      qc.invalidateQueries({ queryKey: KEYS.usersPaged });
       qc.invalidateQueries({ queryKey: KEYS.groups });
     },
   });
@@ -84,7 +88,10 @@ export function useSetUserRole() {
   return useMutation({
     mutationFn: async ({ userId, role }) =>
       (await api.patch(`/admin/users/${userId}/role`, { role })).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEYS.users }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEYS.users });
+      qc.invalidateQueries({ queryKey: KEYS.usersPaged });
+    },
   });
 }
 
@@ -100,7 +107,10 @@ export function useSetUserDisabled() {
   return useMutation({
     mutationFn: async ({ userId, disabled }) =>
       (await api.patch(`/admin/users/${userId}/disabled`, { disabled })).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEYS.users }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEYS.users });
+      qc.invalidateQueries({ queryKey: KEYS.usersPaged });
+    },
   });
 }
 
@@ -134,6 +144,7 @@ export function useDeleteGroup() {
       qc.invalidateQueries({ queryKey: KEYS.groups });
       qc.invalidateQueries({ queryKey: KEYS.matrix });
       qc.invalidateQueries({ queryKey: KEYS.users });
+      qc.invalidateQueries({ queryKey: KEYS.usersPaged });
     },
   });
 }
@@ -158,6 +169,6 @@ export function useAudit(params) {
     queryKey: ["admin", "audit", params],
     queryFn: async () =>
       (await api.get("/admin/audit", { params })).data,
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,   // v5 form (v4 `keepPreviousData: true` is ignored)
   });
 }

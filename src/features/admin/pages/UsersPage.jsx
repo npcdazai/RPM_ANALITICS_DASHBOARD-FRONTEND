@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { KeyRound, Loader2, LogOut, Plus, UserCog, UserPlus } from "lucide-react";
 import toast from "react-hot-toast";
 import Modal from "@/components/Modal";
+import PagedDataTable from "@/components/table/PagedDataTable";
 import PasswordField from "../components/PasswordField";
 import {
   useCreateUser,
@@ -11,7 +12,6 @@ import {
   useSetUserGroup,
   useSetUserPassword,
   useSetUserRole,
-  useUsers,
 } from "../api";
 import { useAuth } from "@/features/auth/AuthContext";
 
@@ -30,8 +30,11 @@ const ROLES = ["viewer", "admin", "superadmin"];
  * Route-level gate: `minRole: "superadmin"` in routes.jsx. Backend gate:
  * `require_role(Role.SUPERADMIN)` on every `/api/admin/*` endpoint.
  */
+// stable object: the users list has no page-level filters
+const NO_PARAMS = {};
+
 export default function UsersPage() {
-  const usersQ = useUsers();
+  const [userTotal, setUserTotal] = useState(0);
   const groupsQ = useGroups();
   const createMut = useCreateUser();
   const setGroupMut = useSetUserGroup();
@@ -53,7 +56,6 @@ export default function UsersPage() {
   const [pwModal, setPwModal] = useState(null); // { user } | null
   const [pwValue, setPwValue] = useState("");
 
-  const users = usersQ.data ?? [];
   const groups = groupsQ.data ?? [];
 
   const groupById = useMemo(
@@ -157,7 +159,7 @@ export default function UsersPage() {
     }
   }
 
-  if (usersQ.isLoading || groupsQ.isLoading) {
+  if (groupsQ.isLoading) {
     return (
       <div className="flex items-center gap-3 p-8 text-gray-500">
         <Loader2 className="w-5 h-5 animate-spin" />
@@ -166,7 +168,7 @@ export default function UsersPage() {
     );
   }
 
-  const error = usersQ.error || groupsQ.error;
+  const error = groupsQ.error;
   if (error) {
     return (
       <div className="m-6 p-4 bg-red-50 text-red-700 rounded-xl border border-red-100">
@@ -188,7 +190,7 @@ export default function UsersPage() {
           <div>
             <h1 className="text-xl font-semibold text-gray-900">Users</h1>
             <p className="text-sm text-gray-500">
-              {users.length} user{users.length === 1 ? "" : "s"}. Signed in as{" "}
+              {userTotal.toLocaleString("en-IN")} user{userTotal === 1 ? "" : "s"}. Signed in as{" "}
               <span className="font-medium">{currentUser?.username}</span>.
             </p>
           </div>
@@ -294,118 +296,72 @@ export default function UsersPage() {
         </form>
       )}
 
-      {/* Users table */}
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500">
-            <tr>
-              <th className="text-left px-4 py-3">Username</th>
-              <th className="text-left px-4 py-3">Role</th>
-              <th className="text-left px-4 py-3">Group</th>
-              <th className="text-left px-4 py-3">Status</th>
-              <th className="text-right px-4 py-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-gray-400">
-                  No DB-backed users yet. The env-fallback user still works until
-                  you create one here.
-                </td>
-              </tr>
-            )}
-            {users.map((u) => {
+      {/* Users table — server-side pagination + infinite scroll (GET /admin/users/page) */}
+      <PagedDataTable
+        url="/admin/users/page"
+        params={NO_PARAMS}
+        defaultSort="username"
+        defaultDir="asc"
+        searchable
+        searchPlaceholder="Search username, role, group…"
+        emptyText="No DB-backed users yet. The env-fallback user still works until you create one here."
+        onTotal={setUserTotal}
+        maxHeight={600}
+        columns={[
+          { key: "username", label: "Username", sortable: true,
+            render: (v) => (
+              <span className="font-medium text-gray-900">
+                {v}
+                {v === currentUser?.username && (
+                  <span className="ml-2 text-[10px] uppercase tracking-wider text-gray-400">you</span>
+                )}
+              </span>
+            ) },
+          { key: "role", label: "Role", sortable: true,
+            render: (v, u) => (
+              <select value={v} onChange={(e) => changeRole(u.id, e.target.value)} disabled={setRoleMut.isPending}
+                      className="text-sm px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none">
+                {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            ) },
+          { key: "group_name", label: "Group", sortable: true,
+            render: (_, u) => (
+              <select value={u.group_id ?? ""} onChange={(e) => reassign(u.id, e.target.value)} disabled={setGroupMut.isPending}
+                      className="text-sm px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none">
+                <option value="">— unassigned —</option>
+                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            ) },
+          { key: "disabled", label: "Status", sortable: true,
+            render: (v) => (v ? <span className="text-xs text-red-600">disabled</span>
+                              : <span className="text-xs text-emerald-600">active</span>) },
+          { key: "actions", label: "Actions",
+            render: (_, u) => {
               const isSelf = u.username === currentUser?.username;
               return (
-                <tr key={u.id} className="border-b border-gray-50 last:border-0">
-                  <td className="px-4 py-3 font-medium text-gray-900">
-                    {u.username}
-                    {isSelf && (
-                      <span className="ml-2 text-[10px] uppercase tracking-wider text-gray-400">
-                        you
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      value={u.role}
-                      onChange={(e) => changeRole(u.id, e.target.value)}
-                      disabled={setRoleMut.isPending}
-                      className="text-sm px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none"
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      value={u.group_id ?? ""}
-                      onChange={(e) => reassign(u.id, e.target.value)}
-                      disabled={setGroupMut.isPending}
-                      className="text-sm px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none"
-                    >
-                      <option value="">— unassigned —</option>
-                      {groups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    {u.disabled ? (
-                      <span className="text-xs text-red-600">disabled</span>
-                    ) : (
-                      <span className="text-xs text-emerald-600">active</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openPasswordModal(u)}
-                        disabled={setPwMut.isPending}
-                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                        title="Reset password"
-                      >
-                        <KeyRound className="w-3 h-3" />
-                        Reset
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => forceLogout(u)}
-                        disabled={forceLogoutMut.isPending || isSelf}
-                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
-                        title={isSelf ? "You can't force-logout yourself" : "Revoke all sessions for this user"}
-                      >
-                        <LogOut className="w-3 h-3" />
-                        Logout
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleDisabled(u)}
-                        disabled={setDisabledMut.isPending || isSelf}
-                        className={`text-xs px-2.5 py-1.5 rounded-md border disabled:opacity-50 ${
-                          u.disabled
-                            ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                            : "border-red-200 text-red-700 hover:bg-red-50"
-                        }`}
-                        title={isSelf ? "You can't disable yourself" : u.disabled ? "Enable" : "Disable"}
-                      >
-                        {u.disabled ? "Enable" : "Disable"}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                <div className="flex items-center justify-end gap-2">
+                  <button type="button" onClick={() => openPasswordModal(u)} disabled={setPwMut.isPending}
+                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                          title="Reset password">
+                    <KeyRound className="w-3 h-3" /> Reset
+                  </button>
+                  <button type="button" onClick={() => forceLogout(u)} disabled={forceLogoutMut.isPending || isSelf}
+                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                          title={isSelf ? "You can't force-logout yourself" : "Revoke all sessions for this user"}>
+                    <LogOut className="w-3 h-3" /> Logout
+                  </button>
+                  <button type="button" onClick={() => toggleDisabled(u)} disabled={setDisabledMut.isPending || isSelf}
+                          className={`text-xs px-2.5 py-1.5 rounded-md border disabled:opacity-50 ${
+                            u.disabled ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                                       : "border-red-200 text-red-700 hover:bg-red-50"}`}
+                          title={isSelf ? "You can't disable yourself" : u.disabled ? "Enable" : "Disable"}>
+                    {u.disabled ? "Enable" : "Disable"}
+                  </button>
+                </div>
               );
-            })}
-          </tbody>
-        </table>
-      </div>
+            } },
+        ]}
+      />
 
       {/* Reset-password modal */}
       <Modal

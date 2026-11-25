@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { Calendar, RotateCcw, TableProperties, Users, CheckCheck, Eye, MousePointerClick } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
@@ -12,7 +12,8 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
-import { useCampaignSummary } from "@/features/analytics/api";
+import { campaignListParams, useCampaignSummary } from "@/features/analytics/api";
+import PagedDataTable from "@/components/table/PagedDataTable";
 
 // IST-safe local-date formatter (toISOString() would emit the UTC date).
 const toDateStr = (d) =>
@@ -119,6 +120,11 @@ export default function CampaignPage() {
 
   const summary = useCampaignSummary({ dateFrom, dateTo, entity, segment });
   const data = summary.data;
+  const listParams = useMemo(
+    () => campaignListParams({ dateFrom, dateTo, entity, segment }),
+    [dateFrom, dateTo, entity, segment],
+  );
+  const [listTotal, setListTotal] = useState(null);
 
   const rangeLabel =
     !dateFrom || !dateTo ? "All Time"
@@ -303,23 +309,28 @@ export default function CampaignPage() {
       />
 
       {/* Campaign list */}
-      <SectionHeader icon={TableProperties} title={`Campaigns (${formatNumber((data.campaigns || []).length)})`} />
-      <DataTable
+      <SectionHeader icon={TableProperties} title={`Campaigns (${formatNumber(listTotal ?? t.campaigns ?? 0)})`} />
+      <PagedDataTable
+        url="/campaign/list"
+        params={listParams}
+        defaultSort="date"
+        searchable
+        searchPlaceholder="Search name, account, entity, status…"
+        onTotal={setListTotal}
         columns={[
-          { key: "date", label: "Date" },
-          { key: "name", label: "Campaign", render: (v) => <span className="font-mono text-xs">{v}</span> },
-          { key: "entity", label: "Entity" },
-          { key: "account", label: "Account" },
-          { key: "segment", label: "Segment", render: (v) => SEGMENT_LABELS[v] || v },
-          { key: "audience", label: "Audience", render: (v) => formatNumber(v) },
-          { key: "delivered", label: "Delivered", render: (v, r) => `${formatNumber(v)} · ${fmtPct(r.delivered_pct)}` },
-          { key: "read", label: "Read", render: (v, r) => `${formatNumber(v)} · ${fmtPct(r.read_pct)}` },
-          { key: "clicked", label: "Clicked", render: (v, r) => `${formatNumber(v)} · ${fmtPct(r.click_rate)}` },
-          { key: "failed", label: "Failed", render: (v) => formatNumber(v) },
-          { key: "cost", label: "Cost", render: (v) => rupee2(v) },
-          { key: "status", label: "Status" },
+          { key: "date", label: "Date", sortable: true },
+          { key: "name", label: "Campaign", sortable: true, render: (v) => <span className="font-mono text-xs">{v}</span> },
+          { key: "entity", label: "Entity", sortable: true },
+          { key: "account", label: "Account", sortable: true },
+          { key: "segment", label: "Segment", sortable: true, render: (v) => SEGMENT_LABELS[v] || v },
+          { key: "audience", label: "Audience", sortable: true, render: (v) => formatNumber(v) },
+          { key: "delivered", label: "Delivered", sortable: true, render: (v, r) => `${formatNumber(v)} · ${fmtPct(r.delivered_pct)}` },
+          { key: "read", label: "Read", sortable: true, render: (v, r) => `${formatNumber(v)} · ${fmtPct(r.read_pct)}` },
+          { key: "clicked", label: "Clicked", sortable: true, render: (v, r) => `${formatNumber(v)} · ${fmtPct(r.click_rate)}` },
+          { key: "failed", label: "Failed", sortable: true, render: (v) => formatNumber(v) },
+          { key: "cost", label: "Cost", sortable: true, render: (v) => rupee2(v) },
+          { key: "status", label: "Status", sortable: true },
         ]}
-        data={data.campaigns || []}
         maxHeight={520}
       />
     </div>
