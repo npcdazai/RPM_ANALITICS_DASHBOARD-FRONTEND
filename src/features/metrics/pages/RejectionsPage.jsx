@@ -7,7 +7,7 @@ import {
   CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell,
 } from "recharts";
 import { formatIndian, fmtPct, fmtMonth } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -173,30 +173,26 @@ export default function RejectionsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <ProductCard
-          title="Total Rejected"
+      <div className="kpi-grid">
+        <KPICard
+          label="Total Rejected"
           value={formatIndian(totalRejected)}
-          subtitle={`of ${formatIndian(data.total_workflows || 0)} applications`}
-          bgColor="#FEE2E2" iconColor="#B91C1C" icon={XCircle}
+          subtitle={`of ${formatIndian(data.total_workflows || 0)} applications`} theme="red" icon={XCircle}
         />
-        <ProductCard
-          title="Rejection Rate"
+        <KPICard
+          label="Rejection Rate"
           value={fmtPct(data.rejection_rate || 0)}
-          subtitle="rejected / all applications"
-          bgColor="#FEF3C7" iconColor="#C24D05" icon={Percent}
+          subtitle="rejected / all applications" theme="orange" icon={Percent}
         />
-        <ProductCard
-          title="Top Reason"
+        <KPICard
+          label="Top Reason"
           value={reasons[0] ? formatIndian(reasons[0].cnt) : "—"}
-          subtitle={reasons[0] ? trunc(reasons[0].reason, 34) : "No rejections"}
-          bgColor="#DCEBF8" iconColor="#00457F" icon={ListX}
+          subtitle={reasons[0] ? trunc(reasons[0].reason, 34) : "No rejections"} theme="blue" icon={ListX}
         />
-        <ProductCard
-          title="Rejecting Entities"
+        <KPICard
+          label="Rejecting Entities"
           value={formatIndian(data.distinct_entities || 0)}
-          subtitle={`${formatIndian(data.distinct_reasons || 0)} distinct reasons`}
-          bgColor="#FDE8D7" iconColor="#9A3D08" icon={Building2}
+          subtitle={`${formatIndian(data.distinct_reasons || 0)} distinct reasons`} theme="brown" icon={Building2}
         />
       </div>
 

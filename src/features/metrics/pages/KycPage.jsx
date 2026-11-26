@@ -6,7 +6,7 @@ import {
   CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell,
 } from "recharts";
 import { formatIndian, fmtPct, fmtMonth } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -34,11 +34,11 @@ export default function KycPage() {
       <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <ProductCard title="Total Profile Submitted" value={formatIndian(totalKyc)} subtitle="Users who submitted their profile" bgColor="#DCEBF8" iconColor="#1A70BE" icon={FileCheck} />
-        <ProductCard title="Submission Rate" value={fmtPct(kycRate)} subtitle={`vs ${formatIndian(totalUsers)} sign ups`} bgColor="#EDF5FA" iconColor="#00457F" icon={TrendingUp} />
-        <ProductCard title="Not Submitted" value={formatIndian(notStarted)} subtitle={`${fmtPct(totalUsers > 0 ? notStarted / totalUsers * 100 : 0)} of users`} bgColor="#FFF3DE" iconColor="#C24D05" icon={AlertCircle} />
-        <ProductCard title="Total Users" value={formatIndian(totalUsers)} subtitle="All registered users" bgColor="#FDE8D7" iconColor="#9A3D08" icon={Users} />
+      <div className="kpi-grid">
+        <KPICard label="Total Profile Submitted" value={formatIndian(totalKyc)} subtitle="Users who submitted their profile" theme="light-blue" icon={FileCheck} />
+        <KPICard label="Submission Rate" value={fmtPct(kycRate)} subtitle={`vs ${formatIndian(totalUsers)} sign ups`} theme="blue" icon={TrendingUp} />
+        <KPICard label="Not Submitted" value={formatIndian(notStarted)} subtitle={`${fmtPct(totalUsers > 0 ? notStarted / totalUsers * 100 : 0)} of users`} theme="orange" icon={AlertCircle} />
+        <KPICard label="Total Users" value={formatIndian(totalUsers)} subtitle="All registered users" theme="brown" icon={Users} />
       </div>
 
       {/* Status Donut + Monthly Trend */}

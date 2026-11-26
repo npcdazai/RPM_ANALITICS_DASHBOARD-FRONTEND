@@ -8,7 +8,7 @@ import {
   CartesianGrid, Tooltip, Legend, AreaChart, Area,
 } from "recharts";
 import { formatNumber, formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth, fmtPct } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -114,11 +114,11 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
       <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <ProductCard title="Total Fees Paid" value={formatIndian(data.total_fees_count)} subtitle="Users who paid assessment fee" bgColor="#DCEBF8" iconColor="#1A70BE" icon={CheckCircle} />
-        <ProductCard title="Total Amount Collected" value={fmtCompact(data.total_fees_amount)} subtitle={`${formatIndian(data.total_fees_count)} transactions`} bgColor="#FFF3DE" iconColor="#C24D05" icon={IndianRupee} />
-        <ProductCard title="Average Fee" value={formatCurrency(data.avg_fee)} subtitle="Per paying user" bgColor="#EDF5FA" iconColor="#00457F" icon={TrendingUp} />
-        <ProductCard title="Fee Rate" value={fmtPct(data.fee_rate)} subtitle={`vs ${formatIndian(data.total_signups)} sign ups`} bgColor="#FDE8D7" iconColor="#9A3D08" icon={Percent} />
+      <div className="kpi-grid">
+        <KPICard label="Total Fees Paid" value={formatIndian(data.total_fees_count)} subtitle="Users who paid assessment fee" theme="light-blue" icon={CheckCircle} />
+        <KPICard label="Total Amount Collected" value={fmtCompact(data.total_fees_amount)} subtitle={`${formatIndian(data.total_fees_count)} transactions`} theme="orange" icon={IndianRupee} />
+        <KPICard label="Average Fee" value={formatCurrency(data.avg_fee)} subtitle="Per paying user" theme="blue" icon={TrendingUp} />
+        <KPICard label="Fee Rate" value={fmtPct(data.fee_rate)} subtitle={`vs ${formatIndian(data.total_signups)} sign ups`} theme="brown" icon={Percent} />
       </div>
 
       {/* Live Hourly Fee Collection */}
@@ -299,80 +299,25 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
   </div>
 </div>
 
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-  {/* Card 1: Fees Count */}
-  <div className="card p-4">
-    <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-      {isToday ? "Today's Fees Paid" : `${periodLabel} Fees Paid`}
-    </p>
-    {/* <p className="text-2xl font-extrabold text-accent-700 mt-1">
-      {formatNumber(currentTxnCount)}
-    </p> */}
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-      <p className="text-2xl font-extrabold text-accent-700 mt-1">
-        {formatNumber(currentTxnCount)}
-      </p>
-    )}
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-      <p className="text-xs text-gray-400 mt-1">
-        {isToday
-          ? `Yesterday: ${formatNumber(yesterdayTxnCount)}`
-          : rangeLabel}
-      </p>
-    )}
-  </div>
-
-  {/* Card 2: Total Amount Collected */}
-  <div className="card p-4">
-    <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-      {isToday ? "Today's Amount Collected" : `${periodLabel} Amount Collected`}
-    </p>
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-    <p className="text-2xl font-extrabold text-accent-700 mt-1">
-      {formatCurrency(currentTxnAmt)}
-    </p>)}
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-    <p className="text-xs text-gray-400 mt-1">
-      {isToday
-        ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}`
-        : rangeLabel}
-    </p> )}
-  </div>
-
-  {/* Average fees card */}
-  <div className="card p-4">
-    <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-      {/* {isToday ? "Today Amount Collected" : `${periodLabel} Amount Collected`} */}
-      Average Fee Collected
-    </p>
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-    <p className="text-2xl font-extrabold text-accent-700 mt-1">
-      {averageAmountDisplay}
-    </p>)}
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-    <p className="text-xs text-gray-400 mt-1">
-      {isToday
-        ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}`
-        : rangeLabel}
-    </p>)}
-    {/* <p className="text-xs text-gray-400 mt-1">
-      {isToday
-        ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}`
-        : rangeLabel}
-    </p> */}
-  </div>
+<div className="kpi-grid mt-4">
+  <KPICard
+    size="sm" theme="orange" icon={CheckCircle} loading={loading}
+    label={isToday ? "Today's Fees Paid" : `${periodLabel} Fees Paid`}
+    value={formatNumber(currentTxnCount)}
+    subtitle={isToday ? `Yesterday: ${formatNumber(yesterdayTxnCount)}` : rangeLabel}
+  />
+  <KPICard
+    size="sm" theme="orange" icon={IndianRupee} loading={loading}
+    label={isToday ? "Today's Amount Collected" : `${periodLabel} Amount Collected`}
+    value={formatCurrency(currentTxnAmt)}
+    subtitle={isToday ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}` : rangeLabel}
+  />
+  <KPICard
+    size="sm" theme="orange" icon={TrendingUp} loading={loading}
+    label="Average Fee Collected"
+    value={averageAmountDisplay}
+    subtitle={isToday ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}` : rangeLabel}
+  />
 </div>
 
       {/* Daily Fee Count */}

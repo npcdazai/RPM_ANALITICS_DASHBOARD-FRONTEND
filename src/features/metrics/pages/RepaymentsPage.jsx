@@ -8,7 +8,7 @@ import {
   CartesianGrid, Tooltip, Legend, AreaChart, Area, PieChart, Pie, Cell,
 } from "recharts";
 import { formatNumber, formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -120,22 +120,17 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
           so the tab bar went with them. */}
       {(
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <ProductCard title="Today's Collections" value={formatNumber(data.today_cnt)}
-              subtitle={`Yesterday: ${formatNumber(data.yesterday_cnt)}`}
-              bgColor="#E3EAF2" iconColor="#003663" icon={RefreshCcw} />
-            <ProductCard title="Today's Amount" value={fmtCompact(data.today_amt)}
-              subtitle={`Yesterday: ${fmtCompact(data.yesterday_amt)}`}
-              bgColor="#FFF3DE" iconColor="#C24D05" icon={IndianRupee} />
-            <ProductCard title="Total Collected" value={fmtCompact(data.total_amt)}
-              subtitle={`${formatNumber(data.total_cnt)} repayments`}
-              bgColor="#EDF5FA" iconColor="#00457F" icon={TrendingUp} />
-            <ProductCard title="Pending" value={fmtCompact(data.pending_amt)}
-              subtitle={`${formatNumber(data.pending_cnt)} transactions`}
-              bgColor="#FDE8D7" iconColor="#9A3D08" icon={Clock} />
-            <ProductCard title="Avg Ticket" value={formatCurrency(data.avg_ticket)}
-              subtitle="Per completed repayment"
-              bgColor="#DCEBF8" iconColor="#1A70BE" icon={CreditCard} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
+            <KPICard label="Today's Collections" value={formatNumber(data.today_cnt)}
+              subtitle={`Yesterday: ${formatNumber(data.yesterday_cnt)}`} theme="navy" icon={RefreshCcw} />
+            <KPICard label="Today's Amount" value={fmtCompact(data.today_amt)}
+              subtitle={`Yesterday: ${fmtCompact(data.yesterday_amt)}`} theme="orange" icon={IndianRupee} />
+            <KPICard label="Total Collected" value={fmtCompact(data.total_amt)}
+              subtitle={`${formatNumber(data.total_cnt)} repayments`} theme="blue" icon={TrendingUp} />
+            <KPICard label="Pending" value={fmtCompact(data.pending_amt)}
+              subtitle={`${formatNumber(data.pending_cnt)} transactions`} theme="brown" icon={Clock} />
+            <KPICard label="Avg Ticket" value={formatCurrency(data.avg_ticket)}
+              subtitle="Per completed repayment" theme="light-blue" icon={CreditCard} />
           </div>
 
       <SectionHeader title={"Lender Wise Collections"} icon={Activity} />
@@ -241,64 +236,24 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-        {/* Card 1: Repayment Count */}
-        <div className="card p-4">
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-            {isToday ? "Today's Collection Count" : `${periodLabel} Collection Count`}
-          </p>
-          {loading ? (
-            <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-          ) : (
-          <p className="text-2xl font-extrabold text-accent-700 mt-1">
-            {formatNumber(currentTxnCount)}
-          </p> )}
-          {loading ? (
-            <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-          ) : (
-          <p className="text-xs text-gray-400 mt-1">
-            {isToday
-              ? `Yesterday: ${formatNumber(yesterdayTxnCount || 0)}`
-              : rangeLabel}
-          </p> )}
-        </div>
-
-        {/* Card 2: Total Amount Collected */}
-        <div className="card p-4">
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-            {isToday ? "Today's Amount Repaid" : `${periodLabel} Amount Repaid`}
-          </p>
-          {loading ? (
-            <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-          ) : (
-            <p className="text-2xl font-extrabold text-accent-700 mt-1">
-              {formatCurrency(currentTxnAmt || 0)}
-            </p>
-          )}
-          {loading ? (
-            <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-          ) : (
-            <p className="text-xs text-gray-400 mt-1">
-              {isToday
-                ? `Yesterday: ${formatCurrency(yesterdayTxnAmt || 0)}`
-                : rangeLabel}
-            </p>
-          )}
-        </div>
-
-        {/* Average disbursement amount card */}
-        <div className="card p-4">
-          
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-            Average 
-          </p>
-          {loading ? (
-            <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-          ) : (
-          <p className="text-2xl font-extrabold text-accent-700 mt-1">
-            {averageAmountDisplay || 0}
-          </p> )}
-        </div>
+      <div className="kpi-grid mt-4">
+        <KPICard
+          size="sm" theme="orange" icon={RefreshCcw} loading={loading}
+          label={isToday ? "Today's Collection Count" : `${periodLabel} Collection Count`}
+          value={formatNumber(currentTxnCount)}
+          subtitle={isToday ? `Yesterday: ${formatNumber(yesterdayTxnCount || 0)}` : rangeLabel}
+        />
+        <KPICard
+          size="sm" theme="orange" icon={IndianRupee} loading={loading}
+          label={isToday ? "Today's Amount Repaid" : `${periodLabel} Amount Repaid`}
+          value={formatCurrency(currentTxnAmt || 0)}
+          subtitle={isToday ? `Yesterday: ${formatCurrency(yesterdayTxnAmt || 0)}` : rangeLabel}
+        />
+        <KPICard
+          size="sm" theme="orange" icon={TrendingUp} loading={loading}
+          label="Average"
+          value={averageAmountDisplay || 0}
+        />
       </div>
 
           <SectionHeader icon={Calendar} title="Daily Collections — Last 90 Days" />

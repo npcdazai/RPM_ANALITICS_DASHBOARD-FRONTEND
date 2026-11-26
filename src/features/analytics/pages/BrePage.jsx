@@ -7,7 +7,7 @@ import {
   Legend, PieChart, Pie, Cell, ComposedChart, Line, AreaChart, Area,
 } from "recharts";
 import { formatIndian, formatCurrency, fmtPct, fmtMonth } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -34,11 +34,11 @@ export default function BrePage() {
       <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <ProductCard title="Total Evaluations" value={formatIndian(data.total)} subtitle="BRE runs" bgColor="#EDF5FA" iconColor="#1A70BE" icon={Settings} />
-        <ProductCard title="Approval Rate" value={fmtPct(data.approval_rate)} subtitle={`${formatIndian(data.approved)} approved`} bgColor="#DCEBF8" iconColor="#00457F" icon={CheckCircle} />
-        <ProductCard title="Avg Processing Time" value={`${(data.avg_processing_ms || 0).toFixed(0)} ms`} subtitle="Per evaluation" bgColor="#FFF3DE" iconColor="#C24D05" icon={Clock} />
-        <ProductCard title="Avg Assigned Limit" value={formatCurrency(data.avg_limit)} subtitle="For approved loans" bgColor="#E3EAF2" iconColor="#003663" icon={Shield} />
+      <div className="kpi-grid">
+        <KPICard label="Total Evaluations" value={formatIndian(data.total)} subtitle="BRE runs" theme="light-blue" icon={Settings} />
+        <KPICard label="Approval Rate" value={fmtPct(data.approval_rate)} subtitle={`${formatIndian(data.approved)} approved`} theme="blue" icon={CheckCircle} />
+        <KPICard label="Avg Processing Time" value={`${(data.avg_processing_ms || 0).toFixed(0)} ms`} subtitle="Per evaluation" theme="orange" icon={Clock} />
+        <KPICard label="Avg Assigned Limit" value={formatCurrency(data.avg_limit)} subtitle="For approved loans" theme="navy" icon={Shield} />
       </div>
 
       {/* Tab Toggle */}

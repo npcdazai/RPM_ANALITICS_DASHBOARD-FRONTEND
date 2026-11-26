@@ -7,7 +7,7 @@ import {
   Legend, PieChart, Pie, Cell, AreaChart, Area,
 } from "recharts";
 import { formatIndian, fmtPct, fmtMonth } from "@/lib/format";
-import StatsCard from "@/components/StatsCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -44,11 +44,11 @@ export default function UtmSourcePage() {
       <LiveBadge lastUpdated={sourcesQuery.lastUpdated} onRefresh={sourcesQuery.refetch} />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatsCard label="Total Traffic" value={formatIndian(totalSources)} icon={Radio} color="text-primary-700" iconBg="bg-primary-50" iconColor="text-primary-600" />
-        <StatsCard label="Top Source" value={topSource} icon={Target} color="text-primary-800" iconBg="bg-primary-100" iconColor="text-primary-700" smallText />
-        <StatsCard label="Sources Tracked" value={sourceCount} icon={Layers} color="text-accent-700" iconBg="bg-accent-50" iconColor="text-accent-600" />
-        <StatsCard label="Top Source Share" value={fmtPct(sources.sources?.[0] ? sources.sources[0].cnt / totalSources * 100 : 0)} icon={BarChart3} color="text-accent-800" iconBg="bg-accent-100" iconColor="text-accent-700" />
+      <div className="kpi-grid">
+        <KPICard label="Total Traffic" value={formatIndian(totalSources)} icon={Radio} theme="light-blue" />
+        <KPICard label="Top Source" value={topSource} icon={Target} theme="blue" />
+        <KPICard label="Sources Tracked" value={sourceCount} icon={Layers} theme="orange" />
+        <KPICard label="Top Source Share" value={fmtPct(sources.sources?.[0] ? sources.sources[0].cnt / totalSources * 100 : 0)} icon={BarChart3} theme="brown" />
       </div>
 
       {/* Tab Toggle */}

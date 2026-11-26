@@ -1,11 +1,14 @@
 ﻿import { useMemo, useState } from "react";
-import { Calendar, RotateCcw, TableProperties, Users, CheckCheck, Eye, MousePointerClick } from "lucide-react";
+import {
+  Calendar, RotateCcw, TableProperties, Users, CheckCheck, Eye, MousePointerClick, Percent, Receipt, Wallet, XCircle,
+} from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend,
 } from "recharts";
 import { formatNumber, formatCurrency, fmtPct, fmtDate } from "@/lib/format";
 import SectionHeader from "@/components/SectionHeader";
+import KPICard from "@/components/common/KPICard";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -98,17 +101,10 @@ function FunnelStep({ label, icon: Icon, tone = "navy", value, pct, note, detail
   );
 }
 
-/** Metric tile: white card with a brand-coloured edge. */
-function Metric({ label, value, note, accent = "primary", danger = false }) {
-  const edge = danger ? "border-l-red-500" : accent === "accent" ? "border-l-accent-500" : "border-l-primary-600";
-  const valueTone = danger ? "text-red-600" : accent === "accent" ? "text-accent-700" : "text-primary-900";
-  return (
-    <div className={`card border-l-4 ${edge} px-4 py-3.5 transition-shadow hover:shadow-md`}>
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-primary-700/70">{label}</div>
-      <div className={`mt-1 text-2xl font-extrabold tracking-tight tabular-nums ${valueTone}`}>{value}</div>
-      <div className="mt-0.5 text-xs text-gray-500">{note}</div>
-    </div>
-  );
+/** Metric tile: the shared KPI card; `accent` / `danger` pick its theme. */
+function Metric({ label, value, note, icon, accent = "primary", danger = false }) {
+  const theme = danger ? "red" : accent === "accent" ? "orange" : "blue";
+  return <KPICard icon={icon} theme={theme} label={label} value={value} subtitle={note} />;
 }
 
 export default function CampaignPage() {
@@ -236,23 +232,23 @@ export default function CampaignPage() {
       </div>
 
       {/* Metric tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Metric label="Campaign cost" value={formatCurrency(t.cost)} accent="accent"
+      <div className="kpi-grid">
+        <Metric label="Campaign cost" icon={Wallet} value={formatCurrency(t.cost)} accent="accent"
           note={`${rupee3(t.cost_per_delivered)} per delivered`} />
-        <Metric label="Cost per click" value={rupee2(t.cost_per_click)} accent="accent"
+        <Metric label="Cost per click" icon={MousePointerClick} value={rupee2(t.cost_per_click)} accent="accent"
           note={`${formatNumber(t.clicked)} clicks`} />
-        <Metric label="Read rate" value={fmtPct(t.read_pct)}
+        <Metric label="Read rate" icon={Eye} value={fmtPct(t.read_pct)}
           note={`click rate ${fmtPct(t.click_rate)} of delivered`} />
-        <Metric label="Click-through (of read)" value={fmtPct(t.click_pct_of_read)}
+        <Metric label="Click-through (of read)" icon={Percent} value={fmtPct(t.click_pct_of_read)}
           note={`${formatNumber(t.read)} read`} />
-        <Metric label="Delivery rate" value={fmtPct(t.delivered_pct)}
+        <Metric label="Delivery rate" icon={CheckCheck} value={fmtPct(t.delivered_pct)}
           note={`${formatNumber(t.sent)} sent`} />
-        <Metric label="Failed" value={formatNumber(t.failed)} danger={t.failed_pct > 5}
+        <Metric label="Failed" icon={XCircle} value={formatNumber(t.failed)} danger={t.failed_pct > 5}
           note={`${fmtPct(t.failed_pct)} of audience`} />
-        <Metric label="Cost per 1,000 audience" accent="accent"
+        <Metric label="Cost per 1,000 audience" icon={Users} accent="accent"
           value={formatCurrency(t.audience ? (t.cost / t.audience) * 1000 : 0)}
           note="spend per 1,000 messaged" />
-        <Metric label="Rates" accent="accent" value={`₹${meta.rates.utility}`}
+        <Metric label="Rates" icon={Receipt} accent="accent" value={`₹${meta.rates.utility}`}
           note={`utility per delivered · marketing ₹${meta.rates.marketing}`} />
       </div>
 

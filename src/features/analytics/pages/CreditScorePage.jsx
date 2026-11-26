@@ -7,7 +7,7 @@ import {
   Legend, PieChart, Pie, Cell, ComposedChart, Line,
 } from "recharts";
 import { formatIndian, fmtPct, fmtMonth } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -35,11 +35,11 @@ export default function CreditScorePage() {
       <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <ProductCard title="Total Credit Checks" value={formatIndian(data.total_checks)} subtitle="All bureau inquiries" bgColor="#EDF5FA" iconColor="#1A70BE" icon={CreditCard} />
-        <ProductCard title="Avg Score" value={`${(data.avg_score || 0).toFixed(0)}`} subtitle="Mean credit score" bgColor="#DCEBF8" iconColor="#00457F" icon={BarChart3} />
-        <ProductCard title="Median Score" value={`${(data.median_score || 0).toFixed(0)}`} subtitle="50th percentile" bgColor="#E3EAF2" iconColor="#003663" icon={Award} />
-        <ProductCard title="Score >= 700" value={`${formatIndian(data.good_count)} (${fmtPct(data.good_pct)})`} subtitle="Good credit scores" bgColor="#FFF3DE" iconColor="#C24D05" icon={ShieldCheck} />
+      <div className="kpi-grid">
+        <KPICard label="Total Credit Checks" value={formatIndian(data.total_checks)} subtitle="All bureau inquiries" theme="light-blue" icon={CreditCard} />
+        <KPICard label="Avg Score" value={`${(data.avg_score || 0).toFixed(0)}`} subtitle="Mean credit score" theme="blue" icon={BarChart3} />
+        <KPICard label="Median Score" value={`${(data.median_score || 0).toFixed(0)}`} subtitle="50th percentile" theme="navy" icon={Award} />
+        <KPICard label="Score >= 700" value={`${formatIndian(data.good_count)} (${fmtPct(data.good_pct)})`} subtitle="Good credit scores" theme="orange" icon={ShieldCheck} />
       </div>
 
       {/* Tab Toggle */}

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import {
   Banknote, CheckCircle, TrendingUp, BarChart3, PieChart as PieIcon,
-  TableProperties, ArrowRightLeft,Activity, RotateCcw, FileCheck, Hourglass
+  TableProperties, ArrowRightLeft,Activity, RotateCcw, FileCheck, Hourglass, XCircle
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell, Area,
 } from "recharts";
 import { formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth, formatNumber } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -125,12 +125,12 @@ const rfdSubtitle = selPartner === "ALL"
       <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
 
       {/* KPI Cards - 5 */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        <ProductCard title="Total Disbursed" value={formatIndian(data.total_disbursed)} subtitle="Completed loans" bgColor="#EDF5FA" iconColor="#00457F" icon={CheckCircle} />
-        <ProductCard title="Gross Amount" value={fmtCompact(data.total_gross)} subtitle={`${formatIndian(data.total_disbursed)} transactions`} bgColor="#DCEBF8" iconColor="#1A70BE" icon={Banknote} />
-        <ProductCard title="Pending Approval" value={formatIndian(data.pending_approval_cnt)} subtitle={`${fmtCompact(data.pending_approval_amount)} · approved, pre-disbursement`} bgColor="#FEF3C7" iconColor="#B45309" icon={Hourglass} />
-        <ProductCard title="Avg Ticket Size" value={formatCurrency(data.avg_ticket)} subtitle="Per disbursed loan" bgColor="#FFF3DE" iconColor="#C24D05" icon={TrendingUp} />
-        <ProductCard title="Ready for Disbursement" value={formatIndian(rfdCnt)} subtitle={rfdSubtitle} bgColor="#FDE8D7" iconColor="#EC6206" icon={FileCheck} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
+        <KPICard label="Total Disbursed" value={formatIndian(data.total_disbursed)} subtitle="Completed loans" theme="blue" icon={CheckCircle} />
+        <KPICard label="Gross Amount" value={fmtCompact(data.total_gross)} subtitle={`${formatIndian(data.total_disbursed)} transactions`} theme="light-blue" icon={Banknote} />
+        <KPICard label="Pending Approval" value={formatIndian(data.pending_approval_cnt)} subtitle={`${fmtCompact(data.pending_approval_amount)} · approved, pre-disbursement`} theme="amber" icon={Hourglass} />
+        <KPICard label="Avg Ticket Size" value={formatCurrency(data.avg_ticket)} subtitle="Per disbursed loan" theme="orange" icon={TrendingUp} />
+        <KPICard label="Ready for Disbursement" value={formatIndian(rfdCnt)} subtitle={rfdSubtitle} theme="sunset" icon={FileCheck} />
       </div>
 
       {/* Disbursement Per Lender */}
@@ -238,64 +238,24 @@ const rfdSubtitle = selPartner === "ALL"
   </div>
 </div>
 
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-  {/* Card 1: Disbursement Count */}
-  <div className="card p-4">
-    <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-      {isToday ? "Today's Disbursements" : `${periodLabel} Disbursements`}
-    </p>
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-    <p className="text-2xl font-extrabold text-accent-700 mt-1">
-      {formatNumber(currentTxnCount)}
-    </p> )}
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-    <p className="text-xs text-gray-400 mt-1">
-      {isToday
-        ? `Yesterday: ${formatNumber(yesterdayTxnCount)}`
-        : rangeLabel}
-    </p> )}
-  </div>
-
-  {/* Card 2: Total Amount Collected */}
-  <div className="card p-4">
-    <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-      {isToday ? "Today's Amount Disbursed" : `${periodLabel} Amount Disbursed`}
-    </p>
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-      <p className="text-2xl font-extrabold text-accent-700 mt-1">
-        {formatCurrency(currentTxnAmt)}
-      </p>
-    )}
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-      <p className="text-xs text-gray-400 mt-1">
-        {isToday
-          ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}`
-          : rangeLabel}
-      </p>
-    )}
-  </div>
-
-  {/* Average disbursement amount card */}
-  <div className="card p-4">
-    
-    <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-      ATS
-    </p>
-    {loading ? (
-      <div className="h-8 w-24 bg-gray-200 animate-pulse rounded mt-1" />
-    ) : (
-    <p className="text-2xl font-extrabold text-accent-700 mt-1">
-      {averageAmountDisplay}
-    </p> )}
-  </div>
+<div className="kpi-grid mt-4">
+  <KPICard
+    size="sm" theme="orange" icon={CheckCircle} loading={loading}
+    label={isToday ? "Today's Disbursements" : `${periodLabel} Disbursements`}
+    value={formatNumber(currentTxnCount)}
+    subtitle={isToday ? `Yesterday: ${formatNumber(yesterdayTxnCount)}` : rangeLabel}
+  />
+  <KPICard
+    size="sm" theme="orange" icon={Banknote} loading={loading}
+    label={isToday ? "Today's Amount Disbursed" : `${periodLabel} Amount Disbursed`}
+    value={formatCurrency(currentTxnAmt)}
+    subtitle={isToday ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}` : rangeLabel}
+  />
+  <KPICard
+    size="sm" theme="orange" icon={TrendingUp} loading={loading}
+    label="ATS"
+    value={averageAmountDisplay}
+  />
 </div>
 
       {/* Monthly Disbursement Trend (Dual Axis) */}
@@ -450,20 +410,19 @@ const rfdSubtitle = selPartner === "ALL"
           {(data.status_distribution || []).map((s) => {
             const total = (data.status_distribution || []).reduce((sum, d) => sum + d.cnt, 0);
             const pct = total > 0 ? (s.cnt / total * 100) : 0;
-            const colorMap = { completed: { bg: "#EDF5FA", fg: "#1A70BE" }, pending: { bg: "#FFF3DE", fg: "#C24D05" }, failed: { bg: "#fef2f2", fg: "#D32F2F" } };
-            const colors = colorMap[s.status] || { bg: "#DCEBF8", fg: "#00457F" };
+            const theme = { completed: "light-blue", pending: "orange", failed: "red" }[s.status] || "blue";
+            const icon = { completed: CheckCircle, pending: Hourglass, failed: XCircle }[s.status] || Banknote;
             return (
-              <div key={s.status} className="rounded-2xl p-5 transition-all hover:-translate-y-0.5 hover:shadow-md" style={{ background: colors.bg }}>
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ background: colors.fg }} />
-                  <div className="text-sm font-semibold capitalize" style={{ color: colors.fg }}>{s.status}</div>
-                </div>
-                <div className="text-2xl font-bold text-gray-900">{formatIndian(s.cnt)}</div>
-                <div className="text-xs text-gray-500 mt-1">{pct.toFixed(1)}% &middot; {fmtCompact(s.total)}</div>
-                <div className="mt-3 h-1 bg-black/5 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: colors.fg }} />
-                </div>
-              </div>
+              <KPICard
+                key={s.status}
+                size="sm"
+                theme={theme}
+                icon={icon}
+                label={<span className="capitalize">{s.status}</span>}
+                value={formatIndian(s.cnt)}
+                subtitle={`${pct.toFixed(1)}% · ${fmtCompact(s.total)}`}
+                progress={pct}
+              />
             );
           })}
         </div>

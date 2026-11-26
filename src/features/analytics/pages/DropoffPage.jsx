@@ -7,7 +7,7 @@ import {
   Legend, PieChart, Pie, Cell,
 } from "recharts";
 import { formatIndian, fmtPct } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -39,11 +39,11 @@ export default function DropoffPage() {
       <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <ProductCard title="Total Workflows" value={formatIndian(totalWorkflows)} subtitle="All user journeys" bgColor="#EDF5FA" iconColor="#1A70BE" icon={Activity} />
-        <ProductCard title="Completed" value={formatIndian(completed)} subtitle="Finished journeys" bgColor="#DCEBF8" iconColor="#00457F" icon={CheckCircle} />
-        <ProductCard title="Dropped Off" value={formatIndian(dropped)} subtitle="Abandoned journeys" bgColor="#fce4ec" iconColor="#D32F2F" icon={DoorOpen} />
-        <ProductCard title="Drop-off Rate" value={`${dropRate.toFixed(1)}%`} subtitle="Of all workflows" bgColor="#FFF3DE" iconColor="#C24D05" icon={AlertTriangle} />
+      <div className="kpi-grid">
+        <KPICard label="Total Workflows" value={formatIndian(totalWorkflows)} subtitle="All user journeys" theme="light-blue" icon={Activity} />
+        <KPICard label="Completed" value={formatIndian(completed)} subtitle="Finished journeys" theme="blue" icon={CheckCircle} />
+        <KPICard label="Dropped Off" value={formatIndian(dropped)} subtitle="Abandoned journeys" theme="red" icon={DoorOpen} />
+        <KPICard label="Drop-off Rate" value={`${dropRate.toFixed(1)}%`} subtitle="Of all workflows" theme="orange" icon={AlertTriangle} />
       </div>
 
       {/* Tab Toggle */}

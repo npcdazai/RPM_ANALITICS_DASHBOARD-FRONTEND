@@ -33,10 +33,8 @@ import {
   fmtMonth,
   fmtPct,
 } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
-import TimeCard from "@/components/TimeCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
-import MonthCard from "@/components/MonthCard";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
@@ -59,6 +57,12 @@ const toDateStr = (d) =>
 
 const todayStr = toDateStr(new Date());
 const yesterdayStr = toDateStr(new Date(Date.now() - 864e5));
+
+/** "NN% repeat share" for a first-time / repeat pair, or undefined when both are 0. */
+function repeatShare(first, repeat) {
+  const total = (first ?? 0) + (repeat ?? 0);
+  return total > 0 ? `${Math.round(((repeat ?? 0) / total) * 100)}% repeat share` : undefined;
+}
 
 export default function OverviewPage() {
   const [chartView, setChartView] = useState("chart");
@@ -336,153 +340,91 @@ export default function OverviewPage() {
 
       {/* KPI cards follow the selected date range (except Ready for
           Disbursement, which is a current-state backlog). */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 xl:gap-4">
-        <ProductCard
-          title={`${periodLabel} Sign Ups`}
-          heading="Sign ups"
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3.5 xl:gap-4">
+        <KPICard
+          theme="blue"
+          icon={UserPlus}
+          eyebrow="Sign ups"
+          label={`${periodLabel} Sign Ups`}
           value={blurredValue(selected.signups)}
           loading={valuesLoading}
-          subtitle={
-            isToday
-              ? `Yesterday: ${formatNumber(today?.yesterday_signup_count || 0)}`
-              : rangeLabel
-          }
-          bgColor="#EDF5FA"
-          iconColor="#00457F"
-          icon={UserPlus}
+          subtitle={isToday ? `Yesterday: ${formatNumber(today?.yesterday_signup_count || 0)}` : rangeLabel}
         />
-        <ProductCard
-          title={`${periodLabel} Fees`}
-          heading="Fees"
+        <KPICard
+          theme="orange"
+          icon={IndianRupee}
+          eyebrow="Fees"
+          label={`${periodLabel} Fees`}
           value={blurredValue(selected.fees)}
           loading={valuesLoading}
-          subtitle={
-            isToday
-              ? `Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)}`
-              : rangeLabel
-          }
-          subtitle2={
+          subtitle={[
+            isToday ? `Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)}` : rangeLabel,
             isToday
               ? `${fmtCompact(today?.today_fresh_fees_amt || 0)} | Yest: ${fmtCompact(today?.yesterday_fresh_fees_amt || 0)}`
-              : undefined
-          }
-          bgColor="#FFF3DE"
-          iconColor="#C24D05"
-          icon={IndianRupee}
+              : null,
+          ]}
         />
-          <ProductCard
-            heading="Fees Split"
-            title="First-time / Repeat"
-            loading={valuesLoading}
-            value={
-              <>
-                {blurredValue(selected.feesFirst)} / {blurredValue(selected.feesRepeat)}
-              </>
-            }
-            subtitle={
-              isToday
-                ? `Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)} | ₹${formatIndian(
-                    (today?.yesterday_fresh_fees_amt ?? 0) +
-                      (today?.yesterday_repeat_fees_amt ?? 0),
-                  )}`
-                : rangeLabel
-            }
-            subtitle4={
-              <>
-                {blurredValue(
-                  (selected.feesFirstAmt || 0) + (selected.feesRepeatAmt || 0),
-                  fmtCompact,
-                )}
-              </>
-            }
-            subtitle3={
-              (selected.feesRepeat ?? 0) + (selected.feesFirst ?? 0) >
-              0
-                ? `${Math.round(
-                    ((selected.feesRepeat ?? 0) /
-                      ((selected.feesFirst ?? 0) +
-                        (selected.feesRepeat ?? 0))) *
-                      100,
-                  )}% repeat share`
-                : undefined
-            }
-            bgColor="#DCEBF8"
-            iconColor="#00457F"
-            icon={Users}
-          />
-        <ProductCard
-          title="First-time / Repeat"
-          heading="Disbursement"
-          value={blurredValue(selected.disbursals)}
+        <KPICard
+          theme="blue"
+          icon={Users}
+          eyebrow="Fees Split"
+          label="First-time / Repeat"
+          value={<>{blurredValue(selected.feesFirst)} / {blurredValue(selected.feesRepeat)}</>}
           loading={valuesLoading}
+          meta={<>Total: {blurredValue((selected.feesFirstAmt || 0) + (selected.feesRepeatAmt || 0), fmtCompact)}</>}
           subtitle={
             isToday
-              ? `Yesterday: ${formatNumber((today?.yesterday_fresh_disb_count ?? 0) + (today?.yesterday_repeat_disb_count ?? 0))} | ₹${formatIndian(
-                  (today?.yesterday_fresh_disb_amt ?? 0) +
-                    (today?.yesterday_repeat_disb_amt ?? 0),
+              ? `Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)} | ₹${formatIndian(
+                  (today?.yesterday_fresh_fees_amt ?? 0) + (today?.yesterday_repeat_fees_amt ?? 0),
                 )}`
               : rangeLabel
           }
-          subtitle5={
-            <>
-              ({blurredValue(selected.disbursalsFirst)} / {blurredValue(selected.disbursalsRepeat)})
-            </>
-          }
-          subtitle4={
-            <>
-              {blurredValue(
-                (selected.disbursalsFirstAmt ?? 0) +
-                  (selected.disbursalsRepeatAmt ?? 0),
-                fmtCompact,
-              )}
-            </>
-          }
-          subtitle3={
-            (selected.disbursalsRepeat ?? 0) +
-              (selected.disbursalsFirst ?? 0) >
-            0
-              ? `${Math.round(
-                  ((selected.disbursalsRepeat ?? 0) /
-                    ((selected.disbursalsFirst ?? 0) +
-                      (selected.disbursalsRepeat ?? 0))) *
-                    100,
-                )}% repeat share`
-              : undefined
-          }
-          bgColor="#FDE8D7"
-          iconColor="#9A3D08"
-          icon={Banknote}
+          badge={repeatShare(selected.feesFirst, selected.feesRepeat)}
         />
-        <ProductCard
-          title={`${periodLabel} Repayments`}
-          heading="Repayments"
-          value={blurredValue(selected.repayments)}
+        <KPICard
+          theme="brown"
+          icon={Banknote}
+          eyebrow="Disbursement"
+          label="First-time / Repeat"
+          value={blurredValue(selected.disbursals)}
+          valueSuffix={<>({blurredValue(selected.disbursalsFirst)} / {blurredValue(selected.disbursalsRepeat)})</>}
           loading={valuesLoading}
+          meta={
+            <>Total: {blurredValue((selected.disbursalsFirstAmt ?? 0) + (selected.disbursalsRepeatAmt ?? 0), fmtCompact)}</>
+          }
           subtitle={
             isToday
-              ? `Yesterday: ${formatNumber(today?.yesterday_repayments || 0)}`
+              ? `Yesterday: ${formatNumber(
+                  (today?.yesterday_fresh_disb_count ?? 0) + (today?.yesterday_repeat_disb_count ?? 0),
+                )} | ₹${formatIndian((today?.yesterday_fresh_disb_amt ?? 0) + (today?.yesterday_repeat_disb_amt ?? 0))}`
               : rangeLabel
           }
-          subtitle2={
+          badge={repeatShare(selected.disbursalsFirst, selected.disbursalsRepeat)}
+        />
+        <KPICard
+          theme="navy"
+          icon={RefreshCcw}
+          eyebrow="Repayments"
+          label={`${periodLabel} Repayments`}
+          value={blurredValue(selected.repayments)}
+          loading={valuesLoading}
+          subtitle={[
+            isToday ? `Yesterday: ${formatNumber(today?.yesterday_repayments || 0)}` : rangeLabel,
             isToday
               ? `${fmtCompact(today?.today_repayments_amt || 0)} | Yest: ${fmtCompact(today?.yesterday_repayments_amt || 0)}`
-              : undefined
-          }
-          bgColor="#E3EAF2"
-          iconColor="#003663"
-          icon={RefreshCcw}
+              : null,
+          ]}
         />
         {/* Point-in-time backlog: the same value regardless of the selected
             date range, so it always reads from the /today snapshot. */}
-        <ProductCard
-          title="Awaiting disbursement"
-          heading="Ready for Disbursement"
+        <KPICard
+          theme="sunset"
+          icon={FileCheck}
+          eyebrow="Ready for Disbursement"
+          label="Awaiting disbursement"
           value={blurredValue(today?.ready_for_disbursement_cnt)}
           loading={valuesLoading}
           subtitle={`${fmtCompact(today?.ready_for_disbursement_amt || 0)} queued to disburse`}
-          bgColor="#FDE8D7"
-          iconColor="#EC6206"
-          icon={FileCheck}
         />
       </div>
 
@@ -666,60 +608,32 @@ export default function OverviewPage() {
             </ResponsiveContainer>
           </ChartCard>
         </div>
-        <div className="space-y-3">
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Today Sign Ups
-            </p>
-            <p className="text-2xl font-extrabold text-primary-700 mt-1">
-              {formatNumber(today?.today_signup_count || 0)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Yesterday: {formatNumber(today?.yesterday_signup_count || 0)}
-            </p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Today Profile Submitted
-            </p>
-            <p className="text-2xl font-extrabold text-primary-700 mt-1">
-              {formatNumber(today?.today_kyc || 0)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Yesterday: {formatNumber(today?.yesterday_kyc || 0)}
-            </p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Today Fees
-            </p>
-            <p className="text-2xl font-extrabold text-accent-700 mt-1">
-              {formatNumber(today?.today_fees_count || 0)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Yesterday: {formatNumber(today?.yesterday_fees_count || 0)}
-            </p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Total Sign Ups
-            </p>
-            <p className="text-2xl font-extrabold text-gray-900 mt-1">
-              {formatNumber(kpis.total_signups)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">All time registrations</p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Today Repayments
-            </p>
-            <p className="text-2xl font-extrabold text-primary-800 mt-1">
-              {formatNumber(today?.today_repayments || 0)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Yesterday: {formatNumber(today?.yesterday_repayments || 0)}
-            </p>
-          </div>
+        <div className="grid grid-cols-2 auto-rows-fr gap-3">
+          <KPICard
+            size="sm" theme="blue" icon={UserPlus} label="Today Sign Ups"
+            value={formatNumber(today?.today_signup_count || 0)}
+            subtitle={`Yesterday: ${formatNumber(today?.yesterday_signup_count || 0)}`}
+          />
+          <KPICard
+            size="sm" theme="blue" icon={FileCheck} label="Today Profile Submitted"
+            value={formatNumber(today?.today_kyc || 0)}
+            subtitle={`Yesterday: ${formatNumber(today?.yesterday_kyc || 0)}`}
+          />
+          <KPICard
+            size="sm" theme="orange" icon={IndianRupee} label="Today Fees"
+            value={formatNumber(today?.today_fees_count || 0)}
+            subtitle={`Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)}`}
+          />
+          <KPICard
+            size="sm" theme="neutral" icon={Users} label="Total Sign Ups"
+            value={formatNumber(kpis.total_signups)}
+            subtitle="All time registrations"
+          />
+          <KPICard
+            size="sm" theme="navy" icon={RefreshCcw} label="Today Repayments" className="col-span-2"
+            value={formatNumber(today?.today_repayments || 0)}
+            subtitle={`Yesterday: ${formatNumber(today?.yesterday_repayments || 0)}`}
+          />
         </div>
       </div>
 
@@ -798,89 +712,58 @@ export default function OverviewPage() {
             </ResponsiveContainer>
           </ChartCard>
         </div>
-        <div className="space-y-3">
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Today Fees Paid
-            </p>
-            <p className="text-2xl font-extrabold text-accent-700 mt-1">
-              {formatNumber(today?.today_fees_count || 0)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Yesterday: {formatNumber(today?.yesterday_fees_count || 0)}
-            </p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Today Amount Collected
-            </p>
-            <p className="text-2xl font-extrabold text-accent-700 mt-1">
-              {formatCurrency(
-                hourlyFees.reduce((s, h) => s + (h.today_amt || 0), 0),
-              )}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Yesterday:{" "}
-              {formatCurrency(
-                hourlyFees.reduce((s, h) => s + (h.yesterday_amt || 0), 0),
-              )}
-            </p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Total Fees Paid
-            </p>
-            <p className="text-2xl font-extrabold text-gray-900 mt-1">
-              {formatNumber(kpis.total_fees)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              {formatCurrency(kpis.total_fees_amt)} all time
-            </p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              Fee Rate
-            </p>
-            <p className="text-2xl font-extrabold text-accent-700 mt-1">
-              {fmtPct(kpis.fee_rate)}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">of profiles submitted</p>
-          </div>
+        <div className="grid grid-cols-2 auto-rows-fr gap-3">
+          <KPICard
+            size="sm" theme="orange" icon={IndianRupee} label="Today Fees Paid"
+            value={formatNumber(today?.today_fees_count || 0)}
+            subtitle={`Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)}`}
+          />
+          <KPICard
+            size="sm" theme="orange" icon={Banknote} label="Today Amount Collected"
+            value={formatCurrency(hourlyFees.reduce((s, h) => s + (h.today_amt || 0), 0))}
+            subtitle={`Yesterday: ${formatCurrency(hourlyFees.reduce((s, h) => s + (h.yesterday_amt || 0), 0))}`}
+          />
+          <KPICard
+            size="sm" theme="neutral" icon={BarChart3} label="Total Fees Paid"
+            value={formatNumber(kpis.total_fees)}
+            subtitle={`${formatCurrency(kpis.total_fees_amt)} all time`}
+          />
+          <KPICard
+            size="sm" theme="orange" icon={TrendingUp} label="Fee Rate"
+            value={fmtPct(kpis.fee_rate)}
+            subtitle="of profiles submitted"
+          />
         </div>
       </div>
 
       {/* All-Time Product Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <ProductCard
-          title="Sign Ups"
+      <div className="kpi-grid">
+        <KPICard
+          label="Sign Ups"
           value={formatNumber(kpis.total_signups)}
           subtitle="Total user registrations"
-          bgColor="#EDF5FA"
-          iconColor="#00457F"
+          theme="blue"
           icon={UserPlus}
         />
-        <ProductCard
-          title="Profile Submitted"
+        <KPICard
+          label="Profile Submitted"
           value={formatNumber(kpis.total_kyc)}
           subtitle={`${kpis.kyc_rate}% conversion rate`}
-          bgColor="#DCEBF8"
-          iconColor="#1A70BE"
+          theme="light-blue"
           icon={FileCheck}
         />
-        <ProductCard
-          title="Fees Paid"
+        <KPICard
+          label="Fees Paid"
           value={formatNumber(kpis.total_fees)}
           subtitle={`${formatCurrency(kpis.total_fees_amt)} collected`}
-          bgColor="#FFF3DE"
-          iconColor="#C24D05"
+          theme="orange"
           icon={IndianRupee}
         />
-        <ProductCard
-          title="Disbursed"
+        <KPICard
+          label="Disbursed"
           value={formatNumber(kpis.total_disb)}
           subtitle={`${formatCurrency(kpis.total_disb_amt)} disbursed`}
-          bgColor="#FDE8D7"
-          iconColor="#9A3D08"
+          theme="brown"
           icon={Banknote}
         />
       </div>
@@ -888,48 +771,35 @@ export default function OverviewPage() {
       {/* Today / MTD / YTD — Sign Ups focused */}
       <SectionHeader icon={Calendar} title="Sign Up Tracker" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <TimeCard
-          label="Today"
-          period={new Date().toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })}
-          amount={formatNumber(today?.today_signup_count || 0)}
-          stats={[
-            {
-              value: formatNumber(today?.today_kyc || 0),
-              label: "Profile Submitted today",
-            },
-            {
-              value: formatNumber(today?.yesterday_signup_count || 0),
-              label: "yesterday",
-            },
+        <KPICard
+          theme="navy"
+          icon={Calendar}
+          eyebrow="Today"
+          label={new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+          value={formatNumber(today?.today_signup_count || 0)}
+          subtitle={[
+            `${formatNumber(today?.today_kyc || 0)} Profile Submitted today`,
+            `${formatNumber(today?.yesterday_signup_count || 0)} yesterday`,
           ]}
-          colorScheme="navy"
         />
-        <TimeCard
-          label="MTD"
-          period={fmtMonth(currentMonth)}
-          amount={formatNumber(mtdSignups)}
-          stats={[
-            { value: formatNumber(mtdKyc), label: "Profile Submitted" },
-            { value: formatNumber(avgSignupsPerDay), label: "avg/day" },
-          ]}
-          colorScheme="blue"
+        <KPICard
+          theme="light-blue"
+          icon={CalendarDays}
+          eyebrow="MTD"
+          label={fmtMonth(currentMonth)}
+          value={formatNumber(mtdSignups)}
+          subtitle={[`${formatNumber(mtdKyc)} Profile Submitted`, `${formatNumber(avgSignupsPerDay)} avg/day`]}
         />
-        <TimeCard
-          label="YTD"
-          period={currentYear}
-          amount={formatNumber(ytdSignups)}
-          stats={[
-            { value: formatNumber(ytdKyc), label: "Profile Submitted" },
-            {
-              value: `${momGrowth >= 0 ? "+" : ""}${momGrowth.toFixed(1)}%`,
-              label: "MoM growth",
-            },
+        <KPICard
+          theme="orange"
+          icon={TrendingUp}
+          eyebrow="YTD"
+          label={currentYear}
+          value={formatNumber(ytdSignups)}
+          subtitle={[
+            `${formatNumber(ytdKyc)} Profile Submitted`,
+            `${momGrowth >= 0 ? "+" : ""}${momGrowth.toFixed(1)}% MoM growth`,
           ]}
-          colorScheme="orange"
         />
       </div>
 
@@ -1035,13 +905,15 @@ export default function OverviewPage() {
             .slice()
             .reverse()
             .map((d) => (
-              <MonthCard
+              <KPICard
                 key={d.month}
-                month={d.month}
-                amount={formatIndian(d.cnt)}
-                count={monthly?.kyc?.find((k) => k.month === d.month)?.cnt || 0}
-                label="Profile Submitted"
-                isCurrent={d.month === currentMonth}
+                size="sm"
+                theme={d.month === currentMonth ? "light-blue" : "blue"}
+                icon={CalendarDays}
+                label={fmtMonth(d.month)}
+                value={formatIndian(d.cnt)}
+                subtitle={`${monthly?.kyc?.find((k) => k.month === d.month)?.cnt || 0} Profile Submitted`}
+                badge={d.month === currentMonth ? "Current" : undefined}
               />
             ))}
         </div>
@@ -1049,73 +921,23 @@ export default function OverviewPage() {
 
       {/* Conversion Pipeline */}
       <SectionHeader icon={TrendingUp} title="Conversion Pipeline" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="kpi-grid">
         {[
-          {
-            label: "Sign Ups",
-            count: kpis.total_signups,
-            color: "#1A70BE",
-            bg: "#EDF5FA",
-          },
-          {
-            label: "Profile Submitted",
-            count: kpis.total_kyc,
-            color: "#00457F",
-            bg: "#DCEBF8",
-            rate: kpis.kyc_rate,
-          },
-          {
-            label: "Fee Paid",
-            count: kpis.total_fees,
-            color: "#C24D05",
-            bg: "#FFF3DE",
-            rate: kpis.fee_rate,
-          },
-          {
-            label: "Disbursed",
-            count: kpis.total_disb,
-            color: "#9A3D08",
-            bg: "#FDE8D7",
-            rate: kpis.disb_rate,
-          },
+          { label: "Sign Ups", count: kpis.total_signups, theme: "light-blue", icon: UserPlus },
+          { label: "Profile Submitted", count: kpis.total_kyc, theme: "blue", icon: FileCheck, rate: kpis.kyc_rate },
+          { label: "Fee Paid", count: kpis.total_fees, theme: "orange", icon: IndianRupee, rate: kpis.fee_rate },
+          { label: "Disbursed", count: kpis.total_disb, theme: "brown", icon: Banknote, rate: kpis.disb_rate },
         ].map((stage) => (
-          <div
+          <KPICard
             key={stage.label}
-            className="rounded-xl p-4"
-            style={{ background: stage.bg }}
-          >
-            <p
-              className="text-[11px] font-semibold uppercase tracking-wider"
-              style={{ color: stage.color }}
-            >
-              {stage.label}
-            </p>
-            <p
-              className="text-2xl font-bold mt-1"
-              style={{ color: stage.color }}
-            >
-              {formatNumber(stage.count)}
-            </p>
-            {stage.rate != null && (
-              <>
-                <div className="mt-2 h-1 rounded-full bg-black/5 overflow-hidden">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${Math.min(stage.rate, 100)}%`,
-                      background: stage.color,
-                    }}
-                  />
-                </div>
-                <p
-                  className="text-[11px] mt-1 opacity-60"
-                  style={{ color: stage.color }}
-                >
-                  {stage.rate}% conversion
-                </p>
-              </>
-            )}
-          </div>
+            size="sm"
+            theme={stage.theme}
+            icon={stage.icon}
+            label={stage.label}
+            value={formatNumber(stage.count)}
+            subtitle={stage.rate != null ? `${stage.rate}% conversion` : undefined}
+            progress={stage.rate != null ? Number(stage.rate) : undefined}
+          />
         ))}
       </div>
     </div>

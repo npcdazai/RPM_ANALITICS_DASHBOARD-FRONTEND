@@ -6,7 +6,7 @@ import {
   CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell, AreaChart, Area,
 } from "recharts";
 import { formatIndian, fmtMonth, fmtDate, fmtPct } from "@/lib/format";
-import ProductCard from "@/components/ProductCard";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import DataTable from "@/components/DataTable";
@@ -34,11 +34,11 @@ export default function SignupsPage() {
       <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <ProductCard title="Total Sign Ups" value={formatIndian(data.total_signups)} subtitle="All time registrations" bgColor="#EDF5FA" iconColor="#00457F" icon={UserPlus} />
-        <ProductCard title="This Month" value={formatIndian(data.this_month)} subtitle={data.current_month_label || ""} bgColor="#DCEBF8" iconColor="#1A70BE" icon={Calendar} />
-        <ProductCard title="Last Month" value={formatIndian(data.last_month)} subtitle={data.last_month_label || ""} bgColor="#FFF3DE" iconColor="#C24D05" icon={Calendar} />
-        <ProductCard title="MoM Growth" value={`${momArrow}${momGrowth.toFixed(1)}%`} subtitle="vs previous month" bgColor={momGrowth >= 0 ? "#EDF5FA" : "#FDE8D7"} iconColor={momGrowth >= 0 ? "#00457F" : "#9A3D08"} icon={TrendingUp} />
+      <div className="kpi-grid">
+        <KPICard label="Total Sign Ups" value={formatIndian(data.total_signups)} subtitle="All time registrations" theme="blue" icon={UserPlus} />
+        <KPICard label="This Month" value={formatIndian(data.this_month)} subtitle={data.current_month_label || ""} theme="light-blue" icon={Calendar} />
+        <KPICard label="Last Month" value={formatIndian(data.last_month)} subtitle={data.last_month_label || ""} theme="orange" icon={Calendar} />
+        <KPICard label="MoM Growth" value={`${momArrow}${momGrowth.toFixed(1)}%`} subtitle="vs previous month" theme={momGrowth >= 0 ? "blue" : "brown"} icon={TrendingUp} />
       </div>
 
       {/* Monthly Sign Ups Bar Chart */}

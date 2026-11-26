@@ -59,16 +59,7 @@
   animation: value-shimmer 1.25s ease-in-out infinite;
 }
 
-.kpi-skeleton {
-  background: rgba(255, 255, 255, 0.68);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
-  animation: kpi-skeleton-pulse 1.4s ease-in-out infinite;
-}
 
-@keyframes kpi-skeleton-pulse {
-  0%, 100% { opacity: 0.58; }
-  50% { opacity: 0.9; }
-}
 
 @keyframes value-shimmer {
   from { background-position: 100% 0; }
