@@ -20,11 +20,16 @@ describe("route config", () => {
     }
   });
 
-  it("gives every non-admin entry a permission key", () => {
+  it("gives every entry a permission gate", () => {
     for (const item of NAV_SECTIONS.flatMap((s) => s.items)) {
-      if (!item.minRole) {
-        expect(item.permission, item.path).toBeTruthy();
-      }
+      expect(item.permission || item.anyPermission?.length, item.path).toBeTruthy();
+    }
+  });
+
+  it("gives every section a known module", async () => {
+    const { MODULE_KEYS } = await import("@/lib/modules");
+    for (const section of NAV_SECTIONS) {
+      expect(MODULE_KEYS, section.label).toContain(section.module);
     }
   });
 

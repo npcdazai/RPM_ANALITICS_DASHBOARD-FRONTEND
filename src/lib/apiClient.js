@@ -1,11 +1,11 @@
 import axios from "axios";
 import { API_BASE_URL } from "@/config/env";
+import { clearSession, getToken, isSessionEnded, redirectToLogin, setSession, TOKEN_KEY } from "@/lib/auth";
 
-export const TOKEN_KEY = "rpm_token";
-
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t) => localStorage.setItem(TOKEN_KEY, t);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+// Session helpers live in lib/auth.js; re-exported for existing imports.
+export { getToken, TOKEN_KEY };
+export const setToken = (t) => setSession(t);
+export const clearToken = () => clearSession();
 
 /**
  * The single HTTP client. Every request — including multipart uploads — must go
@@ -25,17 +25,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// On 401 the token is missing/expired/invalid — drop it and bounce to login.
-// Skipped for the login call itself so bad credentials surface as a form error.
+// The session is over (403 INVALID_OR_EXPIRED_TOKEN / ACCOUNT_INACTIVE, or a
+// 401 from an older backend): drop it and bounce to login. A plain 403
+// UNAUTHORIZED / MODULE_NOT_ALLOCATED means a page the user may not open, so
+// it stays on the page as an error. Bad credentials on /auth/login are never
+// redirected; they surface as a form error.
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    const isLogin = err.config?.url?.includes("/auth/login");
-    if (err.response?.status === 401 && !isLogin) {
-      clearToken();
-      if (window.location.pathname !== "/login") {
-        window.location.replace("/login");
-      }
+    if (isSessionEnded(err)) {
+      clearSession();
+      redirectToLogin();
     }
     return Promise.reject(err);
   },

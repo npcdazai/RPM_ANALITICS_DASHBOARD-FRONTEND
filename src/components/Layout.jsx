@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { hasPermission, hasRole, useAuth } from "@/features/auth/AuthContext";
+import { hasAnyPermission, hasModule, hasPermission, hasRole, useAuth } from "@/features/auth/AuthContext";
 import LiveSync from "@/features/auth/LiveSync";
 import { NAV_SECTIONS } from "@/app/routes";
 import LoadingSpinner from "./LoadingSpinner";
@@ -8,10 +8,12 @@ import RouteErrorBoundary from "./RouteErrorBoundary";
 import { Menu, X, UserPlus, ChevronRight, LogOut } from "lucide-react";
 
 /**
- * Filter the nav by what the user is actually allowed to see:
- *   - `minRole` on an entry → gated by role tier (Track 1).
- *   - `permission` on an entry → gated by the group's permission set (Track 3).
- *   - no gate → always visible to any authenticated user.
+ * Filter the nav by what the user may open (cosmetic: the backend enforces):
+ *   - section `module` → the module must be allocated, unless the user holds
+ *     one of the section's `orPermissions` (Admin: users.view / roles.view …).
+ *   - item `permission` → that permission (effective, so module-aware).
+ *   - item `anyPermission` → at least one of them.
+ *   - item `minRole` → role tier.
  *
  * A section with zero visible items is dropped from the sidebar entirely so
  * empty section headers don't render.
@@ -19,10 +21,13 @@ import { Menu, X, UserPlus, ChevronRight, LogOut } from "lucide-react";
 function visibleSections(sections, user) {
   if (!user) return [];
   return sections
+    .filter((section) => !section.module || hasModule(user, section.module)
+      || hasAnyPermission(user, section.orPermissions))
     .map((section) => {
       const items = section.items.filter((item) => {
         if (item.minRole && !hasRole(user.role, item.minRole)) return false;
         if (item.permission && !hasPermission(user, item.permission)) return false;
+        if (item.anyPermission && !hasAnyPermission(user, item.anyPermission)) return false;
         return true;
       });
       return { ...section, items };
@@ -39,8 +44,8 @@ export default function Layout() {
 
   const sections = useMemo(() => visibleSections(NAV_SECTIONS, user), [user]);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate("/login", { replace: true });
   };
 
@@ -148,12 +153,13 @@ export default function Layout() {
                 <UserPlus className="w-3.5 h-3.5 text-primary-300/60" />
               </div>
               <div className="flex flex-col leading-tight">
-                <span className="text-xs text-primary-200/70 font-medium">{user?.username}</span>
-                {user?.role && (
-                  <span className="text-[10px] uppercase tracking-wider text-primary-300/50">
-                    {user.role}
-                  </span>
-                )}
+                <span className="text-xs text-primary-200/70 font-medium truncate max-w-[150px]"
+                  title={user?.email || user?.username}>
+                  {user?.name || user?.username}
+                </span>
+                <span className="text-[10px] uppercase tracking-wider text-primary-300/50 truncate max-w-[150px]">
+                  {user?.roles?.length ? user.roles.map((r) => r.name).join(", ") : user?.role}
+                </span>
               </div>
             </div>
             <button

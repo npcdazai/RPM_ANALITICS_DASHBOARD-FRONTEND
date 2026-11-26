@@ -1,17 +1,15 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import api, { getToken, setToken, clearToken } from "@/lib/apiClient";
+import api from "@/lib/apiClient";
+import { clearSession, getStoredUser, getToken, isSessionEnded, setSession } from "@/lib/auth";
 
 const AuthContext = createContext(null);
 
-/** Known roles in ascending power — mirrors backend `app/core/roles.py`. */
+/** Role tiers in ascending power, mirroring backend `app/core/roles.py`. */
 export const ROLES = ["viewer", "admin", "superadmin"];
 const ROLE_RANK = Object.fromEntries(ROLES.map((r, i) => [r, i + 1]));
 
-/**
- * True iff `actual` has at least `min`'s privilege.
- * Unknown roles compare as "viewer" (least privilege) — the safe default.
- */
+/** True iff tier `actual` is at least `min`. Unknown tiers rank as viewer. */
 export function hasRole(actual, min) {
   const a = ROLE_RANK[actual] ?? ROLE_RANK.viewer;
   const m = ROLE_RANK[min] ?? ROLE_RANK.viewer;
@@ -19,11 +17,9 @@ export function hasRole(actual, min) {
 }
 
 /**
- * True iff the user's group grants `key`. See Track 3 BRD §15 — the role
- * tier and the permission set are orthogonal: role = administrative
- * privilege, permission = which dashboard page you can open.
- *
- * Missing user / missing permissions set → false. Safe default is deny.
+ * True iff the user holds permission `key`. The server sends EFFECTIVE
+ * permissions (role grants minus pages whose module is not allocated), so
+ * this already respects modules. Missing user/permissions: false.
  */
 export function hasPermission(user, key) {
   if (!user || !key) return false;
@@ -33,8 +29,18 @@ export function hasPermission(user, key) {
   return false;
 }
 
-// Reads a JWT payload without verifying it — enough to recover the username,
-// role and expiry for UI decisions. The server still validates every request.
+export function hasAnyPermission(user, keys) {
+  return (keys || []).some((k) => hasPermission(user, k));
+}
+
+/** True iff module `key` is allocated. `modules === null` means not enforced. */
+export function hasModule(user, key) {
+  if (!user || !key) return false;
+  if (user.modules === null || user.modules === undefined) return true;
+  return user.modules.has(key);
+}
+
+// Reads a JWT payload without verifying it (expiry only; the server decides).
 function readClaims(token) {
   try {
     const payload = token.split(".")[1];
@@ -44,35 +50,47 @@ function readClaims(token) {
   }
 }
 
-/** Build the user object from either the API response or the decoded claims.
- *
- * `permissions` becomes a Set for O(1) membership checks. Accepts either an
- * array (fresh from JSON) or an existing Set. Missing → empty set.
- * `group` is the display name; null if unassigned or pre-migration-003.
- */
-function buildUser({ username, role, group, permissions }) {
-  const permSet =
-    permissions instanceof Set
-      ? permissions
-      : Array.isArray(permissions)
-        ? new Set(permissions)
-        : new Set();
+/** Normalise a /auth/login or /auth/me body into the context's user object. */
+export function buildUser(data = {}) {
+  const profile = data.user || {};
+  const toSet = (v) => (v instanceof Set ? v : new Set(Array.isArray(v) ? v : []));
   return {
-    username: username ?? null,
-    // Fall back to "viewer" — never leave role null; downstream `hasRole`
-    // then treats it as least-privilege.
-    role: ROLES.includes(role) ? role : "viewer",
-    group: group ?? null,
-    permissions: permSet,
+    id: profile.id ?? null,
+    username: data.username ?? profile.username ?? null,
+    email: profile.email ?? null,
+    name: profile.name ?? null,
+    status: profile.status ?? "Active",
+    // Tier (viewer/admin/superadmin), kept for the few tier-gated controls.
+    role: ROLES.includes(data.role) ? data.role : "viewer",
+    roles: Array.isArray(data.roles) ? data.roles : [],
+    group: data.group ?? null,
+    permissions: toSet(data.permissions),
+    modules: data.modules === null || data.modules === undefined ? null : toSet(data.modules),
   };
+}
+
+function serialisable(user) {
+  return user && { ...user, permissions: [...user.permissions], modules: user.modules ? [...user.modules] : null };
 }
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState(null);
-  // Blocks routing until the stored token has been validated against the API,
-  // so a stale token can't flash the dashboard before being rejected.
+  // Blocks routing until the stored token is validated, so a stale token
+  // can't flash the dashboard before being rejected.
   const [checking, setChecking] = useState(true);
+
+  const applySession = useCallback((data, token) => {
+    const u = buildUser(data);
+    setSession(token, serialisable(u));
+    setUser(u);
+    return u;
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const res = await api.get("/auth/me");
+    return applySession(res.data);
+  }, [applySession]);
 
   useEffect(() => {
     const stored = getToken();
@@ -80,82 +98,63 @@ export function AuthProvider({ children }) {
       setChecking(false);
       return;
     }
-
-    // If the token has genuinely expired there is no point asking the server.
     const claims = readClaims(stored);
     if (claims?.exp && claims.exp * 1000 <= Date.now()) {
-      clearToken();
+      clearSession();
       setChecking(false);
       return;
     }
-
-    api
-      .get("/auth/me")
-      .then((res) =>
-        setUser(
-          buildUser({
-            username: res.data.username,
-            role: res.data.role,
-            group: res.data.group,
-            permissions: res.data.permissions,
-          }),
-        ),
-      )
+    refresh()
       .catch((err) => {
-        // Only a 401 means the token is actually bad. A 5xx, a gateway
-        // timeout, or the API being mid-restart says nothing about the
-        // session — dropping the token there logged people out over a blip.
-        if (err.response?.status === 401) {
-          clearToken();
+        if (isSessionEnded(err)) {
+          clearSession();
           setUser(null);
           return;
         }
-        // Transient failure: keep the session on what the JWT itself says
-        // for role/username. Permissions are NOT in the JWT (they come
-        // from the DB per request) — so they're empty here, which means
-        // the sidebar is empty too. That's the right failure mode: the
-        // user can still browse to URLs they know, and `/me` will be
-        // retried on the next page load.
-        setUser(buildUser({ username: claims?.sub, role: claims?.role }));
+        // Transient failure (5xx, gateway, restart): keep the session on the
+        // last known user so a blip does not log anyone out. /me retries on
+        // the next load; the server still checks every request.
+        const last = getStoredUser();
+        setUser(last ? buildUser({ ...last, user: last }) : buildUser({ username: claims?.sub, role: claims?.role }));
       })
       .finally(() => setChecking(false));
-  }, []);
+  }, [refresh]);
 
-  /** Returns { ok: true } or { ok: false, error: string }. */
-  const login = async (username, password) => {
+  /** Returns { ok: true } or { ok: false, error }. `identifier` = email or username. */
+  const login = async (identifier, password) => {
     try {
-      const res = await api.post("/auth/login", { username, password });
-      setToken(res.data.access_token);
-      setUser(
-        buildUser({
-          username: res.data.username,
-          role: res.data.role,
-          group: res.data.group,
-          permissions: res.data.permissions,
-        }),
-      );
+      const res = await api.post("/auth/login", { username: identifier, password });
+      applySession(res.data, res.data.access_token);
       return { ok: true };
     } catch (err) {
       const status = err.response?.status;
+      const code = err.response?.data?.code;
       const error =
-        status === 401
-          ? "Invalid username or password"
-          : status === 503
-            ? "Authentication is not configured on the server"
-            : "Unable to reach the server. Please try again.";
+        code === "ACCOUNT_INACTIVE"
+          ? "This account is inactive. Ask an administrator to reactivate it."
+          : status === 401
+            ? "Invalid email/username or password"
+            : status === 429
+              ? "Too many attempts. Please wait a minute and try again."
+              : "Unable to reach the server. Please try again.";
       return { ok: false, error };
     }
   };
 
-  const logout = () => {
-    clearToken();
+  const logout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // The session may already be gone; local sign-out happens regardless.
+    }
+    clearSession();
     setUser(null);
     // Cached business data must not survive into the next person's session.
     queryClient.clear();
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, checking }}>
+    <AuthContext.Provider value={{ user, login, logout, refresh, checking }}>
       {children}
     </AuthContext.Provider>
   );

@@ -6,6 +6,7 @@ import { createQueryClient } from "@/lib/queryClient";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import ProtectedRoute from "@/features/auth/ProtectedRoute";
 import LoginPage from "@/features/auth/LoginPage";
+import { CreatePasswordPage, ResetPasswordPage } from "@/features/auth/PasswordPages";
 import Layout from "@/components/Layout";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { APP_ROUTES } from "./routes";
@@ -21,6 +22,8 @@ export default function App() {
           <Suspense fallback={<LoadingSpinner />}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/auth/create-password" element={<CreatePasswordPage />} />
+              <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
               <Route element={<ProtectedRoute />}>
                 <Route element={<Layout />}>
                   {APP_ROUTES.map(({ path, Component }) => (

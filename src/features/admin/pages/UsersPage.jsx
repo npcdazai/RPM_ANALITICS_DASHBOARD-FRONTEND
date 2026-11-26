@@ -1,409 +1,301 @@
-import { useState } from "react";
-import { KeyRound, Loader2, LogOut, Plus, UserCog, UserPlus } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Copy, KeyRound, LayoutGrid, Loader2, LogOut, Pencil, Power, ShieldCheck, UserPlus } from "lucide-react";
 import toast from "react-hot-toast";
 import Modal from "@/components/Modal";
 import PagedDataTable from "@/components/table/PagedDataTable";
-import PasswordField from "../components/PasswordField";
+import { getErrorMessage } from "@/lib/apiClient";
+import { DEFAULT_MODULES, MODULES } from "@/lib/modules";
+import { hasPermission, useAuth } from "@/features/auth/AuthContext";
+import Checklist from "../components/Checklist";
 import {
+  USERS_URL,
+  useAssignRoles,
   useCreateUser,
   useForceLogout,
-  useGroups,
-  useSetUserDisabled,
-  useSetUserGroup,
-  useSetUserPassword,
-  useSetUserRole,
-} from "../api";
-import { useAuth } from "@/features/auth/AuthContext";
-
-const ROLES = ["viewer", "admin", "superadmin"];
+  useModuleCatalogue,
+  useRoles,
+  useSendResetLink,
+  useSetModules,
+  useUpdateUser,
+} from "../rbacApi";
 
 /**
- * Users admin (Track 3 § E5).
+ * Users admin (backend /api/auth/admin/*).
  *
- * - List every DB-backed user, with their role and group.
- * - Add user: opens a modal with username / password (live policy checklist)
- *   / role / group. Password is hashed server-side via PBKDF2.
- * - Per-row controls: role dropdown, group dropdown, reset password,
- *   force logout (invalidates every outstanding JWT for that user), and
- *   disable/enable toggle.
+ * Invite (email, name, roles, modules) emails a one-time set-password link.
+ * Per row: edit profile, assign roles, allocate modules, email a
+ * reset-password link, force logout, activate / deactivate.
  *
- * Route-level gate: `minRole: "superadmin"` in routes.jsx. Backend gate:
- * `require_role(Role.SUPERADMIN)` on every `/api/admin/*` endpoint.
+ * Controls render by permission (users.create / users.update /
+ * roles.view). The backend re-checks every call, including "you cannot
+ * grant a role with permissions you do not hold" and "keep one active Admin".
  */
-// stable object: the users list has no page-level filters
 const NO_PARAMS = {};
+const inputCls =
+  "w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none text-sm bg-white";
+const labelCls = "block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5";
+
+function StatusBadge({ status }) {
+  const on = status === "Active";
+  return (
+    <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+      on ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
+      {status}
+    </span>
+  );
+}
+
+function RoleChips({ roles }) {
+  if (!roles?.length) return <span className="text-xs text-gray-300">No role</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {roles.map((r) => (
+        <span key={r.id} className="px-2 py-0.5 rounded-md bg-primary-50 text-primary-700 text-[11px] font-medium">
+          {r.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function IconBtn({ title, onClick, children, danger }) {
+  return (
+    <button type="button" title={title} aria-label={title} onClick={onClick}
+      className={`p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 ${danger ? "text-red-500" : "text-gray-500"}`}>
+      {children}
+    </button>
+  );
+}
+
+/** Run a mutation; toast success/failure. Returns the result or null. */
+async function run(fn, ok) {
+  try {
+    const out = await fn();
+    if (ok) toast.success(ok);
+    return out;
+  } catch (e) {
+    toast.error(getErrorMessage(e));
+    return null;
+  }
+}
+
+const fmtDate = (v) => (v ? new Date(v).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
+
+function LinkModal({ link, onClose }) {
+  if (!link) return null;
+  return (
+    <Modal open title={link.title} onClose={onClose} size="md"
+      footer={<button className="text-sm px-4 py-2 rounded-lg bg-accent-700 text-white" onClick={onClose}>Done</button>}>
+      <p className="text-sm text-gray-600 mb-3">
+        Email is not configured on the server, so the link was not sent. Share it with the user
+        yourself. It works once and then expires.
+      </p>
+      <div className="flex gap-2">
+        <input readOnly value={link.url} className={`${inputCls} font-mono text-xs`} onFocus={(e) => e.target.select()} />
+        <button type="button" className="px-3 rounded-xl border border-gray-200 hover:bg-gray-50"
+          onClick={() => navigator.clipboard?.writeText(link.url).then(() => toast.success("Copied"))}
+          aria-label="Copy link"><Copy className="w-4 h-4" /></button>
+      </div>
+    </Modal>
+  );
+}
 
 export default function UsersPage() {
-  const [userTotal, setUserTotal] = useState(0);
-  const groupsQ = useGroups();
+  const { user: me } = useAuth();
+  const canCreate = hasPermission(me, "users.create");
+  const canUpdate = hasPermission(me, "users.update");
+  const canSeeRoles = hasPermission(me, "roles.view");
+
+  const rolesQ = useRoles(canSeeRoles);
+  const modulesQ = useModuleCatalogue();
   const createMut = useCreateUser();
-  const setGroupMut = useSetUserGroup();
-  const setRoleMut = useSetUserRole();
-  const setPwMut = useSetUserPassword();
-  const setDisabledMut = useSetUserDisabled();
-  const forceLogoutMut = useForceLogout();
-  const { user: currentUser } = useAuth();
+  const updateMut = useUpdateUser();
+  const assignMut = useAssignRoles();
+  const modulesMut = useSetModules();
+  const resetMut = useSendResetLink();
+  const logoutMut = useForceLogout();
 
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({
-    username: "",
-    password: "",
-    role: "viewer",
-    group_id: "",
-  });
+  const [total, setTotal] = useState(0);
+  const [modal, setModal] = useState(null); // {kind, user?}
+  const [form, setForm] = useState({});
+  const [link, setLink] = useState(null);
 
-  // Reset-password modal state.
-  const [pwModal, setPwModal] = useState(null); // { user } | null
-  const [pwValue, setPwValue] = useState("");
+  const roleItems = useMemo(
+    () => (rolesQ.data ?? []).map((r) => ({
+      value: r.id, label: r.name, hint: `${r.permissions.length} permissions · ${r.user_count} users`,
+    })),
+    [rolesQ.data],
+  );
+  const moduleItems = useMemo(
+    () => (modulesQ.data?.modules ?? MODULES).map((m) => ({
+      value: m.key, label: m.label, hint: m.description, group: m.group,
+    })),
+    [modulesQ.data],
+  );
 
-  const groups = groupsQ.data ?? [];
+  const open = useCallback((kind, user = null) => {
+    setModal({ kind, user });
+    if (kind === "invite") setForm({ email: "", name: "", roleIds: [], modules: [...DEFAULT_MODULES] });
+    if (kind === "edit") setForm({ name: user.name || "", email: user.email || "" });
+    if (kind === "roles") setForm({ roleIds: user.roles.map((r) => r.id) });
+    if (kind === "modules") setForm({ modules: user.modules || [] });
+  }, []);
+  const close = () => setModal(null);
 
-
-  const resetForm = () =>
-    setForm({ username: "", password: "", role: "viewer", group_id: "" });
-
-  async function submit(e) {
+  const submitInvite = async (e) => {
     e.preventDefault();
-    if (form.username.trim().length < 1) {
-      toast.error("Username is required");
-      return;
+    const out = await run(() => createMut.mutateAsync(form), `Invited ${form.email}`);
+    if (!out) return;
+    close();
+    if (!out.email_sent && out.set_password_link) {
+      setLink({ title: "Set-password link", url: out.set_password_link });
     }
-    // The server is the real policy gate; this catches the easy case.
-    if (form.password.length < 10) {
-      toast.error("Password must be at least 10 characters");
-      return;
-    }
-    try {
-      await createMut.mutateAsync({
-        username: form.username.trim(),
-        password: form.password,
-        role: form.role,
-        // Empty string → null (unassigned).
-        group_id: form.group_id === "" ? null : Number(form.group_id),
-      });
-      toast.success(`Created ${form.username.trim()}`);
-      resetForm();
-      setShowForm(false);
-    } catch (e) {
-      const msg =
-        e?.response?.status === 409
-          ? "That username already exists."
-          : e?.response?.data?.detail || "Create failed.";
-      toast.error(msg);
-    }
-  }
+  };
 
-  async function reassign(userId, nextGroupId) {
-    try {
-      await setGroupMut.mutateAsync({
-        userId,
-        groupId: nextGroupId === "" ? null : Number(nextGroupId),
-      });
-      toast.success("Group updated");
-    } catch (e) {
-      const msg = e?.response?.data?.detail || "Reassign failed.";
-      toast.error(msg);
-    }
-  }
+  const submitEdit = async (e) => {
+    e.preventDefault();
+    if (await run(() => updateMut.mutateAsync({ id: modal.user.id, ...form }), "User updated")) close();
+  };
 
-  async function changeRole(userId, nextRole) {
-    try {
-      await setRoleMut.mutateAsync({ userId, role: nextRole });
-      toast.success("Role updated");
-    } catch (e) {
-      toast.error(e?.response?.data?.detail || "Role change failed.");
-    }
-  }
+  const submitRoles = async () => {
+    if (await run(() => assignMut.mutateAsync({ userId: modal.user.id, roleIds: form.roleIds }), "Roles updated")) close();
+  };
 
-  function openPasswordModal(u) {
-    setPwValue("");
-    setPwModal({ user: u });
-  }
+  const submitModules = async () => {
+    if (await run(() => modulesMut.mutateAsync({ id: modal.user.id, modules: form.modules }), "Modules updated")) close();
+  };
 
-  async function submitPasswordReset(e) {
-    e?.preventDefault?.();
-    if (pwValue.length < 10) {
-      toast.error("Password must be at least 10 characters");
-      return;
-    }
-    try {
-      await setPwMut.mutateAsync({ userId: pwModal.user.id, password: pwValue });
-      toast.success(`Password reset for ${pwModal.user.username}`);
-      setPwModal(null);
-      setPwValue("");
-    } catch (e) {
-      toast.error(e?.response?.data?.detail || "Reset failed.");
-    }
-  }
+  const sendReset = useCallback(async (u) => {
+    const out = await run(() => resetMut.mutateAsync(u.id));
+    if (!out) return;
+    if (out.email_sent) toast.success(`Reset link emailed to ${u.email}`);
+    else setLink({ title: `Reset-password link for ${u.email || u.username}`, url: out.reset_link });
+  }, [resetMut]);
 
-  async function toggleDisabled(u) {
-    const next = !u.disabled;
-    try {
-      await setDisabledMut.mutateAsync({ userId: u.id, disabled: next });
-      toast.success(next ? "User disabled" : "User enabled");
-    } catch (e) {
-      toast.error(e?.response?.data?.detail || "Failed.");
-    }
-  }
+  const toggleStatus = useCallback(async (u) => {
+    const next = u.status === "Active" ? "Inactive" : "Active";
+    if (next === "Inactive" && !window.confirm(`Deactivate ${u.email || u.username}? They are signed out at once.`)) return;
+    await run(() => updateMut.mutateAsync({ id: u.id, status: next }),
+      next === "Active" ? "User activated" : "User deactivated");
+  }, [updateMut]);
 
-  async function forceLogout(u) {
-    try {
-      await forceLogoutMut.mutateAsync({ userId: u.id });
-      toast.success(`${u.username} signed out of all sessions`);
-    } catch (e) {
-      toast.error(e?.response?.data?.detail || "Force-logout failed.");
-    }
-  }
+  const forceLogout = useCallback(async (u) => {
+    if (!window.confirm(`Sign ${u.email || u.username} out of every session now?`)) return;
+    await run(() => logoutMut.mutateAsync(u.id), "Session ended");
+  }, [logoutMut]);
 
-  if (groupsQ.isLoading) {
-    return (
-      <div className="flex items-center gap-3 p-8 text-gray-500">
-        <Loader2 className="w-5 h-5 animate-spin" />
-        Loading users…
-      </div>
-    );
-  }
+  const columns = useMemo(() => [
+    {
+      key: "username", label: "User", sortable: true,
+      render: (_, u) => (
+        <div className="min-w-0">
+          <div className="font-medium text-gray-800 truncate">{u.name || u.username}</div>
+          <div className="text-[11px] text-gray-400 truncate">{u.email || u.username}</div>
+        </div>
+      ),
+    },
+    { key: "roles", label: "Roles", sortable: true, render: (v) => <RoleChips roles={v} /> },
+    {
+      key: "modules", label: "Modules",
+      render: (v) => <span className="text-xs text-gray-500" title={(v || []).join(", ")}>{(v || []).length} / {MODULES.length}</span>,
+    },
+    {
+      key: "status", label: "Status", sortable: true,
+      render: (v, u) => (
+        <div className="flex items-center gap-1.5">
+          <StatusBadge status={v} />
+          {!u.password_set && <span className="text-[10px] text-amber-600">invite pending</span>}
+          {u.online && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Signed in" />}
+        </div>
+      ),
+    },
+    { key: "last_login_at", label: "Last login", sortable: true, render: (v) => <span className="text-xs text-gray-500">{fmtDate(v)}</span> },
+    ...(canUpdate ? [{
+      key: "_actions", label: "",
+      render: (_, u) => (
+        <div className="flex items-center gap-1 justify-end">
+          <IconBtn title="Edit" onClick={() => open("edit", u)}><Pencil className="w-3.5 h-3.5" /></IconBtn>
+          {canSeeRoles && <IconBtn title="Roles" onClick={() => open("roles", u)}><ShieldCheck className="w-3.5 h-3.5" /></IconBtn>}
+          <IconBtn title="Modules" onClick={() => open("modules", u)}><LayoutGrid className="w-3.5 h-3.5" /></IconBtn>
+          <IconBtn title="Send reset-password link" onClick={() => sendReset(u)}><KeyRound className="w-3.5 h-3.5" /></IconBtn>
+          <IconBtn title="Force logout" onClick={() => forceLogout(u)}><LogOut className="w-3.5 h-3.5" /></IconBtn>
+          {u.id !== me?.id && (
+            <IconBtn title={u.status === "Active" ? "Deactivate" : "Activate"} danger={u.status === "Active"}
+              onClick={() => toggleStatus(u)}><Power className="w-3.5 h-3.5" /></IconBtn>
+          )}
+        </div>
+      ),
+    }] : []),
+  ], [canUpdate, canSeeRoles, me?.id, open, sendReset, forceLogout, toggleStatus]);
 
-  const error = groupsQ.error;
-  if (error) {
-    return (
-      <div className="m-6 p-4 bg-red-50 text-red-700 rounded-xl border border-red-100">
-        {error?.response?.status === 403
-          ? "You need the superadmin role to view this page."
-          : "Could not load users. Please try again."}
-      </div>
-    );
-  }
+  const pending = createMut.isPending || updateMut.isPending || assignMut.isPending || modulesMut.isPending;
+  const saveBtn = (label, onClick) => (
+    <>
+      <button type="button" onClick={close} className="text-sm px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Cancel</button>
+      <button type={onClick ? "button" : "submit"} form={onClick ? undefined : "user-form"} onClick={onClick} disabled={pending}
+        className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg bg-accent-700 text-white font-medium hover:bg-accent-800 disabled:opacity-50">
+        {pending && <Loader2 className="w-4 h-4 animate-spin" />}{label}
+      </button>
+    </>
+  );
 
   return (
-    <div className="p-6 lg:p-8 max-w-[1100px] mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary-100 flex items-center justify-center">
-            <UserCog className="w-5 h-5 text-primary-700" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold text-gray-900">Users</h1>
-            <p className="text-sm text-gray-500">
-              {userTotal.toLocaleString("en-IN")} user{userTotal === 1 ? "" : "s"}. Signed in as{" "}
-              <span className="font-medium">{currentUser?.username}</span>.
-            </p>
-          </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Users</h1>
+          <p className="text-sm text-gray-500">{total} accounts · roles decide what each user may do; modules decide which areas they see.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowForm((s) => !s)}
-          className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg bg-accent-700 text-white font-medium hover:bg-accent-800"
-        >
-          {showForm ? <UserPlus className="w-4 h-4 rotate-45" /> : <Plus className="w-4 h-4" />}
-          {showForm ? "Cancel" : "Add user"}
-        </button>
+        {canCreate && (
+          <button onClick={() => open("invite")}
+            className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg bg-accent-700 text-white font-medium hover:bg-accent-800">
+            <UserPlus className="w-4 h-4" /> Invite user
+          </button>
+        )}
       </div>
 
-      {/* Add user form */}
-      {showForm && (
-        <form
-          onSubmit={submit}
-          className="bg-white rounded-2xl border border-gray-100 p-5 mb-6 space-y-4"
-        >
-          <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-accent-700" />
-            New user
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                Username
-              </label>
-              <input
-                type="text"
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none text-sm"
-                placeholder="rishi"
-                autoFocus
-              />
-            </div>
-            <div>
-              <PasswordField
-                value={form.password}
-                onChange={(v) => setForm({ ...form, password: v })}
-                username={form.username}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                Role
-              </label>
-              <select
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none text-sm bg-white"
-              >
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-              <p className="text-[11px] text-gray-400 mt-1">
-                Role gates admin features. Dashboard-page access is controlled by group.
-              </p>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                Group
-              </label>
-              <select
-                value={form.group_id}
-                onChange={(e) => setForm({ ...form, group_id: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none text-sm bg-white"
-              >
-                <option value="">— unassigned (empty sidebar) —</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                resetForm();
-                setShowForm(false);
-              }}
-              className="text-sm px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={createMut.isPending}
-              className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg bg-accent-700 text-white font-medium hover:bg-accent-800 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {createMut.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Create user
-            </button>
-          </div>
-        </form>
-      )}
+      <PagedDataTable url={USERS_URL} params={NO_PARAMS} columns={columns} defaultSort="username"
+        defaultDir="asc" searchable searchPlaceholder="Search name, email, role…" onTotal={setTotal} />
 
-      {/* Users table — server-side pagination + infinite scroll (GET /admin/users/page) */}
-      <PagedDataTable
-        url="/admin/users/page"
-        params={NO_PARAMS}
-        defaultSort="username"
-        defaultDir="asc"
-        searchable
-        searchPlaceholder="Search username, role, group…"
-        emptyText="No DB-backed users yet. The env-fallback user still works until you create one here."
-        onTotal={setUserTotal}
-        maxHeight={600}
-        columns={[
-          { key: "username", label: "Username", sortable: true,
-            render: (v) => (
-              <span className="font-medium text-gray-900">
-                {v}
-                {v === currentUser?.username && (
-                  <span className="ml-2 text-[10px] uppercase tracking-wider text-gray-400">you</span>
-                )}
-              </span>
-            ) },
-          { key: "role", label: "Role", sortable: true,
-            render: (v, u) => (
-              <select value={v} onChange={(e) => changeRole(u.id, e.target.value)} disabled={setRoleMut.isPending}
-                      className="text-sm px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none">
-                {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-            ) },
-          { key: "group_name", label: "Group", sortable: true,
-            render: (_, u) => (
-              <select value={u.group_id ?? ""} onChange={(e) => reassign(u.id, e.target.value)} disabled={setGroupMut.isPending}
-                      className="text-sm px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none">
-                <option value="">— unassigned —</option>
-                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            ) },
-          { key: "disabled", label: "Status", sortable: true,
-            render: (v) => (v ? <span className="text-xs text-red-600">disabled</span>
-                              : <span className="text-xs text-emerald-600">active</span>) },
-          { key: "actions", label: "Actions",
-            render: (_, u) => {
-              const isSelf = u.username === currentUser?.username;
-              return (
-                <div className="flex items-center justify-end gap-2">
-                  <button type="button" onClick={() => openPasswordModal(u)} disabled={setPwMut.isPending}
-                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                          title="Reset password">
-                    <KeyRound className="w-3 h-3" /> Reset
-                  </button>
-                  <button type="button" onClick={() => forceLogout(u)} disabled={forceLogoutMut.isPending || isSelf}
-                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
-                          title={isSelf ? "You can't force-logout yourself" : "Revoke all sessions for this user"}>
-                    <LogOut className="w-3 h-3" /> Logout
-                  </button>
-                  <button type="button" onClick={() => toggleDisabled(u)} disabled={setDisabledMut.isPending || isSelf}
-                          className={`text-xs px-2.5 py-1.5 rounded-md border disabled:opacity-50 ${
-                            u.disabled ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                                       : "border-red-200 text-red-700 hover:bg-red-50"}`}
-                          title={isSelf ? "You can't disable yourself" : u.disabled ? "Enable" : "Disable"}>
-                    {u.disabled ? "Enable" : "Disable"}
-                  </button>
-                </div>
-              );
-            } },
-        ]}
-      />
-
-      {/* Reset-password modal */}
-      <Modal
-        open={pwModal !== null}
-        title={pwModal ? `Reset password — ${pwModal.user.username}` : ""}
-        onClose={() => {
-          setPwModal(null);
-          setPwValue("");
-        }}
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setPwModal(null);
-                setPwValue("");
-              }}
-              className="text-sm px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={submitPasswordReset}
-              disabled={setPwMut.isPending || pwValue.length < 10}
-              className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg bg-accent-700 text-white font-medium hover:bg-accent-800 disabled:opacity-50"
-            >
-              {setPwMut.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Reset password
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={submitPasswordReset}>
-          <p className="text-xs text-gray-500 mb-3">
-            The user will be signed out of every session and must sign in
-            again with the new password.
-          </p>
-          <PasswordField
-            value={pwValue}
-            onChange={setPwValue}
-            username={pwModal?.user?.username}
-            autoFocus
-          />
+      <Modal open={modal?.kind === "invite"} title="Invite user" onClose={close} size="lg" footer={saveBtn("Send invite")}>
+        <form id="user-form" onSubmit={submitInvite} className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label className={labelCls}>Email</label>
+              <input type="email" required autoFocus className={inputCls} value={form.email || ""}
+                onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@company.com" /></div>
+            <div><label className={labelCls}>Name</label>
+              <input className={inputCls} value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          </div>
+          {canSeeRoles && (
+            <div><label className={labelCls}>Roles</label>
+              <Checklist items={roleItems} value={form.roleIds || []} onChange={(v) => setForm({ ...form, roleIds: v })} /></div>
+          )}
+          <div><label className={labelCls}>Modules</label>
+            <Checklist items={moduleItems} value={form.modules || []} onChange={(v) => setForm({ ...form, modules: v })} /></div>
+          <p className="text-[11px] text-gray-400">The user gets a one-time link to set their password.</p>
         </form>
       </Modal>
+
+      <Modal open={modal?.kind === "edit"} title={`Edit ${modal?.user?.email || modal?.user?.username || ""}`} onClose={close} size="md" footer={saveBtn("Save")}>
+        <form id="user-form" onSubmit={submitEdit} className="space-y-3">
+          <div><label className={labelCls}>Name</label>
+            <input className={inputCls} value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div><label className={labelCls}>Email</label>
+            <input type="email" className={inputCls} value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+        </form>
+      </Modal>
+
+      <Modal open={modal?.kind === "roles"} title={`Roles · ${modal?.user?.email || modal?.user?.username || ""}`} onClose={close} size="md" footer={saveBtn("Save roles", submitRoles)}>
+        <Checklist items={roleItems} value={form.roleIds || []} onChange={(v) => setForm({ ...form, roleIds: v })} columns={1} />
+      </Modal>
+
+      <Modal open={modal?.kind === "modules"} title={`Modules · ${modal?.user?.email || modal?.user?.username || ""}`} onClose={close} size="lg" footer={saveBtn("Save modules", submitModules)}>
+        <div className="max-h-[60vh] overflow-y-auto pr-1">
+          <Checklist items={moduleItems} value={form.modules || []} onChange={(v) => setForm({ ...form, modules: v })} />
+        </div>
+      </Modal>
+
+      <LinkModal link={link} onClose={() => setLink(null)} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "./AuthContext";
 
@@ -53,19 +53,23 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Username</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Email or username</label>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none transition-all text-sm"
-                placeholder="Enter username"
+                placeholder="name@company.com"
+                autoComplete="username"
                 autoFocus
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Password</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Password</label>
+                <Link to="/auth/reset-password" className="text-xs text-primary-600 hover:underline">Forgot password?</Link>
+              </div>
               <div className="relative">
                 <input
                   type={showPw ? "text" : "password"}
@@ -73,6 +77,7 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none transition-all text-sm pr-11"
                   placeholder="Enter password"
+                  autoComplete="current-password"
                 />
                 <button
                   type="button"

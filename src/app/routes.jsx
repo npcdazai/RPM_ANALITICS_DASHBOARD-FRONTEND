@@ -5,6 +5,7 @@ import {
   FileCheck,
   FileClock,
   Filter,
+  KeyRound,
   LayoutDashboard,
   LineChart,
   Megaphone,
@@ -18,6 +19,7 @@ import {
 // which must not load with the login page or the 25 intel pages.
 const OverviewPage = page(() => import("@/features/overview/pages/OverviewPage"));
 import { INTEL_GROUPS, INTEL_PAGES } from "@/features/intel/pages";
+import { SECTION_MODULE } from "@/lib/modules";
 
 /** Lazy page whose chunk can be fetched ahead of navigation (sidebar hover). */
 function page(loader) {
@@ -36,6 +38,7 @@ const RulesPageLazy = page(() => import("@/features/intel/pages/RulesPage"));
  */
 const intelNavSections = INTEL_GROUPS.map((group) => ({
   label: group,
+  module: SECTION_MODULE[group],
   items: INTEL_PAGES.filter((p) => p.group === group).map((p) => ({
     path: p.path,
     label: p.label,
@@ -52,6 +55,7 @@ const intelNavSections = INTEL_GROUPS.map((group) => ({
 export const NAV_SECTIONS = [
   {
     label: "Overview",
+    module: "overview",
     items: [
       {
         path: "/",
@@ -66,6 +70,7 @@ export const NAV_SECTIONS = [
   ...intelNavSections,
   {
     label: "Analytics",
+    module: "analytics",
     items: [
       {
         path: "/funnel",
@@ -85,6 +90,7 @@ export const NAV_SECTIONS = [
   },
   {
     label: "Key Metrics",
+    module: "metrics",
     items: [
       {
         path: "/signups",
@@ -131,27 +137,38 @@ export const NAV_SECTIONS = [
     ],
   },
   {
+    // Visible with the `admin` module OR any admin permission; each page also
+    // needs its own permission (the backend checks it on every call).
     label: "Admin",
+    module: "admin",
+    orPermissions: ["users.view", "roles.view", "permissions.view", "audit.view"],
     items: [
       {
         path: "/admin/users",
         label: "Users",
         icon: UserCog,
-        minRole: "superadmin",
+        anyPermission: ["users.view"],
         Component: page(() => import("@/features/admin/pages/UsersPage")),
       },
       {
+        path: "/admin/roles",
+        label: "Roles",
+        icon: KeyRound,
+        anyPermission: ["roles.view"],
+        Component: page(() => import("@/features/admin/pages/RolesPage")),
+      },
+      {
         path: "/admin/permissions",
-        label: "Permissions",
+        label: "Permission matrix",
         icon: ShieldCheck,
-        minRole: "superadmin",
+        anyPermission: ["roles.view"],
         Component: page(() => import("@/features/admin/pages/PermissionsPage")),
       },
       {
         path: "/admin/audit",
         label: "Audit Log",
         icon: FileClock,
-        minRole: "superadmin",
+        anyPermission: ["audit.view"],
         Component: page(() => import("@/features/admin/pages/AuditPage")),
       },
     ],
