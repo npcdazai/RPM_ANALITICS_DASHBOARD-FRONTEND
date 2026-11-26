@@ -237,14 +237,15 @@ function TargetBar({ filters, data, user }) {
   );
 }
 
-function DailyBar({ filters }) {
+function DailyBar({ filters, data }) {
   const p = filters.pageParams;
   const cmp = p.cmp || "dod";
+  // Default day = the day the backend used (latest data day), not the browser's today.
   return (
     <Group>
       <div className={box}>
         <Label>Day</Label>
-        <input type="date" className={input} value={p.day || todayStr()} onChange={(e) => filters.setPageParam("day", e.target.value)} />
+        <input type="date" className={input} value={p.day || data?.day || todayStr()} onChange={(e) => filters.setPageParam("day", e.target.value)} />
       </div>
       <Label>Compare with</Label>
       <Seg value={cmp} onChange={(v) => filters.update({ cmp: v, best_by: v === "best" ? p.best_by : null })}
