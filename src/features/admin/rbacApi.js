@@ -19,7 +19,7 @@ const KEYS = {
 export function useRoles(enabled = true) {
   return useQuery({
     queryKey: KEYS.roles,
-    queryFn: async () => (await api.get("/auth/role/")).data.roles,
+    queryFn: async ({ signal }) => (await api.get("/auth/role/", { signal })).data.roles,
     enabled,
   });
 }
@@ -27,7 +27,7 @@ export function useRoles(enabled = true) {
 export function useRbacPermissions(enabled = true) {
   return useQuery({
     queryKey: KEYS.permissions,
-    queryFn: async () => (await api.get("/auth/permission/")).data.permissions,
+    queryFn: async ({ signal }) => (await api.get("/auth/permission/", { signal })).data.permissions,
     enabled,
   });
 }
@@ -35,7 +35,7 @@ export function useRbacPermissions(enabled = true) {
 export function useModuleCatalogue(enabled = true) {
   return useQuery({
     queryKey: KEYS.modules,
-    queryFn: async () => (await api.get("/auth/admin/modules")).data,
+    queryFn: async ({ signal }) => (await api.get("/auth/admin/modules", { signal })).data,
     enabled,
     staleTime: 10 * 60_000,
   });

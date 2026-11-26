@@ -1,9 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import api from "@/lib/apiClient";
-import { clearSession, getStoredUser, getToken, isSessionEnded, setSession } from "@/lib/auth";
+import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { selectAuthChecking, selectUser } from "./authSelectors";
+import { login as loginThunk, logout as logoutThunk, refreshMe, restoreSession } from "./authThunks";
 
-const AuthContext = createContext(null);
+/*
+ * Auth lives in Redux (features/auth/authSlice.js). This module keeps the
+ * public API every component already uses: `useAuth()`, `<AuthProvider>`,
+ * and the pure helpers below. Nothing here holds state of its own.
+ */
 
 /** Role tiers in ascending power, mirroring backend `app/core/roles.py`. */
 export const ROLES = ["viewer", "admin", "superadmin"];
@@ -37,129 +42,47 @@ export function hasAnyPermission(user, keys) {
 export function hasModule(user, key) {
   if (!user || !key) return false;
   if (user.modules === null || user.modules === undefined) return true;
-  return user.modules.has(key);
+  return user.modules instanceof Set ? user.modules.has(key) : user.modules.includes(key);
 }
 
-// Reads a JWT payload without verifying it (expiry only; the server decides).
-function readClaims(token) {
-  try {
-    const payload = token.split(".")[1];
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return null;
-  }
-}
-
-/** Normalise a /auth/login or /auth/me body into the context's user object. */
-export function buildUser(data = {}) {
-  const profile = data.user || {};
-  const toSet = (v) => (v instanceof Set ? v : new Set(Array.isArray(v) ? v : []));
-  return {
-    id: profile.id ?? null,
-    username: data.username ?? profile.username ?? null,
-    email: profile.email ?? null,
-    name: profile.name ?? null,
-    status: profile.status ?? "Active",
-    // Tier (viewer/admin/superadmin), kept for the few tier-gated controls.
-    role: ROLES.includes(data.role) ? data.role : "viewer",
-    roles: Array.isArray(data.roles) ? data.roles : [],
-    group: data.group ?? null,
-    permissions: toSet(data.permissions),
-    modules: data.modules === null || data.modules === undefined ? null : toSet(data.modules),
-  };
-}
-
-function serialisable(user) {
-  return user && { ...user, permissions: [...user.permissions], modules: user.modules ? [...user.modules] : null };
-}
-
+/** Validates the stored session once at startup (one /auth/me, even under StrictMode). */
 export function AuthProvider({ children }) {
-  const queryClient = useQueryClient();
-  const [user, setUser] = useState(null);
-  // Blocks routing until the stored token is validated, so a stale token
-  // can't flash the dashboard before being rejected.
-  const [checking, setChecking] = useState(true);
-
-  const applySession = useCallback((data, token) => {
-    const u = buildUser(data);
-    setSession(token, serialisable(u));
-    setUser(u);
-    return u;
-  }, []);
-
-  const refresh = useCallback(async () => {
-    const res = await api.get("/auth/me");
-    return applySession(res.data);
-  }, [applySession]);
-
+  const dispatch = useAppDispatch();
   useEffect(() => {
-    const stored = getToken();
-    if (!stored) {
-      setChecking(false);
-      return;
-    }
-    const claims = readClaims(stored);
-    if (claims?.exp && claims.exp * 1000 <= Date.now()) {
-      clearSession();
-      setChecking(false);
-      return;
-    }
-    refresh()
-      .catch((err) => {
-        if (isSessionEnded(err)) {
-          clearSession();
-          setUser(null);
-          return;
-        }
-        // Transient failure (5xx, gateway, restart): keep the session on the
-        // last known user so a blip does not log anyone out. /me retries on
-        // the next load; the server still checks every request.
-        const last = getStoredUser();
-        setUser(last ? buildUser({ ...last, user: last }) : buildUser({ username: claims?.sub, role: claims?.role }));
-      })
-      .finally(() => setChecking(false));
-  }, [refresh]);
+    dispatch(restoreSession());
+  }, [dispatch]);
+  return children;
+}
 
-  /** Returns { ok: true } or { ok: false, error }. `identifier` = email or username. */
-  const login = async (identifier, password) => {
-    try {
-      const res = await api.post("/auth/login", { username: identifier, password });
-      applySession(res.data, res.data.access_token);
-      return { ok: true };
-    } catch (err) {
-      const status = err.response?.status;
-      const code = err.response?.data?.code;
-      const error =
-        code === "ACCOUNT_INACTIVE"
-          ? "This account is inactive. Ask an administrator to reactivate it."
-          : status === 401
-            ? "Invalid email/username or password"
-            : status === 429
-              ? "Too many attempts. Please wait a minute and try again."
-              : "Unable to reach the server. Please try again.";
-      return { ok: false, error };
-    }
-  };
+/**
+ * `{ user, checking, login, logout, refresh }`, the same shape as before.
+ * `user` is memoised (authSelectors.selectUser): it keeps its identity until
+ * the session actually changes.
+ */
+export function useAuth() {
+  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
+  const user = useAppSelector(selectUser);
+  const checking = useAppSelector(selectAuthChecking);
 
-  const logout = async () => {
-    try {
-      await api.post("/auth/logout");
-    } catch {
-      // The session may already be gone; local sign-out happens regardless.
-    }
-    clearSession();
-    setUser(null);
+  /** Returns { ok: true } or { ok: false, error } (error is the form message). */
+  const login = useCallback(
+    async (identifier, password) => {
+      const result = await dispatch(loginThunk({ identifier, password }));
+      if (loginThunk.fulfilled.match(result)) return { ok: true };
+      if (result.meta?.condition) return { ok: false, error: "" }; // a sign-in is already running
+      return { ok: false, error: result.payload?.message || "Unable to reach the server. Please try again." };
+    },
+    [dispatch],
+  );
+
+  const logout = useCallback(async () => {
+    await dispatch(logoutThunk());
     // Cached business data must not survive into the next person's session.
     queryClient.clear();
-  };
+  }, [dispatch, queryClient]);
 
-  return (
-    <AuthContext.Provider value={{ user, login, logout, refresh, checking }}>
-      {children}
-    </AuthContext.Provider>
-  );
-}
+  const refresh = useCallback(() => dispatch(refreshMe()).unwrap(), [dispatch]);
 
-export function useAuth() {
-  return useContext(AuthContext);
+  return { user, checking, login, logout, refresh };
 }

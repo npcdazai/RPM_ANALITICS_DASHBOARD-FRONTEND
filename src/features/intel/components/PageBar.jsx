@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Download, Save, Search, Trash2, Upload } from "lucide-react";
-import { getErrorMessage } from "@/lib/apiClient";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import {
   addExpense,
@@ -20,6 +19,7 @@ import {
   uploadTargetFile,
 } from "../api";
 import { buildFyQuarters } from "../lib/quarters";
+import { notifyError } from "@/lib/notify";
 
 /*
  * Page-specific controls — port of the portal's pageBar + bindOps
@@ -93,7 +93,7 @@ function useWrite(pageKey) {
       }
       return res;
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      notifyError(err);
       return null;
     } finally {
       setBusy(false);
@@ -143,7 +143,7 @@ function DayTargetUpload({ pageKey, month, canEdit }) {
   return (
     <Group>
       <Label>Day-wise targets</Label>
-      <button type="button" className={btnGhost} onClick={() => downloadTargetTemplate(month).catch((e) => toast.error(getErrorMessage(e)))}>
+      <button type="button" className={btnGhost} onClick={() => downloadTargetTemplate(month).catch((e) => notifyError(e))}>
         <Download className="w-3.5 h-3.5" /> Download format
       </button>
       <FileUpload
@@ -471,7 +471,7 @@ function AllocBar({ filters, data, user }) {
   const canEdit = hasPermission(user, "dash.alloc.edit");
   const { run, busy } = useWrite("alloc");
   const [within, setWithin] = useState(0);
-  const dl = (fn) => fn().catch((e) => toast.error(getErrorMessage(e)));
+  const dl = (fn) => fn().catch((e) => notifyError(e));
   return (
     <Group>
       <Seg value={filters.pageParams.grain || data?.grain || "daily"} onChange={(v) => filters.setPageParam("grain", v)}

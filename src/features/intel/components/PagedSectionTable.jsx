@@ -1,12 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Search } from "lucide-react";
-import toast from "react-hot-toast";
 import api from "@/lib/apiClient";
 import usePagedInfinite from "@/hooks/usePagedInfinite";
 import PaginationBar from "@/components/table/PaginationBar";
 import { InfiniteSentinel, SkeletonRows } from "@/components/table/InfiniteScroll";
 import { triggerBlobDownload } from "../api";
 import { Cell } from "./SectionTable";
+import { notifyError } from "@/lib/notify";
 
 /*
  * A record-list intel section served page by page (section.paging, backend
@@ -85,7 +85,7 @@ export default function PagedSectionTable({ section, pageKey, tableParams, stand
       });
       triggerBlobDownload(res.data, `QM_${pageKey}_${paging.id}.csv`);
     } catch (e) {
-      toast.error(e?.response?.data?.detail || e.message || "Download failed");
+      notifyError(e, "Download failed");
     } finally {
       setDownloading(false);
     }

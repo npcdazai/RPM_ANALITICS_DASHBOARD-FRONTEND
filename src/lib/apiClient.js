@@ -1,6 +1,9 @@
 import axios from "axios";
 import { API_BASE_URL } from "@/config/env";
-import { clearSession, getToken, isSessionEnded, redirectToLogin, setSession, TOKEN_KEY } from "@/lib/auth";
+import {
+  clearSession, getToken, isSessionEnded, notifySessionEnded, redirectToLogin, setSession, TOKEN_KEY,
+} from "@/lib/auth";
+import { installDiagnostics } from "@/lib/apiDiagnostics";
 
 // Session helpers live in lib/auth.js; re-exported for existing imports.
 export { getToken, TOKEN_KEY };
@@ -35,11 +38,15 @@ api.interceptors.response.use(
   (err) => {
     if (isSessionEnded(err)) {
       clearSession();
+      notifySessionEnded();
       redirectToLogin();
     }
     return Promise.reject(err);
   },
 );
+
+// Request counters + optional per-request log, development builds only.
+if (import.meta.env?.DEV) installDiagnostics(api);
 
 /**
  * Human-readable message from an API error. FastAPI puts it in `detail`, which

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileClock, RefreshCcw } from "lucide-react";
 import PagedDataTable from "@/components/table/PagedDataTable";
+import useDebouncedValue from "@/hooks/useDebouncedValue";
 
 const OUTCOME_STYLES = {
   ok: "bg-emerald-50 text-emerald-700",
@@ -31,16 +32,12 @@ const PAGE_SIZE = 50;
 export default function AuditPage() {
   const [actionPrefix, setActionPrefix] = useState("");
   const [actor, setActor] = useState("");
-  const [actorQ, setActorQ] = useState("");
   const [outcome, setOutcome] = useState("");
   const [total, setTotal] = useState(0);
   const qc = useQueryClient();
 
-  // debounce the free-text actor filter so typing doesn't fire a request per key
-  useEffect(() => {
-    const t = setTimeout(() => setActorQ(actor.trim()), 300);
-    return () => clearTimeout(t);
-  }, [actor]);
+  // debounced: typing the actor filter fires one request after a pause, not one per key
+  const actorQ = useDebouncedValue(actor.trim());
 
   const params = useMemo(
     () => ({

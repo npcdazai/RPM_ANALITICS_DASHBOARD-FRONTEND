@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { Provider as ReduxProvider } from "react-redux";
+import { store } from "@/app/store";
 import { Toaster } from "react-hot-toast";
 import { createQueryClient } from "@/lib/queryClient";
 import { AuthProvider } from "@/features/auth/AuthContext";
@@ -15,6 +17,7 @@ const queryClient = createQueryClient();
 
 export default function App() {
   return (
+    <ReduxProvider store={store}>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
@@ -39,5 +42,6 @@ export default function App() {
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>
+    </ReduxProvider>
   );
 }

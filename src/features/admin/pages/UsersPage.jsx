@@ -3,7 +3,6 @@ import { Copy, KeyRound, LayoutGrid, Loader2, LogOut, Pencil, Power, ShieldCheck
 import toast from "react-hot-toast";
 import Modal from "@/components/Modal";
 import PagedDataTable from "@/components/table/PagedDataTable";
-import { getErrorMessage } from "@/lib/apiClient";
 import { DEFAULT_MODULES, MODULES } from "@/lib/modules";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import Checklist from "../components/Checklist";
@@ -18,6 +17,7 @@ import {
   useSetModules,
   useUpdateUser,
 } from "../rbacApi";
+import { notifyError } from "@/lib/notify";
 
 /**
  * Users admin (backend /api/auth/admin/*).
@@ -74,7 +74,7 @@ async function run(fn, ok) {
     if (ok) toast.success(ok);
     return out;
   } catch (e) {
-    toast.error(getErrorMessage(e));
+    notifyError(e);
     return null;
   }
 }

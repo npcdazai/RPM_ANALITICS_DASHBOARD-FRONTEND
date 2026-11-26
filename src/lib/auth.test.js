@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { installMemoryStorage } from "@/test/memoryStorage";
 import { clearSession, getStoredUser, getToken, isSessionEnded, setSession, TOKEN_KEY } from "./auth";
+
+installMemoryStorage();
 
 const err = (status, code, url = "/intel/daily") => ({ response: { status, data: code ? { code } : {} }, config: { url } });
 

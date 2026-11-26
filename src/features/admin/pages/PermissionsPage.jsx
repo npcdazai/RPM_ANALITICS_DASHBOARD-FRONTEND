@@ -12,6 +12,7 @@ import {
   useUpdateGroup,
 } from "../api";
 import { useAuth } from "@/features/auth/AuthContext";
+import { notifyError } from "@/lib/notify";
 
 /**
  * Permission matrix editor (Track 3 §15.5).
@@ -183,7 +184,7 @@ export default function PermissionsPage() {
       if (created?.id) setSelectedGroup(created.id);
       closeModal();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || "Create failed.");
+      notifyError(err, "Create failed.");
     }
   }
 
@@ -199,7 +200,7 @@ export default function PermissionsPage() {
       toast.success("Group renamed");
       closeModal();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || "Rename failed.");
+      notifyError(err, "Rename failed.");
     }
   }
 
@@ -210,7 +211,7 @@ export default function PermissionsPage() {
       if (selectedGroup === modal.group.id) setSelectedGroup(null);
       closeModal();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || "Delete failed.");
+      notifyError(err, "Delete failed.");
     }
   }
 

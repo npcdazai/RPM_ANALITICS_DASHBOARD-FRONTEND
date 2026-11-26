@@ -3,10 +3,10 @@ import { Loader2, Lock, Plus, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
-import { getErrorMessage } from "@/lib/apiClient";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import Checklist from "../components/Checklist";
 import { useCreateRole, useDeleteRole, useRbacPermissions, useRoles, useUpdateRole } from "../rbacApi";
+import { notifyError } from "@/lib/notify";
 
 /**
  * Roles admin (backend /api/auth/role/*): pick a role on the left, edit its
@@ -84,7 +84,7 @@ export default function RolesPage() {
         toast.success("Role saved");
       }
     } catch (e) {
-      toast.error(getErrorMessage(e));
+      notifyError(e);
     }
   };
 
@@ -95,7 +95,7 @@ export default function RolesPage() {
       toast.success("Role deleted");
       setSelectedId(null);
     } catch (e) {
-      toast.error(getErrorMessage(e));
+      notifyError(e);
     }
   };
 

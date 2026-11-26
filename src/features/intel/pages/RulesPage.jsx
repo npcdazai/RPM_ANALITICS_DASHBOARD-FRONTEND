@@ -4,10 +4,10 @@ import toast from "react-hot-toast";
 import { Plus, Save, Trash2 } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
-import { getErrorMessage } from "@/lib/apiClient";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { useIntelRules, useIntelMeta, saveRules } from "../api";
 import { todayIST } from "../hooks/useIntelFilters";
+import { notifyError } from "@/lib/notify";
 
 export default function RulesPage() {
   const { user } = useAuth();
@@ -153,7 +153,7 @@ export default function RulesPage() {
       await qc.invalidateQueries({ queryKey: ["/intel/meta"] });
       setNote("");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to save commercial rules."));
+      notifyError(err, "Failed to save commercial rules.");
     } finally {
       setSaving(false);
     }

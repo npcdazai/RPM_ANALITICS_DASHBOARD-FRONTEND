@@ -14,7 +14,7 @@ const KEYS = {
 export function useGroups() {
   return useQuery({
     queryKey: KEYS.groups,
-    queryFn: async () => (await api.get("/admin/groups")).data,
+    queryFn: async ({ signal }) => (await api.get("/admin/groups", { signal })).data,
   });
 }
 
@@ -22,7 +22,7 @@ export function useGroups() {
 export function usePermissions() {
   return useQuery({
     queryKey: KEYS.permissions,
-    queryFn: async () => (await api.get("/admin/permissions")).data,
+    queryFn: async ({ signal }) => (await api.get("/admin/permissions", { signal })).data,
   });
 }
 
@@ -30,14 +30,14 @@ export function usePermissions() {
 export function useMatrix() {
   return useQuery({
     queryKey: KEYS.matrix,
-    queryFn: async () => (await api.get("/admin/matrix")).data,
+    queryFn: async ({ signal }) => (await api.get("/admin/matrix", { signal })).data,
   });
 }
 
 export function useUsers() {
   return useQuery({
     queryKey: KEYS.users,
-    queryFn: async () => (await api.get("/admin/users")).data,
+    queryFn: async ({ signal }) => (await api.get("/admin/users", { signal })).data,
   });
 }
 
@@ -159,7 +159,7 @@ export function useForceLogout() {
 export function usePasswordPolicy() {
   return useQuery({
     queryKey: ["admin", "password-policy"],
-    queryFn: async () => (await api.get("/admin/password-policy")).data,
+    queryFn: async ({ signal }) => (await api.get("/admin/password-policy", { signal })).data,
     staleTime: 60 * 60 * 1000,
   });
 }
@@ -167,8 +167,8 @@ export function usePasswordPolicy() {
 export function useAudit(params) {
   return useQuery({
     queryKey: ["admin", "audit", params],
-    queryFn: async () =>
-      (await api.get("/admin/audit", { params })).data,
+    queryFn: async ({ signal }) =>
+      (await api.get("/admin/audit", { params, signal })).data,
     placeholderData: keepPreviousData,   // v5 form (v4 `keepPreviousData: true` is ignored)
   });
 }

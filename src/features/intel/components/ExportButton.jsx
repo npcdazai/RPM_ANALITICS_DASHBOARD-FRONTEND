@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
-import { getErrorMessage } from "@/lib/apiClient";
 import {
   startPageExport,
   startLeadsCsvExport,
   pollAndDownloadExport,
 } from "../api";
+import { notifyError } from "@/lib/notify";
 
 export default function ExportButton({ pageKey, params, isLeadsCsv = false }) {
   const [loading, setLoading] = useState(false);
@@ -39,7 +39,7 @@ export default function ExportButton({ pageKey, params, isLeadsCsv = false }) {
       } else if (err?.response?.status === 403) {
         toast.error("No permission to export");
       } else {
-        toast.error(getErrorMessage(err, "Export failed. Please try again."));
+        notifyError(err, "Export failed. Please try again.");
       }
     } finally {
       setLoading(false);

@@ -52,9 +52,23 @@ export function clearSession() {
   s.removeItem(LEGACY_TOKEN_KEY);
 }
 
-const PUBLIC_PATHS = ["/login", "/auth/create-password", "/auth/reset-password"];
+// Session-end listeners (the Redux store subscribes; see app/store.js). Kept
+// here so the API client can announce it without importing the store.
+const sessionEndListeners = new Set();
+
+export function onSessionEnd(fn) {
+  sessionEndListeners.add(fn);
+  return () => sessionEndListeners.delete(fn);
+}
+
+export function notifySessionEnded() {
+  sessionEndListeners.forEach((fn) => fn());
+}
+
+const PUBLIC_PATHS =["/login", "/auth/create-password", "/auth/reset-password"];
 
 export function redirectToLogin() {
+  if (typeof window === "undefined") return;
   if (!PUBLIC_PATHS.includes(window.location.pathname)) {
     window.location.replace("/login");
   }
@@ -64,8 +78,11 @@ export function redirectToLogin() {
 export const SESSION_ENDED_CODES = new Set(["INVALID_OR_EXPIRED_TOKEN", "ACCOUNT_INACTIVE"]);
 
 export function isSessionEnded(err) {
+  // A failed sign-in (bad password, inactive account) is a form error: there
+  // is no session yet, so it must not clear storage or redirect.
+  if (err?.config?.url?.includes("/auth/login")) return false;
   const status = err?.response?.status;
   const code = err?.response?.data?.code;
-  if (status === 401 && !err?.config?.url?.includes("/auth/login")) return true;
+  if (status === 401) return true;
   return status === 403 && SESSION_ENDED_CODES.has(code);
 }

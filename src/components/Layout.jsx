@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { hasAnyPermission, hasModule, hasPermission, hasRole, useAuth } from "@/features/auth/AuthContext";
 import LiveSync from "@/features/auth/LiveSync";
+import GlobalFetchIndicator from "./GlobalFetchIndicator";
 import { NAV_SECTIONS } from "@/app/routes";
 import LoadingSpinner from "./LoadingSpinner";
 import RouteErrorBoundary from "./RouteErrorBoundary";
@@ -203,6 +204,7 @@ export default function Layout() {
         </header>
 
         <main className="flex-1 overflow-auto min-h-0">
+          <GlobalFetchIndicator />
           <div className="p-4 sm:p-6 lg:p-6 xl:p-8 max-w-[1600px] w-full ">
             <RouteErrorBoundary resetKey={pathname}>
               <Suspense fallback={<LoadingSpinner />}>
