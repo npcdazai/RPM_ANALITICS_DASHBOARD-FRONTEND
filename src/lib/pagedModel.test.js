@@ -50,6 +50,17 @@ describe("pagedModel", () => {
       { totalPages: 1, firstRow: 0, lastRow: 0, currentPage: 1 });
   });
 
+  it("windowInfo: uncounted tables (total null) keep the row range, no page count", () => {
+    expect(windowInfo({ startPage: 3, pageSize: 25, loaded: 50, total: null, lastPage: 4 }))
+      .toEqual({ totalPages: null, firstRow: 51, lastRow: 100, currentPage: 4 });
+    expect(windowInfo({ startPage: 1, pageSize: 25, loaded: 0, total: null })).toEqual(
+      { totalPages: null, firstRow: 0, lastRow: 0, currentPage: 1 });
+  });
+
+  it("clampPage with an unknown page count only clamps the lower bound", () => {
+    expect([clampPage(0, null), clampPage(7, null), clampPage(-3, undefined)]).toEqual([1, 7, 1]);
+  });
+
   it("clampPage and pageWindow", () => {
     expect([clampPage(0, 5), clampPage(9, 5), clampPage(3, 5), clampPage(2, 0)]).toEqual([1, 5, 3, 1]);
     expect(pageWindow(1, 1)).toEqual([1]);

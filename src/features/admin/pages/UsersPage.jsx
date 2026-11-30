@@ -244,7 +244,9 @@ export default function UsersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Users</h1>
-          <p className="text-sm text-gray-500">{total} accounts · roles decide what each user may do; modules decide which areas they see.</p>
+          <p className="text-sm text-gray-500">
+            {total != null && <>{total} accounts · </>}roles decide what each user may do; modules decide which areas they see.
+          </p>
         </div>
         {canCreate && (
           <button onClick={() => open("invite")}

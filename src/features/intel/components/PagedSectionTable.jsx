@@ -100,9 +100,16 @@ export default function PagedSectionTable({ section, pageKey, tableParams, stand
       <div className="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm font-semibold text-gray-700">
           {section.title}
-          <span className="ml-2 text-xs font-medium text-gray-400">
-            {table.total.toLocaleString("en-IN")} {table.q ? "matching" : "rows"}
-          </span>
+          {table.total != null ? (
+            <span className="ml-2 text-xs font-medium text-gray-400">
+              {table.total.toLocaleString("en-IN")} {table.q ? "matching" : "rows"}
+            </span>
+          ) : table.startPage === 1 && table.rows.length > 0 ? (
+            // not counted by the backend: what is loaded, "+" while more pages exist
+            <span className="ml-2 text-xs font-medium text-gray-400">
+              {table.rows.length.toLocaleString("en-IN")}{table.hasNextPage ? "+" : ""} {table.q ? "matching" : "rows"}
+            </span>
+          ) : null}
         </span>
         <div className="flex items-center gap-2">
           {showSearch && (
@@ -121,7 +128,7 @@ export default function PagedSectionTable({ section, pageKey, tableParams, stand
           <button
             type="button"
             onClick={downloadCsv}
-            disabled={downloading || !table.total}
+            disabled={downloading || !table.rows.length}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors disabled:opacity-40"
             title="Download every matching row as CSV (server-side)"
           >

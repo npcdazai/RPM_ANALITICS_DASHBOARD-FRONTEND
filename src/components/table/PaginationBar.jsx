@@ -6,18 +6,26 @@ const btn =
 
 /**
  * Server-side pagination footer (works with usePagedInfinite).
- * Shows the loaded row range, total, current page / total pages, page size,
- * First / Prev / numbered pages / Next / Last.
+ * Shows the loaded row range, current page, page size, First / Prev / Next.
+ * When the backend reports a total (lists computed in Python) it also shows
+ * "of N", the page count, numbered pages and Last; database-paged tables are
+ * not counted (total null), so they get Prev / Next only.
  */
 export default function PaginationBar({ table, pageSizes = [10, 25, 50, 100] }) {
   const { total, totalPages, currentPage, firstRow, lastRow, pageSize, isRefreshing, isFetchingNextPage } = table;
-  if (!total) return null;
+  const counted = total != null;
+  if (counted ? !total : !table.rows?.length && !table.hasPreviousPage) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-gray-100 bg-gray-50/40">
       <span className="text-xs text-gray-500 flex items-center gap-2" aria-live="polite">
-        Showing <b className="text-gray-700">{firstRow.toLocaleString("en-IN")}–{lastRow.toLocaleString("en-IN")}</b> of{" "}
-        <b className="text-gray-700">{total.toLocaleString("en-IN")}</b> · Page{" "}
-        <b className="text-gray-700">{currentPage}</b> of {totalPages}
+        Showing <b className="text-gray-700">{firstRow.toLocaleString("en-IN")}–{lastRow.toLocaleString("en-IN")}</b>
+        {counted && (
+          <>
+            {" "}of <b className="text-gray-700">{total.toLocaleString("en-IN")}</b>
+          </>
+        )}
+        {" "}· Page <b className="text-gray-700">{currentPage}</b>
+        {counted && <> of {totalPages}</>}
         {(isRefreshing || isFetchingNextPage) && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-500" />}
       </span>
 
@@ -40,7 +48,7 @@ export default function PaginationBar({ table, pageSizes = [10, 25, 50, 100] }) 
                 disabled={!table.hasPreviousPage} onClick={table.prevPage}>
           <ChevronLeft className="w-4 h-4 mx-auto" />
         </button>
-        {pageWindow(currentPage, totalPages).map((n) =>
+        {counted && pageWindow(currentPage, totalPages).map((n) =>
           typeof n === "string" ? (
             <span key={n} className="px-1 text-xs text-gray-400">…</span>
           ) : (
@@ -56,13 +64,15 @@ export default function PaginationBar({ table, pageSizes = [10, 25, 50, 100] }) 
           ),
         )}
         <button type="button" className={`${btn} text-gray-500 hover:bg-gray-200/70`} aria-label="Next page"
-                disabled={currentPage >= totalPages} onClick={table.nextPage}>
+                disabled={!table.hasNextPage} onClick={table.nextPage}>
           <ChevronRight className="w-4 h-4 mx-auto" />
         </button>
-        <button type="button" className={`${btn} text-gray-500 hover:bg-gray-200/70`} aria-label="Last page"
-                disabled={currentPage >= totalPages} onClick={() => table.goToPage(totalPages)}>
-          <ChevronsRight className="w-4 h-4 mx-auto" />
-        </button>
+        {counted && (
+          <button type="button" className={`${btn} text-gray-500 hover:bg-gray-200/70`} aria-label="Last page"
+                  disabled={currentPage >= totalPages} onClick={() => table.goToPage(totalPages)}>
+            <ChevronsRight className="w-4 h-4 mx-auto" />
+          </button>
+        )}
       </div>
     </div>
   );

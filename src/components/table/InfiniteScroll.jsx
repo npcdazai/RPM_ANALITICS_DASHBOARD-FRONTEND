@@ -38,6 +38,8 @@ export function InfiniteSentinel({ rootRef, onLoadMore, hasMore, loading, colSpa
           </button>
         ) : total ? (
           `All ${Number(total).toLocaleString("en-IN")} rows loaded`
+        ) : total === null ? (
+          "End of list"
         ) : null}
         {loaded != null && hasMore && !loading && (
           <span className="ml-2 text-gray-300">({Number(loaded).toLocaleString("en-IN")} shown)</span>

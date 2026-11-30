@@ -68,7 +68,8 @@ export default function AuditPage() {
           <div>
             <h1 className="text-xl font-semibold text-gray-900">Audit log</h1>
             <p className="text-sm text-gray-500">
-              Most recent first · {total.toLocaleString("en-IN")} matching row{total === 1 ? "" : "s"}
+              Most recent first
+              {total != null && <> · {total.toLocaleString("en-IN")} matching row{total === 1 ? "" : "s"}</>}
             </p>
           </div>
         </div>

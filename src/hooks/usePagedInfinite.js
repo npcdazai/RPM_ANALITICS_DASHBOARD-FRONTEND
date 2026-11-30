@@ -8,6 +8,8 @@ import { clampPage, mergeRows, nextPageParam, pageRequestParams, windowInfo } fr
  *
  * Contract (backend app/services/_paging.py): GET <url>?page=&page_size=&sort=&dir=&q=
  *   → {rows, total, page, page_size, pages, has_next, has_previous, sort, dir, q}
+ *   `total` / `pages` are null for database-paged tables (not counted); then
+ *   `total` here is null, `totalPages` is null and Next follows `has_next`.
  *
  * Model — a "window" of consecutive pages:
  *   • the window starts at `startPage` (1 by default, or the page the user jumps to);
@@ -88,7 +90,8 @@ export default function usePagedInfinite({
   const last = pages?.[pages.length - 1];
   const rows = useMemo(() => mergeRows(pages, (r, i) => keyRef.current(r, i)), [pages]);
 
-  const total = last?.total ?? initial?.total ?? 0;
+  // null = not counted by the backend (don't fall back to a stale page-1 total)
+  const total = last ? (last.total ?? null) : (initial?.total ?? null);
   const { totalPages, currentPage, firstRow, lastRow } = windowInfo({
     startPage, pageSize, loaded: rows.length, total, lastPage: last?.page,
   });
@@ -121,7 +124,9 @@ export default function usePagedInfinite({
     refetch: query.refetch,
     loadMore,
     goToPage,
-    nextPage: () => goToPage(currentPage + 1),
+    nextPage: () => {
+      if (hasNextPage) goToPage(currentPage + 1);
+    },
     prevPage: () => goToPage(currentPage - 1),
     setPageSize: (n) => {
       setPageSizeState(n);
