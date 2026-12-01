@@ -587,6 +587,7 @@ export default function FunnelPage() {
             { key: "kyc",       label: "Profile Submitted",    render: v => formatIndian(v) },
             { key: "fees_paid", label: "Assessment Fee Paid",  render: v => formatIndian(v) },
             { key: "loans",     label: "Loan Applied",         render: v => formatIndian(v) },
+            { key: "disbursed", label: "Loans Disbursed",      render: v => formatIndian(v) },
           ]}
           data={[...monthly].reverse()}
           maxHeight={400}
