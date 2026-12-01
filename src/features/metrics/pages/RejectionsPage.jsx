@@ -105,6 +105,7 @@ export default function RejectionsPage() {
   const reasons = data.reasons || [];
   const byEntity = data.by_entity || [];
   const byStage = data.by_stage || [];
+  const score = data.score_rejections;
   const monthly = data.monthly || [];
   const totalRejected = data.total_rejected || 0;
 
@@ -260,6 +261,30 @@ export default function RejectionsPage() {
           </ResponsiveContainer>
         </ChartCard>
       </div>
+
+      {/* Rejected due to bureau score (01-Dec-2026) */}
+      {score && score.rows && score.rows.length > 0 && (
+        <>
+          <SectionHeader icon={TableProperties}
+            title={`Rejected due to Bureau Score — ${formatIndian(score.total)} (${fmtPct(score.pct)} of rejections)`} />
+          <DataTable
+            columns={[
+              { key: "type", label: "Score reason" },
+              { key: "cnt", label: "Rejections", render: (v) => formatIndian(v) },
+              { key: "pct", label: "% of rejections", render: (v) => fmtPct(v) },
+              ...(score.lenders || []).map((L) => ({ key: L, label: L, render: (v) => formatIndian(v || 0) })),
+            ]}
+            data={[...score.rows, { type: "Total rejected due to score", cnt: score.total, pct: score.pct,
+              ...Object.fromEntries((score.lenders || []).map((L) => [L, score.rows.reduce((a, r) => a + (r[L] || 0), 0)])) }]}
+            maxHeight={300}
+          />
+          <p className="text-xs text-gray-500 -mt-2">
+            Low score = the lender BRE rule "Bureau score &lt; cut-off" failed (550, or 600 for some); many of these customers have a
+            bureau code of 11–18 instead of a real score (no / thin credit history). Missing / invalid = no usable score returned.
+            No bureau record = CRIF found no file (new to credit).
+          </p>
+        </>
+      )}
 
       {/* Reasons table */}
       <SectionHeader icon={TableProperties} title="Rejection Reasons Breakdown" />
