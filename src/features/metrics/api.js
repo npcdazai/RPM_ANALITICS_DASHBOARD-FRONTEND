@@ -22,6 +22,23 @@ export const useDisbursementsSummary = () => useApiQuery("/disbursements/summary
 /** Per-hour disbursement counts for today vs yesterday. Live rail on the page. */
 export const useHourlyDisbursements = () => useApiQuery("/disbursements/hourly");
 
+/**
+ * Rejection Analysis v2 (analytics.journey_facts). `filters`:
+ *   { dateFrom, dateTo, basis: "cohort"|"event", lender, channel, categories: [] }
+ * Empty values are dropped; categories go as a comma list.
+ */
+export const useRejectionsAnalysis = ({ dateFrom, dateTo, basis, lender, channel, categories }) =>
+  useApiQuery("/rejections/analysis", {
+    params: {
+      date_from: dateFrom && dateTo ? dateFrom : undefined,
+      date_to: dateFrom && dateTo ? dateTo : undefined,
+      basis: basis || undefined,
+      lender: lender || undefined,
+      channel: channel || undefined,
+      categories: categories?.length ? categories.join(",") : undefined,
+    },
+  });
+
 export const useRejectionsSummary = (dateFrom, dateTo) =>
   useApiQuery(
     `/rejections/summary${dateFrom && dateTo ? `?date_from=${dateFrom}&date_to=${dateTo}` : ""}`,
