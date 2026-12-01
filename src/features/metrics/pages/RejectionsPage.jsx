@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
-  XCircle, ShieldAlert, UserX, Building2, HelpCircle, IndianRupee, Clock, RefreshCcw,
+  XCircle, Building2, HelpCircle, IndianRupee, Clock, RefreshCcw,
   Calendar, RotateCcw, Search, Download, Layers, TrendingUp, ListX, Users, Route, Timer, Gauge,
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip,
 } from "recharts";
-import { formatIndian, formatNumber, fmtCompact, fmtPct, fmtMonth } from "@/lib/format";
+import { formatIndian, formatNumber, fmtCompact, fmtPct } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -15,199 +16,55 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
-import { useRejectionsAnalysis } from "@/features/metrics/api";
+import {
+  useRejectionsAnalysis, useRejectionsAnalysisExtra, usePrefetchRejectionDrills,
+} from "@/features/metrics/api";
+
+// Deep-dives warmed in the background once the overview has loaded (most opened).
+const PREFETCH_SLICES = [{}, { category: "internal" }, { category: "lender" }, { subset: "af_paid" }];
+import RejectionDrill from "@/features/metrics/components/RejectionDrill";
+import { Swatch, Empty, BarList, MixBar, Legend4, Table, Segmented } from "@/features/metrics/components/rejectionsUi";
+import {
+  CATS, CAT, KPI_VIEWS, OVERALL_COLOR, CREDIT_COLOR, HEAT_RGB, humanize, fmtHours, fmtPeriod, pctOr, daysAgo, todayStr, DATE_PRESETS, downloadCsv, selectCls,
+} from "@/features/metrics/components/rejectionsShared";
 
 /*
  * Rejection Analysis — who rejects, why, where in the journey, how fast, and
- * what it costs. Data: GET /rejections/analysis (analytics.journey_facts), the
- * same categories and reason grouping as the Lending Intelligence funnel.
- *
- * Colours: one fixed hue per rejecting entity, never by rank (validated with
- * the dataviz palette checks: lightness band, CVD separation on all pairs,
- * ≥3:1 contrast). "Unattributed" is a neutral grey, like "Other".
+ * what it costs. Data: GET /rejections/analysis (analytics.journey_facts).
+ * Clicking a KPI card, a category or a reason opens its deep-dive
+ * (RejectionDrill) in place of the overview; the deep-dive is kept in the URL
+ * so browser Back returns to the overview and a deep-dive can be shared.
  */
-const CATS = [
-  { key: "internal", label: "Internal (system checks)", short: "System checks", color: "#2F8EE0", icon: ShieldAlert,
-    help: "Automatic checks: PAN, age, email, pincode, service errors" },
-  { key: "manual", label: "Manual (credit team)", short: "Credit team", color: "#EC6206", icon: UserX,
-    help: "Rejected by the credit team at the credit queue" },
-  { key: "lender", label: "Lender", short: "Lender", color: "#1A5FA0", icon: Building2,
-    help: "Declined by the lender (Fintree, Ruloans …)" },
-  { key: "unattributed", label: "Unattributed", short: "Unattributed", color: "#9CA3AF", icon: HelpCircle,
-    help: "Marked rejected, but no rejecting entity was recorded" },
-];
-const CAT = Object.fromEntries(CATS.map((c) => [c.key, c]));
-const OVERALL_COLOR = "#374151";
-// Credit-score / bureau rule rejections (a cross-cut, mostly inside "System checks").
-// Validated with the four category hues; it sits in the CVD 6–8 band against the
-// Lender blue, so wherever both appear as lines the credit line is also dashed.
-const CREDIT_COLOR = "#C2417A";
-const HEAT_RGB = "236, 98, 6"; // the Manual orange, as a one-hue sequential ramp (opacity = magnitude)
-
-// ── helpers ──────────────────────────────────────────────────────────────────
-const ACRONYMS = { pan: "PAN", kyc: "KYC", ekyc: "eKYC", ckyc: "CKYC", enach: "eNACH", nach: "NACH", af: "AF", otp: "OTP", pdq: "PDQ" };
-const humanize = (s) =>
-  !s ? "Unknown"
-    : s.replace(/_/g, " ").split(" ")
-        .map((w) => ACRONYMS[w.toLowerCase()] || (w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
-        .join(" ");
-
-const fmtHours = (h) => {
-  if (h == null) return "—";
-  if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`;
-  if (h < 48) return `${h.toFixed(h < 10 ? 1 : 0)} h`;
-  return `${(h / 24).toFixed(1)} days`;
-};
-const fmtPeriod = (p, grain) => {
-  if (!p) return "";
-  if (grain === "month") return fmtMonth(p);
-  if (grain === "week") return `Wk ${fmtPeriod(p, "day")}`;
-  const [, m, d] = p.split("-");
-  return `${Number(d)} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(m) - 1]}`;
-};
-const pctOr = (v) => (v == null ? "—" : fmtPct(v));
-
-// IST-safe local-date strings (toISOString() would give the UTC date).
-const toDateStr = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return toDateStr(d); };
-const todayStr = toDateStr(new Date());
-const DATE_PRESETS = [
-  { label: "Last 7 Days", range: () => [daysAgo(6), todayStr] },
-  { label: "Last 30 Days", range: () => [daysAgo(29), todayStr] },
-  { label: "MTD", range: () => { const d = new Date(); return [toDateStr(new Date(d.getFullYear(), d.getMonth(), 1)), todayStr]; } },
-  { label: "Last Month", range: () => {
-      const d = new Date();
-      return [toDateStr(new Date(d.getFullYear(), d.getMonth() - 1, 1)), toDateStr(new Date(d.getFullYear(), d.getMonth(), 0))];
-    } },
-  { label: "Last 90 Days", range: () => [daysAgo(89), todayStr] },
-  { label: "All Time", range: () => ["", ""] },
-];
-
-function downloadCsv(filename, columns, rows) {
-  const esc = (v) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const text = [columns.map((c) => esc(c.label)).join(","),
-    ...rows.map((r) => columns.map((c) => esc(c.csv ? c.csv(r) : r[c.key])).join(","))].join("\n");
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-// ── small building blocks ────────────────────────────────────────────────────
-function Swatch({ color }) {
-  return <span className="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: color }} aria-hidden="true" />;
-}
-
-function Empty({ text = "No rejections for these filters" }) {
-  return <div className="py-12 text-center text-sm text-gray-400">{text}</div>;
-}
-
-/** Horizontal bar list: readable for long labels, one colour per list. */
-function BarList({ items, color, valueLabel = (it) => formatIndian(it.n), sub }) {
-  if (!items.length) return <Empty />;
-  const max = Math.max(1, ...items.map((i) => i.n));
-  return (
-    <ul className="space-y-3 pt-1">
-      {items.map((it) => (
-        <li key={it.key ?? it.label} title={it.title ?? it.label}>
-          <div className="flex items-baseline justify-between gap-3 mb-1">
-            <span className="flex items-center gap-2 min-w-0 text-sm text-gray-700">
-              {it.color && <Swatch color={it.color} />}
-              <span className="truncate">{it.label}</span>
-            </span>
-            <span className="text-sm font-semibold text-gray-900 tabular-nums whitespace-nowrap">
-              {valueLabel(it)}
-              {it.pct != null && <span className="ml-1.5 text-xs font-normal text-gray-500">{fmtPct(it.pct)}</span>}
-            </span>
-          </div>
-          <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-            <div className="h-full rounded-full" style={{ width: `${Math.max((it.n / max) * 100, 1.5)}%`, background: it.color || color }} />
-          </div>
-          {sub && <div className="mt-1 text-[11px] text-gray-500">{sub(it)}</div>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** 100 % bar of the category mix for one row (tables). */
-function MixBar({ row }) {
-  const total = CATS.reduce((s, c) => s + (row[c.key] || 0), 0);
-  if (!total) return <span className="text-gray-400">—</span>;
-  return (
-    <div className="flex h-2.5 w-36 rounded-full overflow-hidden bg-gray-100 gap-px"
-      title={CATS.filter((c) => row[c.key]).map((c) => `${c.short}: ${formatNumber(row[c.key])}`).join(" · ")}>
-      {CATS.map((c) => row[c.key] ? (
-        <span key={c.key} style={{ width: `${(row[c.key] / total) * 100}%`, background: c.color }} />
-      ) : null)}
-    </div>
-  );
-}
-
-function Legend4({ keys = CATS.map((c) => c.key) }) {
-  return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-gray-600">
-      {keys.map((k) => (
-        <span key={k} className="flex items-center gap-1.5"><Swatch color={CAT[k].color} />{CAT[k].short}</span>
-      ))}
-    </div>
-  );
-}
-
-function Table({ columns, rows, maxHeight = 440, empty = "No rows", footer }) {
-  if (!rows.length) return <div className="card"><Empty text={empty} /></div>;
-  return (
-    <div className="card overflow-hidden">
-      <div className="overflow-auto" style={{ maxHeight }}>
-        <table className="w-full">
-          <thead className="sticky top-0 z-10">
-            <tr>
-              {columns.map((c) => (
-                <th key={c.key} className={`table-header ${c.num ? "text-right" : ""}`} title={c.help}>{c.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {rows.map((r, i) => (
-              <tr key={r._key ?? i} className="hover:bg-gray-50/60 transition-colors">
-                {columns.map((c) => (
-                  <td key={c.key} className={`table-cell ${c.num ? "text-right tabular-nums" : ""}`} style={c.style?.(r)}>
-                    {c.render ? c.render(r[c.key], r) : r[c.key]}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {footer && <div className="px-4 py-2.5 text-[11px] text-gray-500 border-t border-gray-100">{footer}</div>}
-    </div>
-  );
-}
-
-function Segmented({ value, onChange, options }) {
-  return (
-    <div className="inline-flex rounded-xl bg-gray-100 p-1" role="radiogroup">
-      {options.map((o) => (
-        <button key={o.value} role="radio" aria-checked={value === o.value} title={o.help}
-          onClick={() => onChange(o.value)}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            value === o.value ? "bg-white text-primary-700 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const selectCls = "text-sm font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl px-3 py-2.5 shadow-sm outline-none focus:border-primary-400 max-w-56";
 
 // ── page ─────────────────────────────────────────────────────────────────────
 export default function RejectionsPage() {
+  // Deep-dive state lives in the URL so Back works and a deep-dive can be shared:
+  //   ?d=total|af|ttr|recovered   a KPI card      ?d=cat&rc=<category>   a category
+  //   ?rc=<category>&r=<reason>   a reason
+  const [searchParams, setSearchParams] = useSearchParams();
+  const dParam = searchParams.get("d");
+  const rcParam = searchParams.get("rc");
+  const rParam = searchParams.get("r");
+  const drillView = rcParam && rParam && CAT[rcParam] ? { kind: "reason", category: rcParam, reason: rParam }
+    : dParam === "cat" && CAT[rcParam] ? { kind: "cat", category: rcParam }
+      : KPI_VIEWS[dParam] ? { kind: "kpi", kpi: dParam } : null;
+  const detailOpen = Boolean(drillView);
+  const openDrill = (v) => {
+    setSearchParams((p) => {
+      const n = new URLSearchParams(p);
+      ["d", "rc", "r"].forEach((k) => n.delete(k));
+      if (v.kind === "kpi") n.set("d", v.kpi);
+      else if (v.kind === "cat") { n.set("d", "cat"); n.set("rc", v.category); }
+      else { n.set("rc", v.category); n.set("r", v.reason); }
+      return n;
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const openReason = (catKey, reason) => openDrill({ kind: "reason", category: catKey, reason });
+  const closeReason = () => {
+    setSearchParams((p) => { const n = new URLSearchParams(p); ["d", "rc", "r"].forEach((k) => n.delete(k)); return n; });
+  };
+  const kpiClick = (v, what) => ({ onClick: () => openDrill(v), title: `Click for the ${what} deep-dive` });
   const [dateFrom, setDateFrom] = useState(daysAgo(29));
   const [dateTo, setDateTo] = useState(todayStr);
   const [basis, setBasis] = useState("cohort");
@@ -217,8 +74,15 @@ export default function RejectionsPage() {
   const [reasonTab, setReasonTab] = useState("all");
   const [reasonSearch, setReasonSearch] = useState("");
 
-  const q = useRejectionsAnalysis({ dateFrom, dateTo, basis, lender, channel, categories });
+  const filters = { dateFrom, dateTo, basis, lender, channel };
+  const q = useRejectionsAnalysis({ ...filters, categories });
   const data = q.data;
+  // Slow half (bureau-score bands + segments) loads in parallel; those two
+  // sections show a loading line until it lands.
+  const qx = useRejectionsAnalysisExtra(filters);
+  const extra = qx.data;
+  // Once the overview is on screen, warm the deep-dives people open most.
+  usePrefetchRejectionDrills(filters, PREFETCH_SLICES, Boolean(data) && !detailOpen && !q.isFetching);
 
   const reasonRows = useMemo(() => {
     const all = data?.reasons || [];
@@ -302,8 +166,8 @@ export default function RejectionsPage() {
             <option value="">All channels</option>
             {data.options.channels.map((c) => <option key={c} value={c}>{c === "unknown" ? "Direct / untagged" : c}</option>)}
           </select>
-          <span className="text-xs text-gray-500 ml-1">Drill into:</span>
-          {CATS.map((c) => {
+          {!detailOpen && <span className="text-xs text-gray-500 ml-1">Drill into:</span>}
+          {!detailOpen && CATS.map((c) => {
             const on = categories.includes(c.key);
             return (
               <button key={c.key} onClick={() => toggleCat(c.key)} aria-pressed={on} title={c.help}
@@ -324,7 +188,7 @@ export default function RejectionsPage() {
             {lender && ` · ${lender === "none" ? "no lender" : data.options.lenders.find((l) => l.value === lender)?.label || lender}`}
             {channel && ` · ${channel === "unknown" ? "direct" : channel}`}
           </span>
-          {filtersNarrowDetail && (
+          {filtersNarrowDetail && !detailOpen && (
             <span className="text-gray-500">
               Drill-down applies to reasons, stages, timing and the reasons table; the cards and trend always show every category.
             </span>
@@ -336,16 +200,21 @@ export default function RejectionsPage() {
         </div>
       </div>
 
-      {/* ── KPI cards ──────────────────────────────────────────────────── */}
+      {detailOpen ? (
+        <RejectionDrill view={drillView} onBack={closeReason} onOpen={openDrill}
+          filters={{ dateFrom, dateTo, basis, lender, channel }} />
+      ) : (<>
+      {/* ── KPI cards (each opens its deep-dive) ───────────────────────── */}
+      <p className="-mb-3 text-xs text-gray-500">Click any card for its deep-dive.</p>
       <div className="kpi-grid">
         <KPICard label="Total rejected" value={formatIndian(t.rejected)} theme="red" icon={XCircle}
           subtitle={`${pctOr(t.rejection_rate)} of ${formatIndian(t.signups)} applications`}
-          progress={t.rejection_rate ?? undefined} />
+          progress={t.rejection_rate ?? undefined} {...kpiClick({ kind: "kpi", kpi: "total" }, "total rejections")} />
         {CATS.slice(0, 3).map((c) => {
           const x = catBy[c.key];
           return (
             <KPICard key={c.key} label={c.label} value={formatIndian(x.n)} icon={c.icon} accent={c.color}
-              tint={`${c.color}14`} title={c.help}
+              tint={`${c.color}14`} {...kpiClick({ kind: "cat", category: c.key }, c.short)}
               subtitle={c.key === "lender"
                 ? [`${pctOr(t.lender_rejection_rate)} of ${formatIndian(t.submitted)} sent to a lender`, `${pctOr(x.pct_of_rejected)} of rejections`]
                 : c.key === "internal"
@@ -355,13 +224,15 @@ export default function RejectionsPage() {
           );
         })}
         <KPICard label="AF paid, then rejected" value={fmtCompact(t.af_amount)} theme="orange" icon={IndianRupee}
-          subtitle={[`${formatIndian(t.af_n)} rejected journeys had paid the assessment fee`, "refund / complaint exposure"]} />
+          subtitle={[`${formatIndian(t.af_n)} rejected journeys had paid the assessment fee`, "refund / complaint exposure"]}
+          {...kpiClick({ kind: "kpi", kpi: "af" }, "AF at stake")} />
         <KPICard label="Median time to rejection" value={fmtHours(t.med_hrs)} theme="navy" icon={Clock}
-          subtitle="from signup to the rejection" />
+          subtitle="from signup to the rejection" {...kpiClick({ kind: "kpi", kpi: "ttr" }, "time-to-rejection")} />
         <KPICard label="Rejected, later got a loan" value={formatIndian(t.recovered)} theme="green" icon={RefreshCcw}
-          subtitle={`${pctOr(t.recovered_pct)} of ${formatIndian(t.customers)} rejected customers came back and were disbursed`} />
+          subtitle={`${pctOr(t.recovered_pct)} of ${formatIndian(t.customers)} rejected customers came back and were disbursed`}
+          {...kpiClick({ kind: "kpi", kpi: "recovered" }, "recovered customers")} />
         <KPICard label="Unattributed" value={formatIndian(catBy.unattributed.n)} theme="neutral" icon={HelpCircle}
-          dashed title={CAT.unattributed.help}
+          dashed {...kpiClick({ kind: "cat", category: "unattributed" }, "unattributed")}
           subtitle={["marked rejected with no rejecting entity", `${pctOr(catBy.unattributed.pct_of_rejected)} of rejections`]} />
       </div>
 
@@ -396,7 +267,9 @@ export default function RejectionsPage() {
         </div>
         <ChartCard title="Share of rejections" subtitle="By who rejected, with money already paid">
           <BarList
-            items={CATS.map((c) => ({ key: c.key, label: c.label, n: catBy[c.key].n, pct: catBy[c.key].pct_of_rejected, color: c.color }))}
+            items={CATS.map((c) => ({ key: c.key, label: c.label, n: catBy[c.key].n, pct: catBy[c.key].pct_of_rejected, color: c.color,
+              title: `${c.label} · click for its deep-dive` }))}
+            onItemClick={(it) => openDrill({ kind: "cat", category: it.key })}
             sub={(it) => {
               const x = catBy[it.key];
               return x.n ? `${formatIndian(x.af_n)} had paid AF (${fmtCompact(x.af_amount)}) · median ${fmtHours(x.med_hrs)} · ${formatIndian(x.recovered)} later disbursed` : "none";
@@ -440,7 +313,7 @@ export default function RejectionsPage() {
       <SectionHeader icon={ListX} title="Why applications are rejected" />
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         <div className="lg:col-span-2">
-          <ChartCard title="Top reasons" subtitle="Share of the selected rejections · system-check reasons grouped (PAN, age, email …)">
+          <ChartCard title="Top reasons" subtitle="Share of the selected rejections · click a reason for its deep-dive">
             <div className="mb-4">
               <Segmented value={reasonTab} onChange={setReasonTab} options={[
                 { value: "all", label: "All" },
@@ -451,8 +324,10 @@ export default function RejectionsPage() {
               items={tabReasons.map((r) => ({
                 key: `${r.cat_key}|${r.reason}`, label: r.reason, n: r.n,
                 pct: reasonTab === "all" ? r.pct_of_selection : r.pct_of_cat, color: CAT[r.cat_key].color,
-                title: `${r.reason} — ${CAT[r.cat_key].label}`,
+                title: `${r.reason} — ${CAT[r.cat_key].label} · click for the deep-dive`,
+                cat_key: r.cat_key, reason: r.reason,
               }))}
+              onItemClick={(it) => openReason(it.cat_key, it.reason)}
               sub={(it) => {
                 const r = tabReasons.find((x) => `${x.cat_key}|${x.reason}` === it.key);
                 return `${CAT[r.cat_key].short} · ${formatIndian(r.af_n)} had paid AF · avg ${fmtHours(r.avg_hrs)} after signup`;
@@ -460,7 +335,7 @@ export default function RejectionsPage() {
           </ChartCard>
         </div>
         <div className="lg:col-span-3">
-          <ChartCard title="Are the top reasons growing?" subtitle={`Rejections per ${trend.grain === "week" ? "week (Monday start; first and last weeks may be partial)" : "month"} for the 10 biggest reasons · darker = more`}>
+          <ChartCard title="Are the top reasons growing?" subtitle={`Rejections per ${trend.grain === "week" ? "week (Monday start; first and last weeks may be partial)" : "month"} for the 10 biggest reasons · darker = more · click a row for its deep-dive`}>
             {trend.rows.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -473,10 +348,14 @@ export default function RejectionsPage() {
                   </thead>
                   <tbody>
                     {trend.rows.map((r) => (
-                      <tr key={`${r.cat_key}|${r.reason}`} className="border-t border-gray-100">
+                      <tr key={`${r.cat_key}|${r.reason}`} role="button" tabIndex={0}
+                        onClick={() => openReason(r.cat_key, r.reason)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openReason(r.cat_key, r.reason); } }}
+                        className="group border-t border-gray-100 cursor-pointer hover:bg-primary-50/60 focus:outline-none focus-visible:bg-primary-50">
                         <td className="py-1.5 pr-3 max-w-64">
-                          <span className="flex items-center gap-2 min-w-0" title={`${r.reason} — ${CAT[r.cat_key].label}`}>
-                            <Swatch color={CAT[r.cat_key].color} /><span className="truncate text-gray-700">{r.reason}</span>
+                          <span className="flex items-center gap-2 min-w-0" title={`${r.reason} — ${CAT[r.cat_key].label} · click for the deep-dive`}>
+                            <Swatch color={CAT[r.cat_key].color} />
+                            <span className="truncate text-gray-700 group-hover:text-primary-700 group-hover:underline underline-offset-2">{r.reason}</span>
                           </span>
                         </td>
                         {r.values.map((v, i) => {
@@ -598,7 +477,12 @@ export default function RejectionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {cr.score_bands.filter((b) => b.signups > 0).map((b) => (
+                {!extra && (
+                  <tr><td colSpan={5} className="py-8 text-center text-xs text-gray-400">
+                    {qx.isError ? "Could not load bureau scores — refresh to retry." : "Loading bureau scores…"}
+                  </td></tr>
+                )}
+                {(extra?.score_bands || []).filter((b) => b.signups > 0).map((b) => (
                   <tr key={b.band} className={`border-t border-gray-100 ${b.has_score ? "" : "text-gray-500"}`}>
                     <td className="py-2 pr-2 whitespace-nowrap">
                       {b.band}
@@ -731,8 +615,13 @@ export default function RejectionsPage() {
 
       {/* ── segments ───────────────────────────────────────────────────── */}
       <SectionHeader icon={Users} title="Who gets rejected" />
+      {!extra && (
+        <div className="card py-10 text-center text-xs text-gray-400">
+          {qx.isError ? "Could not load segments — refresh to retry." : "Loading segments…"}
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {Object.entries(data.segments).map(([dim, rows]) => (
+        {Object.entries(extra?.segments || {}).map(([dim, rows]) => (
           <ChartCard key={dim} title={`Rejection rate by ${dim.toLowerCase()}`}
             subtitle={`Signup cohort · segments with ≥ 50 signups · overall ${pctOr(t.rejection_rate)}`}>
             <BarList
@@ -787,7 +676,9 @@ export default function RejectionsPage() {
           { key: "avg_hrs", label: "Avg time to reject", num: true, render: fmtHours },
           { key: "last_seen", label: "Last seen", num: true, render: (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—") },
         ]}
-        rows={reasonRows.map((r) => ({ ...r, _key: `${r.cat_key}|${r.reason}` }))} />
+        rows={reasonRows.map((r) => ({ ...r, _key: `${r.cat_key}|${r.reason}` }))}
+        onRowClick={(r) => openReason(r.cat_key, r.reason)} />
+      </>)}
     </div>
   );
 }

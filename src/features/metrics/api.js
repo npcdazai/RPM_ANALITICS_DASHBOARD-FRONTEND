@@ -1,4 +1,7 @@
-import useApiQuery from "@/hooks/useApiQuery";
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import useApiQuery, { apiKey } from "@/hooks/useApiQuery";
+import api from "@/lib/apiClient";
 
 /*
  * Metrics endpoints: sign-ups, profile (KYC), fees, disbursements, repayments.
@@ -22,22 +25,72 @@ export const useDisbursementsSummary = () => useApiQuery("/disbursements/summary
 /** Per-hour disbursement counts for today vs yesterday. Live rail on the page. */
 export const useHourlyDisbursements = () => useApiQuery("/disbursements/hourly");
 
-/**
- * Rejection Analysis v2 (analytics.journey_facts). `filters`:
- *   { dateFrom, dateTo, basis: "cohort"|"event", lender, channel, categories: [] }
- * Empty values are dropped; categories go as a comma list.
+/*
+ * Rejection Analysis v2 (analytics.journey_facts).
+ * Every view comes in two requests: the main payload (renders the page) and
+ * an `/extra` payload (bureau-score bands + segments, the slowest part), so
+ * the page appears before the heavy part finishes. Param builders are shared
+ * so prefetches hit exactly the same cache entries as the hooks.
+ *   filters = { dateFrom, dateTo, basis: "cohort"|"event", lender, channel }
  */
-export const useRejectionsAnalysis = ({ dateFrom, dateTo, basis, lender, channel, categories }) =>
+const filterParams = ({ dateFrom, dateTo, basis, lender, channel }) => ({
+  date_from: dateFrom && dateTo ? dateFrom : undefined,
+  date_to: dateFrom && dateTo ? dateTo : undefined,
+  basis: basis || undefined,
+  lender: lender || undefined,
+  channel: channel || undefined,
+});
+const drillParams = ({ category, reason, subset, ...filters }) => ({
+  category: category || undefined, reason: reason || undefined, subset: subset || undefined,
+  ...filterParams(filters),
+});
+
+/** Overview; `categories` (drill-down chips) go as a comma list. */
+export const useRejectionsAnalysis = ({ categories, ...filters }) =>
   useApiQuery("/rejections/analysis", {
-    params: {
-      date_from: dateFrom && dateTo ? dateFrom : undefined,
-      date_to: dateFrom && dateTo ? dateTo : undefined,
-      basis: basis || undefined,
-      lender: lender || undefined,
-      channel: channel || undefined,
-      categories: categories?.length ? categories.join(",") : undefined,
-    },
+    params: { ...filterParams(filters), categories: categories?.length ? categories.join(",") : undefined },
   });
+
+/** Overview, slow half: bureau-score bands and segments (ignores the chips). */
+export const useRejectionsAnalysisExtra = (filters) =>
+  useApiQuery("/rejections/analysis/extra", { params: filterParams(filters) });
+
+/**
+ * Deep analysis behind a KPI card, a category or a reason (click-through).
+ * All of category / reason / subset are optional; same filters as the page.
+ */
+export const useRejectionDrill = (slice) => useApiQuery("/rejections/drill", { params: drillParams(slice) });
+
+/** Deep-dive, slow half: segments and bureau-score bands. */
+export const useRejectionDrillExtra = (slice) => useApiQuery("/rejections/drill/extra", { params: drillParams(slice) });
+
+/**
+ * Warm the deep-dives a user is most likely to open next (one at a time, so
+ * the shared database is not hit by a burst). Prefetched data lands in the
+ * same React Query entries the deep-dive hooks read, and in the server cache.
+ */
+export function usePrefetchRejectionDrills(filters, slices, enabled) {
+  const qc = useQueryClient();
+  const key = JSON.stringify([filterParams(filters), slices]);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let cancelled = false;
+    (async () => {
+      for (const slice of slices) {
+        if (cancelled) return;
+        const params = drillParams({ ...slice, ...filters });
+        await qc.prefetchQuery({
+          queryKey: apiKey("/rejections/drill", params),
+          queryFn: ({ signal }) => api.get("/rejections/drill", { params, signal }).then((r) => r.data),
+          staleTime: 5 * 60 * 1000,
+        }).catch(() => {});
+      }
+    })();
+    return () => { cancelled = true; };
+    // `key` captures filters + slices; the objects themselves change identity every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, enabled]);
+}
 
 export const useRejectionsSummary = (dateFrom, dateTo) =>
   useApiQuery(
