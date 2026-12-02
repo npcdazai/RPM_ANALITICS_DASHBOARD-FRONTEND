@@ -35,22 +35,24 @@ function CohortCell({ value, pct, tone = "text-gray-900" }) {
   );
 }
 
-function AfCohortFunnel({ funnel, rangeLabel }) {
+/* Cohort funnel table. Used for the A.F. paid cohort (standing) and, with
+   `title` / `caption` / `baseLabel` / `note`, for the sign-up cohort (02-Dec-2026). */
+function AfCohortFunnel({ funnel, rangeLabel, title = "A.F. Paid Cohort Funnel", caption, baseLabel = "AF Base", note }) {
   const th = "px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide";
   const last = funnel.rows.length - 1;
   return (
     <>
-      <SectionHeader icon={TrendingDown} title="A.F. Paid Cohort Funnel" />
+      <SectionHeader icon={TrendingDown} title={title} />
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
           <caption className="caption-top bg-primary-50 border-b border-primary-100 px-5 py-2.5 text-sm font-semibold text-primary-900">
-            A.F. paid {rangeLabel} · {formatIndian(funnel.total)} applications
+            {caption ?? <>A.F. paid {rangeLabel} · {formatIndian(funnel.total)} applications</>}
             <span className="ml-2 font-normal text-primary-700">· {funnel.disbursed_pct ?? 0}% disbursed</span>
           </caption>
           <thead>
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className={`text-left ${th}`}>Stage</th>
-              <th className={`text-right ${th}`}>AF Base</th>
+              <th className={`text-right ${th}`}>{baseLabel}</th>
               <th className={`text-right ${th}`}>Passed Forward</th>
               <th className={`text-right ${th}`}>WIP</th>
               <th className={`text-right ${th}`}>Rejected</th>
@@ -74,12 +76,12 @@ function AfCohortFunnel({ funnel, rangeLabel }) {
         </table>
       </div>
       <p className="text-xs text-gray-400 -mt-3">
-        A cohort funnel over the A.F. paid population. Each stage's AF Base is the previous stage's Passed
+        {note ?? <>A cohort funnel over the A.F. paid population. Each stage's AF Base is the previous stage's Passed
         Forward: WIP and Rejected drop out, Passed carries down. Percentages are a share of total A.F.
         paid, not of the previous stage, so the whole table reads against one denominator. It cannot
         exceed 100% and cannot climb back up, which makes it the right view for a strict "how many of
         these A.F. payers actually disbursed" question. WIP + Rejected + Completed across all stages
-        add up to the total. Only the date range affects it.
+        add up to the total. Only the date range affects it.</>}
       </p>
     </>
   );
@@ -399,6 +401,23 @@ export default function FunnelPage() {
             : "Sign-ups, fees and disbursals that happened in the range — same numbers as the KPI cards."}
         </span>
       </div>
+
+      {/* Sign-up cohort funnel (02-Dec-2026): same table as the A.F. paid cohort
+          funnel, over the users who signed up in the range. */}
+      {isCohort && funnel?.cohort_table?.rows?.length > 0 && (
+        <AfCohortFunnel
+          funnel={funnel.cohort_table}
+          rangeLabel={rangeLabel}
+          title="Sign-up Cohort Funnel"
+          baseLabel="Base"
+          caption={<>Signed up {rangeLabel} · {formatIndian(funnel.cohort_table.total)} users</>}
+          note={<>The users who signed up in the range, walked down the journey to where their latest
+            application is now. Each stage's Base is the previous stage's Passed Forward; WIP (still at
+            that stage, or not yet placed on a step) and Rejected drop out. Percentages are a share of
+            everyone who signed up, so the table cannot exceed 100% or climb back up, and WIP + Rejected
+            + Completed add up to the sign-ups.</>}
+        />
+      )}
 
       {/* Global User Type filter */}
       <div className="flex items-center gap-2 flex-wrap">
