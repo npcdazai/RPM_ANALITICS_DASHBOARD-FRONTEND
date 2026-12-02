@@ -45,6 +45,8 @@ const STAGE_COLORS = [
 ];
 
 const pct = (n) => (n == null ? "—" : `${n.toFixed(1)}%`);
+const NO_CONVERSION_HINT =
+  "Activity counts include earlier sign-ups, so this stage is not a subset of the previous one. Use By sign-up cohort for conversion.";
 
 // Each preset returns the [from, to] pair it selects, so the same definition
 // both applies the range and decides whether the button is highlighted.
@@ -205,12 +207,16 @@ export default function FunnelPage() {
   // Conversions are recomputed for the selected type. In Fresh/Repeat the
   // denominator is A.F. Paid, since sign-ups cannot be split.
   const base = isSplit ? rows[anchorIdx]?.value : rows[0]?.value;
+  // Activity mode counts events in the range, including people who signed up
+  // earlier, so a stage is not a subset of the one before it (Today: A.F. Paid
+  // 1,584 vs Sign-ups 1,039). A conversion % there is not a conversion: show
+  // "—" and point to cohort mode, where every stage is <= the previous one.
   rows.forEach((r, i) => {
     const prev = rows[i - 1];
-    const comparable = !r.notSplit && prev && !prev.notSplit;
+    const comparable = isCohort && !r.notSplit && prev && !prev.notSplit;
     r.stagePct = comparable && prev.value ? (r.value / prev.value) * 100 : null;
     r.overallPct =
-      !r.notSplit && base ? (r.value / base) * 100 : null;
+      isCohort && !r.notSplit && base ? (r.value / base) * 100 : null;
   });
 
   const rangeLabel = !dateFrom || !dateTo ? "All Time"
@@ -438,7 +444,7 @@ export default function FunnelPage() {
                     : <span className="text-gray-300">—</span>}
                 </td>
                 <td className="px-5 py-3 text-right">
-                  {r.stagePct == null ? <span className="text-gray-300">—</span> : (
+                  {r.stagePct == null ? <span className="text-gray-300 cursor-help" {...(isCohort ? {} : { title: NO_CONVERSION_HINT, "aria-label": NO_CONVERSION_HINT })}>—</span> : (
                     <span className={r.stagePct > 100 ? "text-accent-700 font-semibold" : "text-gray-700"}>
                       {pct(r.stagePct)}
                       {r.stagePct > 100 && (
@@ -448,7 +454,8 @@ export default function FunnelPage() {
                     </span>
                   )}
                 </td>
-                <td className="px-5 py-3 text-right text-gray-700">{pct(r.overallPct)}</td>
+                <td className="px-5 py-3 text-right text-gray-700"
+                  title={isCohort ? undefined : NO_CONVERSION_HINT}>{pct(r.overallPct)}</td>
                 <td className="px-5 py-3">
                   <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
                     <div className="h-full rounded-full"
@@ -479,9 +486,9 @@ export default function FunnelPage() {
             Each stage counts events that happened in the range: Sign-ups, A.F. Paid and Disbursed
             come from the same tables as the KPI cards and match them exactly; the other stages come
             from journey step completions. This is throughput, not a cohort, so a stage can exceed the
-            one before it (a journey that reached NACH yesterday can disburse today) and a stage
-            conversion above 100% is real. "Rejected Here" counts applications rejected at that stage
-            in the range.
+            one before it (a journey that reached NACH yesterday can disburse today). Conversion % is
+            therefore shown only in By sign-up cohort mode. "Rejected Here" counts applications
+            rejected at that stage in the range.
           </>
         )}
       </p>

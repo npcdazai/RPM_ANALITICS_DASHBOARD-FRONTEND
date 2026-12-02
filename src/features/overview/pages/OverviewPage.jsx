@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   UserPlus,
   Users,
@@ -38,7 +38,6 @@ import {
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
-import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
@@ -72,16 +71,21 @@ export default function OverviewPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // The range comes back in the URL when the user returns from a KPI page.
-  const [dateFrom, setDateFrom] = useState(() => searchParams.get("from") || todayStr);
-  const [dateTo, setDateTo] = useState(() => searchParams.get("to") || todayStr);
+  const [dateFrom, setDateFrom] = useState(
+    () => searchParams.get("from") || searchParams.get("date_from") || todayStr);
+  const [dateTo, setDateTo] = useState(
+    () => searchParams.get("to") || searchParams.get("date_to") || todayStr);
 
   // Every KPI card opens its detail page (/kpi/:kpi) for a date range:
   // by default the range picked above; fixed cards pass their own.
-  const openKpi = (kpi, from = dateFrom, to = dateTo) =>
-    navigate(`/kpi/${kpi}?range=custom&from=${from}&to=${to}`);
-  const kpiLink = (kpi, from, to) => ({
-    onClick: () => openKpi(kpi, from, to),
-    title: "Click to open the detailed analysis",
+  // Cards are real links (<a href>): keyboard, middle-click and test friendly.
+  const kpiHref = (kpi, from = dateFrom, to = dateTo) =>
+    `/kpi/${kpi}?date_from=${from}&date_to=${to}`;
+  const openKpi = (kpi, from, to) => navigate(kpiHref(kpi, from, to));
+  const kpiLink = (kpi, from, to, id = kpi) => ({
+    to: kpiHref(kpi, from, to),
+    testId: `kpi-card-${id}`,
+    title: "Open the detailed analysis",
   });
 
   const kpisQ = useOverviewKpis();
@@ -94,7 +98,7 @@ export default function OverviewPage() {
   const rejQ = useKpiSummary({ date_from: dateFrom, date_to: dateTo });
   const rej = rejQ.data?.kpis?.find((k) => k.key === "rejection_rate");
 
-  const kpis = kpisQ.data;
+  const kpis = kpisQ.data ?? {};
   const hourly = hourlyQ.data ?? [];
   const hourlyFees = hourlyFeesQ.data ?? [];
   const today = todayQ.data;
@@ -107,8 +111,12 @@ export default function OverviewPage() {
   const refreshLive = () => live.forEach((q) => q.refetch());
   const failed = live.find((q) => q.isError && !q.data);
 
-  if (live.some((q) => q.isPending)) return <LoadingSpinner />;
-  if (failed) return <ErrorState error={failed.error} onRetry={refreshLive} />;
+  // No page-wide wait: the page renders at once and every card / chart shows
+  // a skeleton until ITS query arrives (/today alone took 2-16 s and used to
+  // hold the whole Dashboard). Full error page only when nothing loaded.
+  if (failed && live.every((q) => q.isError && !q.data)) {
+    return <ErrorState error={failed.error} onRetry={refreshLive} />;
+  }
 
   const currentMonth = new Date().toISOString().slice(0, 7);
   const currentYear = new Date().getFullYear().toString();
@@ -211,9 +219,9 @@ export default function OverviewPage() {
   // keepPreviousData keeps the prior range's numbers on screen while the new
   // range loads (isPlaceholderData); show a skeleton instead of stale values.
   const valuesLoading =
-    !isToday &&
-    !isYesterday &&
-    (breakdownQ.isPending || breakdownQ.isPlaceholderData);
+    isToday || isYesterday
+      ? !today
+      : breakdownQ.isPending || breakdownQ.isPlaceholderData;
   const blurredValue = (value, formatter = formatNumber) =>
     valuesLoading ? (
       <span className="value-skeleton" aria-label="Loading value" />
@@ -395,7 +403,7 @@ export default function OverviewPage() {
           theme="blue"
           icon={Users}
           eyebrow="Fees Split"
-          {...kpiLink("fees")}
+          {...kpiLink("fees", undefined, undefined, "fees_split")}
           label="First-time / Repeat"
           value={<>{blurredValue(selected.feesFirst)} / {blurredValue(selected.feesRepeat)}</>}
           loading={valuesLoading}
@@ -451,7 +459,8 @@ export default function OverviewPage() {
           theme="sunset"
           icon={FileCheck}
           eyebrow="Ready for Disbursement"
-          onClick={() => navigate("/disbursements")}
+          to="/disbursements"
+          testId="kpi-card-ready_for_disbursement"
           title="Open the Disbursements page"
           label="Awaiting disbursement"
           value={blurredValue(today?.ready_for_disbursement_cnt)}
@@ -543,9 +552,14 @@ export default function OverviewPage() {
                             style={{ color: row.color }}
                           />
                         </div>
-                        <span className="font-medium text-gray-700">
+                        <Link
+                          to={kpiHref(BD_KPI[row.key])}
+                          data-testid={`kpi-row-${BD_KPI[row.key]}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-medium text-gray-700 hover:text-primary-700 hover:underline underline-offset-2"
+                        >
                           {row.label}
-                        </span>
+                        </Link>
                       </div>
                     </td>
                     <td className="text-right px-5 py-3 font-bold text-gray-900">
@@ -590,6 +604,7 @@ export default function OverviewPage() {
             title="Today's Sign Ups — Hourly"
             subtitle={`Live data • Today vs Yesterday • ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`}
           >
+            {!hourlyQ.data ? <div className="h-[400px] rounded-xl bg-gray-50 animate-pulse" aria-label="Loading chart" /> : (
             <ResponsiveContainer width="100%" height={400}>
               <ComposedChart
                 data={Array.from({ length: 24 }, (_, i) => {
@@ -661,31 +676,32 @@ export default function OverviewPage() {
                 />
               </ComposedChart>
             </ResponsiveContainer>
+            )}
           </ChartCard>
         </div>
         <div className="grid grid-cols-2 auto-rows-fr gap-3">
-          <KPICard
-            size="sm" theme="blue" icon={UserPlus} label="Today Sign Ups" {...kpiLink("signups", todayStr, todayStr)}
+          <KPICard loading={!today}
+            size="sm" theme="blue" icon={UserPlus} label="Today Sign Ups" {...kpiLink("signups", todayStr, todayStr, "signups-today")}
             value={formatNumber(today?.today_signup_count || 0)}
             subtitle={`Yesterday: ${formatNumber(today?.yesterday_signup_count || 0)}`}
           />
-          <KPICard
-            size="sm" theme="blue" icon={FileCheck} label="Today Profile Submitted" {...kpiLink("profiles", todayStr, todayStr)}
+          <KPICard loading={!today}
+            size="sm" theme="blue" icon={FileCheck} label="Today Profile Submitted" {...kpiLink("profiles", todayStr, todayStr, "profiles-today")}
             value={formatNumber(today?.today_kyc || 0)}
             subtitle={`Yesterday: ${formatNumber(today?.yesterday_kyc || 0)}`}
           />
-          <KPICard
-            size="sm" theme="orange" icon={IndianRupee} label="Today Fees" {...kpiLink("fees", todayStr, todayStr)}
+          <KPICard loading={!today}
+            size="sm" theme="orange" icon={IndianRupee} label="Today Fees" {...kpiLink("fees", todayStr, todayStr, "fees-today")}
             value={formatNumber(today?.today_fees_count || 0)}
             subtitle={`Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)}`}
           />
-          <KPICard
-            size="sm" theme="neutral" icon={Users} label="Total Sign Ups" {...kpiLink("signups", ytdFrom, todayStr)}
+          <KPICard loading={!kpisQ.data}
+            size="sm" theme="neutral" icon={Users} label="Total Sign Ups" {...kpiLink("signups", ytdFrom, todayStr, "signups-total")}
             value={formatNumber(kpis.total_signups)}
             subtitle="All time registrations"
           />
-          <KPICard
-            size="sm" theme="navy" icon={RefreshCcw} label="Today Repayments" {...kpiLink("repayments", todayStr, todayStr)} className="col-span-2"
+          <KPICard loading={!today}
+            size="sm" theme="navy" icon={RefreshCcw} label="Today Repayments" {...kpiLink("repayments", todayStr, todayStr, "repayments-today")} className="col-span-2"
             value={formatNumber(today?.today_repayments || 0)}
             subtitle={`Yesterday: ${formatNumber(today?.yesterday_repayments || 0)}`}
           />
@@ -700,6 +716,7 @@ export default function OverviewPage() {
             title="Today's Fee Payments — Hourly"
             subtitle={`Live data • Today vs Yesterday • ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`}
           >
+            {!hourlyFeesQ.data ? <div className="h-[400px] rounded-xl bg-gray-50 animate-pulse" aria-label="Loading chart" /> : (
             <ResponsiveContainer width="100%" height={400}>
               <ComposedChart
                 data={Array.from({ length: 24 }, (_, i) => {
@@ -765,26 +782,27 @@ export default function OverviewPage() {
                 />
               </ComposedChart>
             </ResponsiveContainer>
+            )}
           </ChartCard>
         </div>
         <div className="grid grid-cols-2 auto-rows-fr gap-3">
-          <KPICard
-            size="sm" theme="orange" icon={IndianRupee} label="Today Fees Paid" {...kpiLink("fees", todayStr, todayStr)}
+          <KPICard loading={!today}
+            size="sm" theme="orange" icon={IndianRupee} label="Today Fees Paid" {...kpiLink("fees", todayStr, todayStr, "fees-paid-today")}
             value={formatNumber(today?.today_fees_count || 0)}
             subtitle={`Yesterday: ${formatNumber(today?.yesterday_fees_count || 0)}`}
           />
-          <KPICard
-            size="sm" theme="orange" icon={Banknote} label="Today Amount Collected" {...kpiLink("fee_amount", todayStr, todayStr)}
+          <KPICard loading={!hourlyFeesQ.data}
+            size="sm" theme="orange" icon={Banknote} label="Today Amount Collected" {...kpiLink("fee_amount", todayStr, todayStr, "fee_amount-today")}
             value={formatCurrency(hourlyFees.reduce((s, h) => s + (h.today_amt || 0), 0))}
             subtitle={`Yesterday: ${formatCurrency(hourlyFees.reduce((s, h) => s + (h.yesterday_amt || 0), 0))}`}
           />
-          <KPICard
-            size="sm" theme="neutral" icon={BarChart3} label="Total Fees Paid" {...kpiLink("fees", ytdFrom, todayStr)}
+          <KPICard loading={!kpisQ.data}
+            size="sm" theme="neutral" icon={BarChart3} label="Total Fees Paid" {...kpiLink("fees", ytdFrom, todayStr, "fees-total")}
             value={formatNumber(kpis.total_fees)}
             subtitle={`${formatCurrency(kpis.total_fees_amt)} all time`}
           />
-          <KPICard
-            size="sm" theme="orange" icon={TrendingUp} label="Fee Rate" {...kpiLink("fee_conversion", ytdFrom, todayStr)}
+          <KPICard loading={!kpisQ.data}
+            size="sm" theme="orange" icon={TrendingUp} label="Fee Rate" {...kpiLink("fee_conversion", ytdFrom, todayStr, "fee_conversion")}
             value={fmtPct(kpis.fee_rate)}
             subtitle="of profiles submitted"
           />
@@ -793,34 +811,34 @@ export default function OverviewPage() {
 
       {/* All-Time Product Cards */}
       <div className="kpi-grid">
-        <KPICard
+        <KPICard loading={!kpisQ.data}
           label="Sign Ups"
           value={formatNumber(kpis.total_signups)}
-          {...kpiLink("signups", ytdFrom, todayStr)}
+          {...kpiLink("signups", ytdFrom, todayStr, "signups-alltime")}
           subtitle="Total user registrations"
           theme="blue"
           icon={UserPlus}
         />
-        <KPICard
+        <KPICard loading={!kpisQ.data}
           label="Profile Submitted"
           value={formatNumber(kpis.total_kyc)}
-          {...kpiLink("profiles", ytdFrom, todayStr)}
+          {...kpiLink("profiles", ytdFrom, todayStr, "profiles-alltime")}
           subtitle={`${kpis.kyc_rate}% conversion rate`}
           theme="light-blue"
           icon={FileCheck}
         />
-        <KPICard
+        <KPICard loading={!kpisQ.data}
           label="Fees Paid"
           value={formatNumber(kpis.total_fees)}
-          {...kpiLink("fees", ytdFrom, todayStr)}
+          {...kpiLink("fees", ytdFrom, todayStr, "fees-alltime")}
           subtitle={`${formatCurrency(kpis.total_fees_amt)} collected`}
           theme="orange"
           icon={IndianRupee}
         />
-        <KPICard
+        <KPICard loading={!kpisQ.data}
           label="Disbursed"
           value={formatNumber(kpis.total_disb)}
-          {...kpiLink("disbursals", ytdFrom, todayStr)}
+          {...kpiLink("disbursals", ytdFrom, todayStr, "disbursals-alltime")}
           subtitle={`${formatCurrency(kpis.total_disb_amt)} disbursed`}
           theme="brown"
           icon={Banknote}
@@ -830,11 +848,11 @@ export default function OverviewPage() {
       {/* Today / MTD / YTD — Sign Ups focused */}
       <SectionHeader icon={Calendar} title="Sign Up Tracker" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <KPICard
+        <KPICard loading={!today}
           theme="navy"
           icon={Calendar}
           eyebrow="Today"
-          {...kpiLink("signups", todayStr, todayStr)}
+          {...kpiLink("signups", todayStr, todayStr, "tracker-today")}
           label={new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
           value={formatNumber(today?.today_signup_count || 0)}
           subtitle={[
@@ -842,20 +860,20 @@ export default function OverviewPage() {
             `${formatNumber(today?.yesterday_signup_count || 0)} yesterday`,
           ]}
         />
-        <KPICard
+        <KPICard loading={!monthlyQ.data}
           theme="light-blue"
           icon={CalendarDays}
           eyebrow="MTD"
-          {...kpiLink("signups", ...monthRange(currentMonth))}
+          {...kpiLink("signups", ...monthRange(currentMonth), "tracker-mtd")}
           label={fmtMonth(currentMonth)}
           value={formatNumber(mtdSignups)}
           subtitle={[`${formatNumber(mtdKyc)} Profile Submitted`, `${formatNumber(avgSignupsPerDay)} avg/day`]}
         />
-        <KPICard
+        <KPICard loading={!monthlyQ.data}
           theme="orange"
           icon={TrendingUp}
           eyebrow="YTD"
-          {...kpiLink("signups", ytdFrom, todayStr)}
+          {...kpiLink("signups", ytdFrom, todayStr, "tracker-ytd")}
           label={currentYear}
           value={formatNumber(ytdSignups)}
           subtitle={[
@@ -895,6 +913,7 @@ export default function OverviewPage() {
           title="Monthly Sign Ups & Profile Submitted"
           subtitle="Sign ups (bars) vs profiles submitted (line)"
         >
+          {!monthlyQ.data ? <div className="h-[360px] rounded-xl bg-gray-50 animate-pulse" aria-label="Loading chart" /> : (
           <ResponsiveContainer width="100%" height={360}>
             <ComposedChart
               data={
@@ -960,6 +979,7 @@ export default function OverviewPage() {
               />
             </ComposedChart>
           </ResponsiveContainer>
+          )}
         </ChartCard>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
@@ -969,7 +989,7 @@ export default function OverviewPage() {
             .map((d) => (
               <KPICard
                 key={d.month}
-                {...kpiLink("signups", ...monthRange(d.month))}
+                {...kpiLink("signups", ...monthRange(d.month), `month-${d.month}`)}
                 size="sm"
                 theme={d.month === currentMonth ? "light-blue" : "blue"}
                 icon={CalendarDays}
@@ -991,9 +1011,9 @@ export default function OverviewPage() {
           { label: "Fee Paid", kpi: "fee_conversion", count: kpis.total_fees, theme: "orange", icon: IndianRupee, rate: kpis.fee_rate },
           { label: "Disbursed", kpi: "disbursals", count: kpis.total_disb, theme: "brown", icon: Banknote, rate: kpis.disb_rate },
         ].map((stage) => (
-          <KPICard
+          <KPICard loading={!kpisQ.data}
             key={stage.label}
-            {...kpiLink(stage.kpi, ytdFrom, todayStr)}
+            {...kpiLink(stage.kpi, ytdFrom, todayStr, `pipeline-${stage.kpi}`)}
             size="sm"
             theme={stage.theme}
             icon={stage.icon}

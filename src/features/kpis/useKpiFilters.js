@@ -7,6 +7,8 @@ import { useSearchParams } from "react-router-dom";
  * (every link carries `search`).
  *
  *   ?range=7d|30d|90d|ytd|custom  &from=YYYY-MM-DD&to=YYYY-MM-DD (custom only)
+ *   ?date_from=…&date_to=…  (same as range=custom&from=…&to=…; used by the
+ *                            Overview card links)
  *   &region=…  &segment=New customer|Repeat customer  &channel=…
  *
  * Presets resolve at render time, so a tab left open overnight still means
@@ -34,14 +36,16 @@ const FILTER_KEYS = ["region", "segment", "channel"];
 
 export default function useKpiFilters() {
   const [params, setParams] = useSearchParams();
-  const range = params.get("range") || DEFAULT_RANGE;
+  const customFrom = params.get("from") || params.get("date_from");
+  const customTo = params.get("to") || params.get("date_to");
+  const range = params.get("range") || (customFrom || customTo ? "custom" : DEFAULT_RANGE);
 
   const { from, to } = useMemo(() => {
     const preset = RANGE_PRESETS.find((p) => p.key === range);
     if (preset) return preset.resolve();
     const today = daysAgo(0);
-    return { from: params.get("from") || daysAgo(29), to: params.get("to") || today };
-  }, [range, params]);
+    return { from: customFrom || daysAgo(29), to: customTo || today };
+  }, [range, customFrom, customTo]);
 
   const region = params.get("region") || "";
   const segment = params.get("segment") || "";
@@ -57,6 +61,10 @@ export default function useKpiFilters() {
             if (v === "" || v === null || (k === "range" && v === DEFAULT_RANGE)) next.delete(k);
             else next.set(k, v);
           });
+          if (changes.range) {   // one spelling of the dates at a time
+            next.delete("date_from");
+            next.delete("date_to");
+          }
           if (changes.range && changes.range !== "custom") {
             next.delete("from");
             next.delete("to");
@@ -82,7 +90,7 @@ export default function useKpiFilters() {
   /* Query string to carry on every in-app link (filters only, no page state). */
   const search = useMemo(() => {
     const keep = new URLSearchParams();
-    ["range", "from", "to", ...FILTER_KEYS].forEach((k) => {
+    ["range", "from", "to", "date_from", "date_to", ...FILTER_KEYS].forEach((k) => {
       const v = params.get(k);
       if (v) keep.set(k, v);
     });
