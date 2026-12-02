@@ -15,6 +15,8 @@ import {
   RefreshCcw,
   RotateCcw,
   Ban,
+  LayoutDashboard,
+  MapPin,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -50,8 +52,7 @@ import {
   usePlatformSummary,
 } from "../api";
 import { useKpiSummary } from "@/features/kpis/api";
-import LazySection from "@/features/intel/components/LazySection";
-import RegionBreakdown from "../components/RegionBreakdown";
+import RegionTab from "../components/RegionTab";
 
 // Local-date formatter. toISOString() would emit the UTC date, which in IST
 // (UTC+5:30) is the *previous* day between 00:00 and 05:30 — that would make
@@ -77,6 +78,15 @@ export default function OverviewPage() {
     () => searchParams.get("from") || searchParams.get("date_from") || todayStr);
   const [dateTo, setDateTo] = useState(
     () => searchParams.get("to") || searchParams.get("date_to") || todayStr);
+
+  // Dashboard tabs (?tab=region), kept in the URL so the tab is linkable and
+  // survives Back. The date range above is shared by both tabs.
+  const tab = searchParams.get("tab") === "region" ? "region" : "overview";
+  const setTab = (t) => {
+    const next = new URLSearchParams(searchParams);
+    if (t === "region") next.set("tab", "region"); else next.delete("tab");
+    navigate({ search: next.toString() ? `?${next}` : "" }, { replace: true });
+  };
 
   // Every KPI card opens its detail page (/kpi/:kpi) for a date range:
   // by default the range picked above; fixed cards pass their own.
@@ -373,6 +383,22 @@ export default function OverviewPage() {
         )}
       </div>
 
+      <div role="tablist" aria-label="Dashboard view"
+        className="flex gap-1 border-b border-gray-200">
+        {[["overview", "Overview", LayoutDashboard], ["region", "By Region", MapPin]].map(([key, label, Icon]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} data-testid={`dashboard-tab-${key}`}
+            onClick={() => setTab(key)}
+            className={`flex items-center gap-1.5 px-4 py-2.5 -mb-px border-b-2 text-sm font-semibold transition-colors ${
+              tab === key ? "border-primary-600 text-primary-700" : "border-transparent text-gray-500 hover:text-gray-800"}`}>
+            <Icon className="w-4 h-4" aria-hidden="true" />{label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "region" ? (
+        <RegionTab dateFrom={dateFrom} dateTo={dateTo} rangeLabel={isToday ? "Today" : rangeLabel} />
+      ) : (
+      <>
       {/* KPI cards follow the selected date range (except Ready for
           Disbursement, which is a current-state backlog). */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7 gap-3.5 xl:gap-4">
@@ -597,11 +623,6 @@ export default function OverviewPage() {
             " Rows with no platform value are excluded from App %."}
         </div>
       </div>
-
-      {/* By Region: loads when scrolled near, so it never slows the first paint */}
-      <LazySection minHeight={320}>
-        <RegionBreakdown dateFrom={dateFrom} dateTo={dateTo} rangeLabel={isToday ? "Today" : rangeLabel} />
-      </LazySection>
 
       {/* Live Hourly Sign Ups */}
       <SectionHeader icon={Activity} title="Live Hourly Sign Ups" />
@@ -1031,6 +1052,8 @@ export default function OverviewPage() {
           />
         ))}
       </div>
+      </>
+      )}
     </div>
   );
 }
