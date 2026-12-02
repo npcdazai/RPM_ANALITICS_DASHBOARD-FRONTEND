@@ -34,7 +34,11 @@ export default function LiveSync() {
         // On-screen queries refetch now. Paged (infinite) tables are only marked
         // stale: refetching them would re-download every page the user scrolled
         // through; they refresh on the next page / sort / filter / focus.
-        queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "paged" });
+        // cancelRefetch: false — a request still in flight is left to finish
+        // instead of being aborted and restarted. With the default (true), a
+        // cold query slower than the invalidate interval (e.g. a 30 s
+        // rejection deep-dive) was cancelled on every event and never loaded.
+        queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "paged" }, { cancelRefetch: false });
         queryClient.invalidateQueries({ queryKey: ["paged"], refetchType: "none" });
       }, Math.random() * MAX_JITTER_MS);
     };
@@ -69,7 +73,7 @@ export default function LiveSync() {
     es.onerror = () => {
       if (isLive()) {
         setLive(false);
-        queryClient.refetchQueries({ type: "active", predicate: (q) => q.queryKey[0] !== "paged" });
+        queryClient.refetchQueries({ type: "active", predicate: (q) => q.queryKey[0] !== "paged" }, { cancelRefetch: false });
       }
     };
 

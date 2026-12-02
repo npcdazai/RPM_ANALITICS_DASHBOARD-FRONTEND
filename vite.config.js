@@ -20,6 +20,39 @@ function vendorChunk(id) {
   return undefined;
 }
 
+// Dev-proxy error handling. Vite's built-in handler prints the full request URL,
+// which for the SSE stream (/api/events?access_token=…) leaks the session JWT
+// into the terminal, and it prints a stack trace for routine cases such as the
+// backend restarting (ECONNRESET) or not being started yet (ECONNREFUSED).
+// This replaces it: one short line, path only (no query string), and each kind
+// of error is logged at most once every 10 s.
+const lastLogged = new Map();
+
+function proxyErrorHandler(target) {
+  return (err, req, res) => {
+    const path = (req?.url || "").split("?")[0];
+    const code = err?.code || err?.name || "error";
+    const isStream = path.startsWith("/api/events");
+    const key = `${code}:${isStream}`;
+    const now = Date.now();
+    if (now - (lastLogged.get(key) || 0) > 10_000) {
+      lastLogged.set(key, now);
+      let msg;
+      if (code === "ECONNREFUSED") msg = `API not reachable at ${target} — is the backend running? (${path})`;
+      else if (code === "ECONNRESET" && isStream) msg = "live-update stream closed by the backend (restart?) — the browser reconnects automatically";
+      else msg = `${code} on ${req?.method || ""} ${path}`;
+      console.warn(`[api proxy] ${msg}`);
+    }
+    // HTTP response: answer 502 if nothing was sent yet; WebSocket: close the socket.
+    if (res && typeof res.writeHead === "function") {
+      if (!res.headersSent && !res.writableEnded) res.writeHead(502, { "Content-Type": "text/plain" }).end("API unavailable");
+      else if (!res.writableEnded) res.end();
+    } else if (res && typeof res.destroy === "function") {
+      res.destroy();
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const apiTarget = env.VITE_API_PROXY_TARGET || "http://localhost:8010";
@@ -32,7 +65,25 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "0.0.0.0",
       port: 5173,
-      proxy: { "/api": apiTarget },
+      proxy: {
+        "/api": {
+          target: apiTarget,
+          changeOrigin: true,
+          configure(proxy) {
+            // Vite registers its own (URL-printing) error listener right after
+            // this hook; route every 'error' event to ours instead.
+            const onError = proxyErrorHandler(apiTarget);
+            const emit = proxy.emit.bind(proxy);
+            proxy.emit = (event, ...args) => {
+              if (event === "error") {
+                onError(...args);
+                return true;
+              }
+              return emit(event, ...args);
+            };
+          },
+        },
+      },
     },
     build: {
       rollupOptions: {
