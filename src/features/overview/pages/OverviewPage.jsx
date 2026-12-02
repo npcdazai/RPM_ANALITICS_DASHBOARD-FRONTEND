@@ -50,6 +50,8 @@ import {
   usePlatformSummary,
 } from "../api";
 import { useKpiSummary } from "@/features/kpis/api";
+import LazySection from "@/features/intel/components/LazySection";
+import RegionBreakdown from "../components/RegionBreakdown";
 
 // Local-date formatter. toISOString() would emit the UTC date, which in IST
 // (UTC+5:30) is the *previous* day between 00:00 and 05:30 — that would make
@@ -595,6 +597,11 @@ export default function OverviewPage() {
             " Rows with no platform value are excluded from App %."}
         </div>
       </div>
+
+      {/* By Region: loads when scrolled near, so it never slows the first paint */}
+      <LazySection minHeight={320}>
+        <RegionBreakdown dateFrom={dateFrom} dateTo={dateTo} rangeLabel={isToday ? "Today" : rangeLabel} />
+      </LazySection>
 
       {/* Live Hourly Sign Ups */}
       <SectionHeader icon={Activity} title="Live Hourly Sign Ups" />
