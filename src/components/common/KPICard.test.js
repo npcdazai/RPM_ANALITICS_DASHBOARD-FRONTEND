@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import KPICard from "./KPICard";
 
 const Icon = (props) => h("svg", { ...props, "data-icon": "fg" });
@@ -49,5 +50,14 @@ describe("KPICard", () => {
     expect(out).toContain("--kpi-accent:#123456");
     expect(out).toContain('role="button"');
     expect(out).toContain('tabindex="0"');
+  });
+
+  it("renders a real link with `to`, plus data-testid", () => {
+    const out = renderToStaticMarkup(h(MemoryRouter, null,
+      h(KPICard, { label: "Fees", to: "/kpi/fees?date_from=2026-12-02&date_to=2026-12-02", testId: "kpi-card-fees" })));
+    expect(out).toMatch(/^<a [^>]*href="\/kpi\/fees\?date_from=2026-12-02&amp;date_to=2026-12-02"/);
+    expect(out).toContain('data-testid="kpi-card-fees"');
+    expect(out).toContain("kpi-card--link");
+    expect(out).not.toContain('role="button"');
   });
 });

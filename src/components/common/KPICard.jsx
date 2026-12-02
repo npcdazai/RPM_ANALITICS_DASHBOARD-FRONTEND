@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Link } from "react-router-dom";
 import "./KPICard.css";
 
 /**
@@ -27,6 +28,9 @@ import "./KPICard.css";
  *   loading         skeleton instead of the value/text
  *   className       extra classes for the root
  *   onClick         makes the card a keyboard-accessible button
+ *   to              makes the card a real link (<a href>, react-router); preferred
+ *                   over onClick for navigation: keyboard, middle-click, tests
+ *   testId          data-testid on the root
  *   title           native tooltip
  */
 const THEMES = new Set([
@@ -61,16 +65,19 @@ function KPICard({
   loading = false,
   className = "",
   onClick,
+  to,
+  testId,
   title,
 }) {
   const Deco = backgroundIcon === undefined ? Icon : backgroundIcon;
-  const clickable = typeof onClick === "function";
+  const clickable = typeof onClick === "function" || Boolean(to);
   const classes = [
     "kpi-card",
     `kpi-card--${THEMES.has(theme) ? theme : "blue"}`,
     size === "sm" ? "kpi-card--sm" : "",
     dashed ? "kpi-card--dashed" : "",
     clickable ? "kpi-card--clickable" : "",
+    to ? "kpi-card--link" : "",
     className,
   ].filter(Boolean).join(" ");
 
@@ -78,7 +85,7 @@ function KPICard({
   if (accent) style["--kpi-accent"] = accent;
   if (tint) style["--kpi-tint"] = tint;
 
-  const a11y = clickable
+  const a11y = clickable && !to
     ? {
         role: "button",
         tabIndex: 0,
@@ -94,8 +101,9 @@ function KPICard({
 
   const showValue = value !== null && value !== undefined && value !== "";
 
-  return (
-    <div className={classes} style={style} title={title} aria-busy={loading || undefined} {...a11y}>
+  const rootProps = { className: classes, style, title, "aria-busy": loading || undefined, "data-testid": testId };
+  const body = (
+    <>
       {Deco && <Deco className="kpi-card__deco" aria-hidden="true" />}
 
       {(Icon || eyebrow) && (
@@ -139,8 +147,10 @@ function KPICard({
           </>
         )}
       </div>
-    </div>
+    </>
   );
+  if (to) return <Link to={to} {...rootProps} onClick={onClick}>{body}</Link>;
+  return <div {...rootProps} {...a11y}>{body}</div>;
 }
 
 export default memo(KPICard);

@@ -180,6 +180,19 @@ export const NAV_SECTIONS = [
  * The existing /business/executive-overview page moves here so old bookmarks keep working.
  */
 export const UNLISTED_ROUTES = [
+  // KPI explorer: Overview cards -> KPI detail -> drill-down (filters in the URL).
+  {
+    path: "/kpi/:kpi",
+    label: "KPI detail",
+    permission: "dash.overview",
+    Component: page(() => import("@/features/kpis/pages/KpiDetailPage")),
+  },
+  {
+    path: "/kpi/:kpi/:dim",
+    label: "KPI drill-down",
+    permission: "dash.overview",
+    Component: page(() => import("@/features/kpis/pages/KpiDrillPage")),
+  },
   {
     path: "/business/executive-overview",
     label: "Executive Overview (Legacy)",

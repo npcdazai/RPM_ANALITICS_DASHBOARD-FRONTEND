@@ -4,6 +4,7 @@ import { useAuth } from "./AuthContext";
 import { getToken } from "@/lib/apiClient";
 import { API_BASE_URL } from "@/config/env";
 import { isLive, setLive } from "@/lib/liveStatus";
+import { planRefresh } from "@/lib/liveRefresh";
 
 // Every open dashboard receives the "invalidate" event at the same moment. A
 // random delay spreads their refetches over a few seconds so the API sees a
@@ -26,16 +27,34 @@ export default function LiveSync() {
     if (!token) return undefined;
 
     let timer = null;
+    let deferred = null;
     let pendingWhileHidden = false;
+
+    // cancelRefetch: false everywhere: a request still in flight is left to
+    // finish instead of being aborted and restarted. With the default (true),
+    // a cold query slower than the invalidate interval (e.g. a 30 s rejection
+    // deep-dive) was cancelled on every event and never loaded.
+    const refetch = (queries) =>
+      queries.forEach((q) =>
+        queryClient.invalidateQueries({ queryKey: q.queryKey, exact: true }, { cancelRefetch: false }));
 
     const scheduleRefresh = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        // On-screen queries refetch now. Paged (infinite) tables are only marked
-        // stale: refetching them would re-download every page the user scrolled
-        // through; they refresh on the next page / sort / filter / focus.
-        queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "paged" });
+        // Paged (infinite) tables are only marked stale: refetching them would
+        // re-download every page the user scrolled through; they refresh on the
+        // next page / sort / filter / focus.
         queryClient.invalidateQueries({ queryKey: ["paged"], refetchType: "none" });
+        // Other queries refetch now, except ones loaded in the last few
+        // seconds (no second download right after a page loads): those
+        // refresh once they are FRESH_MS old. See lib/liveRefresh.js.
+        const queries = queryClient.getQueryCache().findAll({ predicate: (q) => q.queryKey[0] !== "paged" });
+        const { refetchNow, later, waitMs } = planRefresh(queries);
+        refetch(refetchNow);
+        if (later.length) {
+          clearTimeout(deferred);
+          deferred = setTimeout(() => refetch(later), waitMs);
+        }
       }, Math.random() * MAX_JITTER_MS);
     };
 
@@ -69,13 +88,14 @@ export default function LiveSync() {
     es.onerror = () => {
       if (isLive()) {
         setLive(false);
-        queryClient.refetchQueries({ type: "active", predicate: (q) => q.queryKey[0] !== "paged" });
+        queryClient.refetchQueries({ type: "active", predicate: (q) => q.queryKey[0] !== "paged" }, { cancelRefetch: false });
       }
     };
 
     return () => {
       es.close();
       clearTimeout(timer);
+      clearTimeout(deferred);
       setLive(false);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
