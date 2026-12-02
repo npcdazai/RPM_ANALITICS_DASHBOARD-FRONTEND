@@ -22,7 +22,7 @@ export function reloadForNewBuild(storage = globalThis.sessionStorage, reload = 
   } catch {
     /* storage blocked: still reload once */
   }
-  if (now - last < WINDOW_MS) return false;
+  if (last && now - last < WINDOW_MS) return false;   // no stamp yet: always reload once
   try {
     storage?.setItem(KEY, String(now));
   } catch {
