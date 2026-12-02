@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, MapPin, Trophy, Wallet } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, MapPin, Trophy, Wallet, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import KPICard from "@/components/common/KPICard";
 import ChartCard from "@/components/ChartCard";
 import ErrorState from "@/components/ErrorState";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { drillPath } from "@/features/kpis/catalog";
+import { useKpiOptions } from "@/features/kpis/api";
+import RegionKpis from "./RegionKpis";
 import useRegionData, { NOT_CAPTURED, REGION_COLS } from "../useRegionData";
 
 /*
@@ -31,7 +33,34 @@ function Segmented({ value, onChange }) {
   );
 }
 
-export default function RegionTab({ dateFrom, dateTo, rangeLabel }) {
+/** "All regions" + every state seen in the last 90 days (alphabetical). */
+function RegionFilter({ value, onChange, dateFrom, dateTo }) {
+  const opts = useKpiOptions({ date_from: dateFrom, date_to: dateTo }).data?.region ?? [];
+  const names = opts.map((o) => o.value).filter((v) => v !== NOT_CAPTURED).sort((a, b) => a.localeCompare(b));
+  if (value && !names.includes(value)) names.unshift(value);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className={`flex items-center gap-2 rounded-xl border bg-white px-3 py-2 shadow-sm ${
+        value ? "border-primary-300 ring-1 ring-primary-100" : "border-gray-200"}`}>
+        <MapPin className="w-4 h-4 text-gray-400" aria-hidden="true" />
+        <span className="text-xs text-gray-500 font-medium">Region</span>
+        <select value={value} onChange={(e) => onChange(e.target.value)} data-testid="region-filter"
+          className="text-sm font-semibold text-gray-700 bg-transparent outline-none cursor-pointer max-w-[16rem]">
+          <option value="">All regions</option>
+          {names.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      {value && (
+        <button type="button" onClick={() => onChange("")}
+          className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200">
+          <X className="w-3.5 h-3.5" aria-hidden="true" /> All regions
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function RegionTab({ dateFrom, dateTo, rangeLabel, region = "", onRegion }) {
   const navigate = useNavigate();
   const { rows, unknown, totals, coverage, loading, error, refetch } = useRegionData(dateFrom, dateTo);
   const [metric, setMetric] = useState("disbursals");
@@ -74,6 +103,17 @@ export default function RegionTab({ dateFrom, dateTo, rangeLabel }) {
 
   return (
     <div className="space-y-6" data-testid="region-tab">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <RegionFilter value={region} onChange={onRegion} dateFrom={dateFrom} dateTo={dateTo} />
+        <span className="text-xs text-gray-500">
+          {region
+            ? `Showing ${region}, ${rangeLabel}. Counts journeys whose region is known (captured at KYC).`
+            : `Showing all regions, ${rangeLabel}. Pick a region to see its KPIs.`}
+        </span>
+      </div>
+
+      <RegionKpis dateFrom={dateFrom} dateTo={dateTo} region={region} />
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 xl:gap-4">
         <KPICard theme="brown" icon={Trophy} eyebrow="Top region" label="Most disbursals"
           loading={loading} testId="region-card-top-disbursals"
@@ -110,7 +150,9 @@ export default function RegionTab({ dateFrom, dateTo, rangeLabel }) {
                 formatter={(v, _n, p) => [`${COL[metric].fmt(v)} (${p.payload.share.toFixed(1)}%)`, COL[metric].label]} />
               <Bar dataKey="v" radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false} cursor="pointer"
                 onClick={(d) => open(metric, (d?.payload ?? d).region)}>
-                {chartData.map((d, i) => <Cell key={d.region} fill={i < 3 ? "#1A70BE" : "#7FB8EA"} />)}
+                {chartData.map((d, i) => (
+                  <Cell key={d.region} fill={region ? (d.region === region ? "#EC6206" : "#AFD3F1") : i < 3 ? "#1A70BE" : "#7FB8EA"} />
+                ))}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -120,7 +162,7 @@ export default function RegionTab({ dateFrom, dateTo, rangeLabel }) {
       <div className="card overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-gray-700">All regions: {rangeLabel}</span>
-          <span className="text-xs text-gray-400">click a column to sort, a number for details</span>
+          <span className="text-xs text-gray-400">click a region to filter, a column to sort, a number for details</span>
         </div>
         <div className="overflow-auto max-h-[36rem]">
           <table className="w-full min-w-[760px] text-sm">
@@ -151,8 +193,16 @@ export default function RegionTab({ dateFrom, dateTo, rangeLabel }) {
                 : sorted.length === 0 ? (
                     <tr><td colSpan={REGION_COLS.length + 1} className="px-5 py-8 text-center text-sm text-gray-400">No region recorded for this period</td></tr>
                   ) : sorted.map((r, i) => (
-                    <tr key={r.region} className={i % 2 === 0 ? "bg-white" : "bg-gray-50/50"}>
-                      <td className="px-5 py-3 font-medium text-gray-700">{r.region}</td>
+                    <tr key={r.region} className={r.region === region
+                      ? "bg-primary-50 ring-1 ring-inset ring-primary-200"
+                      : i % 2 === 0 ? "bg-white" : "bg-gray-50/50"}>
+                      <td className="px-5 py-3 font-medium text-gray-700">
+                        <button type="button" onClick={() => onRegion(r.region === region ? "" : r.region)}
+                          title={r.region === region ? "Show all regions" : `Show ${r.region}'s KPIs`}
+                          className={`hover:text-primary-700 hover:underline underline-offset-2 ${r.region === region ? "text-primary-700 font-semibold" : ""}`}>
+                          {r.region}
+                        </button>
+                      </td>
                       {REGION_COLS.map((c) => (
                         <td key={c.kpi} className="text-right px-5 py-3 font-semibold text-gray-900 tabular-nums">{cell(r, c)}</td>
                       ))}

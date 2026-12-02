@@ -82,11 +82,14 @@ export default function OverviewPage() {
   // Dashboard tabs (?tab=region), kept in the URL so the tab is linkable and
   // survives Back. The date range above is shared by both tabs.
   const tab = searchParams.get("tab") === "region" ? "region" : "overview";
-  const setTab = (t) => {
+  const setParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
-    if (t === "region") next.set("tab", "region"); else next.delete("tab");
+    if (value) next.set(key, value); else next.delete(key);
     navigate({ search: next.toString() ? `?${next}` : "" }, { replace: true });
   };
+  const setTab = (t) => setParam("tab", t === "region" ? "region" : "");
+  // By Region tab: "" = all regions (?region=Maharashtra)
+  const regionFilter = searchParams.get("region") || "";
 
   // Every KPI card opens its detail page (/kpi/:kpi) for a date range:
   // by default the range picked above; fixed cards pass their own.
@@ -396,7 +399,8 @@ export default function OverviewPage() {
       </div>
 
       {tab === "region" ? (
-        <RegionTab dateFrom={dateFrom} dateTo={dateTo} rangeLabel={isToday ? "Today" : rangeLabel} />
+        <RegionTab dateFrom={dateFrom} dateTo={dateTo} rangeLabel={isToday ? "Today" : rangeLabel}
+          region={regionFilter} onRegion={(r) => setParam("region", r)} />
       ) : (
       <>
       {/* KPI cards follow the selected date range (except Ready for
