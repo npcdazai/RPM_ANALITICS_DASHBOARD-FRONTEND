@@ -23,6 +23,68 @@ const monthStartStr = () => {
   return toDateStr(new Date(d.getFullYear(), d.getMonth(), 1));
 };
 
+/* A.F. paid cohort funnel table (02-Dec-2026). */
+function CohortCell({ value, pct, tone = "text-gray-900" }) {
+  if (value === null || value === undefined) return <span className="text-gray-300">—</span>;
+  if (value === 0) return <span className="text-gray-300">—</span>;
+  return (
+    <span className="tabular-nums">
+      <span className={`font-semibold ${tone}`}>{formatIndian(value)}</span>
+      {pct !== null && pct !== undefined && <span className="ml-1.5 text-xs text-gray-400">{pct}%</span>}
+    </span>
+  );
+}
+
+function AfCohortFunnel({ funnel, rangeLabel }) {
+  const th = "px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide";
+  const last = funnel.rows.length - 1;
+  return (
+    <>
+      <SectionHeader icon={TrendingDown} title="A.F. Paid Cohort Funnel" />
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <caption className="caption-top bg-primary-50 border-b border-primary-100 px-5 py-2.5 text-sm font-semibold text-primary-900">
+            A.F. paid {rangeLabel} · {formatIndian(funnel.total)} applications
+            <span className="ml-2 font-normal text-primary-700">· {funnel.disbursed_pct ?? 0}% disbursed</span>
+          </caption>
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-100">
+              <th className={`text-left ${th}`}>Stage</th>
+              <th className={`text-right ${th}`}>AF Base</th>
+              <th className={`text-right ${th}`}>Passed Forward</th>
+              <th className={`text-right ${th}`}>WIP</th>
+              <th className={`text-right ${th}`}>Rejected</th>
+              <th className={`text-right ${th}`}>Completed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {funnel.rows.map((r, i) => (
+              <tr key={r.stage} className="border-b border-gray-50 hover:bg-gray-50/60">
+                <td className={`px-5 py-3 ${i === last ? "font-semibold text-emerald-700" : "text-gray-700"}`}>{r.stage}</td>
+                <td className="px-5 py-3 text-right font-semibold text-gray-900 tabular-nums">{formatIndian(r.base)}</td>
+                <td className="px-5 py-3 text-right">
+                  {i === last ? <span className="text-gray-300">—</span> : <CohortCell value={r.passed} pct={r.passed_pct} />}
+                </td>
+                <td className="px-5 py-3 text-right"><CohortCell value={r.wip} pct={r.wip_pct} tone="text-primary-700" /></td>
+                <td className="px-5 py-3 text-right"><CohortCell value={r.rejected} pct={r.rejected_pct} tone="text-red-600" /></td>
+                <td className="px-5 py-3 text-right"><CohortCell value={r.completed} pct={r.completed_pct} tone="text-emerald-600" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-gray-400 -mt-3">
+        A cohort funnel over the A.F. paid population. Each stage's AF Base is the previous stage's Passed
+        Forward: WIP and Rejected drop out, Passed carries down. Percentages are a share of total A.F.
+        paid, not of the previous stage, so the whole table reads against one denominator. It cannot
+        exceed 100% and cannot climb back up, which makes it the right view for a strict "how many of
+        these A.F. payers actually disbursed" question. WIP + Rejected + Completed across all stages
+        add up to the total. Only the date range affects it.
+      </p>
+    </>
+  );
+}
+
 const USER_TYPES = [
   { key: "total",  label: "Total Users" },
   { key: "fresh",  label: "Fresh Users" },
@@ -569,6 +631,12 @@ export default function FunnelPage() {
             )}
           </p>
         </>
+      )}
+
+      {/* A.F. paid cohort funnel (02-Dec-2026): same A.F.-paid population as the standing table,
+          walked down the journey. Every % is a share of total A.F. paid, so it never exceeds 100%. */}
+      {standing?.cohort_funnel?.rows?.length > 0 && (
+        <AfCohortFunnel funnel={standing.cohort_funnel} rangeLabel={standingRangeLabel} />
       )}
 
       {openGroup && (
