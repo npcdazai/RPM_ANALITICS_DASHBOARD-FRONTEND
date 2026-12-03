@@ -254,7 +254,7 @@ function DailyBar({ filters, data }) {
         <>
           <Label>Best by</Label>
           <Seg value={p.best_by || "disbursed"} onChange={(v) => filters.setPageParam("best_by", v)}
-               options={[["disbursed", "Disbursals"], ["af_paid", "AF payments"], ["signups", "Signups"]]} />
+               options={[["disbursed", "Disbursals"], ["af_paid", "AF payments"], ["signups", "Journeys started"]]} />
         </>
       )}
       <Label>History</Label>
