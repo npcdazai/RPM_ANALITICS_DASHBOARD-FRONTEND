@@ -364,10 +364,10 @@ function LenderBar({ filters, data }) {
         Showing <b className="text-gray-800">{shown}</b>
         {!filters.lf && " (pick a lender in the lender filter above)"}
       </span>
-      <Label>Top 5 by</Label>
+      <Label>Top-5 rank by</Label>
       <Seg value={p.top_mode || "count"} onChange={(v) => filters.setPageParam("top_mode", v)}
            options={[["count", "Disbursal count"], ["pct", "Disbursed / signups %"]]} />
-      <Label>Bottom 5 by</Label>
+      <Label>Bottom-5 rank by</Label>
       <Seg value={p.bottom_mode || "count"} onChange={(v) => filters.setPageParam("bottom_mode", v)}
            options={[["count", "Rejection count"], ["pct", "Rejected / signups %"]]} />
     </Group>

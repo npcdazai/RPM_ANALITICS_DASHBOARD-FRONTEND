@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -15,6 +15,7 @@ import KpiGrid from "../components/KpiGrid";
 import SectionTable from "../components/SectionTable";
 import ExportButton from "../components/ExportButton";
 import LazySection, { ChartSkeleton } from "../components/LazySection";
+import { trimKpis, trimSections } from "../lib/pageTrims";
 
 // The chart library (recharts, ~400 kB) loads only when a page has a chart
 // section and that section scrolls near the viewport.
@@ -51,9 +52,11 @@ function refreshedAgo(iso) {
 
 export default function IntelPage({ pageKey: propKey }) {
   const { pathname } = useLocation();
+  // An explicit pageKey wins: tabbed pages and the Overview embed intel pages
+  // at a path that is not their own.
   const pageConfig =
-    INTEL_PAGES_BY_PATH[pathname] ||
-    INTEL_PAGES_BY_KEY[propKey] || {
+    INTEL_PAGES_BY_KEY[propKey] ||
+    INTEL_PAGES_BY_PATH[pathname] || {
       key: "overview",
       label: "Lending Intelligence",
       question: "",
@@ -95,6 +98,39 @@ export default function IntelPage({ pageKey: propKey }) {
     pageQuery.error?.response?.status === 503 ||
     (typeof pageQuery.error?.response?.data?.detail === "string" &&
       pageQuery.error.response.data.detail.toLowerCase().includes("not ready"));
+
+  // Repeated cards / sections are trimmed in one place (lib/pageTrims).
+  const kpis = useMemo(() => trimKpis(pageKey, pageQuery.data?.kpis), [pageKey, pageQuery.data]);
+  const items = useMemo(() => trimSections(pageKey, pageQuery.data?.sections), [pageKey, pageQuery.data]);
+  const standards = metaQuery.data?.standards || pageQuery.data?.meta?.standards;
+
+  const renderSection = (section) => {
+    const isChart = section.type === "lines" || section.type === "bars";
+    if (isChart) {
+      return (
+        <Suspense fallback={<ChartSkeleton />}>
+          <SectionChart section={section} />
+        </Suspense>
+      );
+    }
+    return section.paging ? (
+      <PagedSectionTable
+        section={section}
+        pageKey={pageKey}
+        tableParams={tableParams}
+        standards={standards}
+        onLink={(name) => filters.setChannel(name)}
+      />
+    ) : (
+      <SectionTable
+        section={section}
+        pageKey={pageKey}
+        standards={standards}
+        activeFilters={activeFiltersText}
+        onLink={(name) => filters.setChannel(name)}
+      />
+    );
+  };
 
   const errorDetail =
     pageQuery.error?.response?.data?.detail || pageQuery.error?.message;
@@ -218,37 +254,21 @@ export default function IntelPage({ pageKey: propKey }) {
           <NeedsPanel needs={pageQuery.data.needs} />
 
           {/* KPIs */}
-          <KpiGrid
-            kpis={pageQuery.data.kpis}
-            standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
-          />
+          <KpiGrid kpis={kpis} standards={standards} />
 
           {/* Sections */}
           <div className="space-y-6">
-            {(pageQuery.data.sections || []).map((section, idx) => {
-              const isChart = section.type === "lines" || section.type === "bars";
+            {items.map((item, idx) => {
+              const first = item.kind === "toggle" ? item.options[0].section : item.section;
+              const isChart = first.type === "lines" || first.type === "bars";
               return (
-                <LazySection key={idx} eager={idx < EAGER_SECTIONS} minHeight={isChart ? 360 : 240}>
-                  {isChart ? (
-                    <Suspense fallback={<ChartSkeleton />}>
-                      <SectionChart section={section} />
-                    </Suspense>
-                  ) : section.paging ? (
-                    <PagedSectionTable
-                      section={section}
-                      pageKey={pageKey}
-                      tableParams={tableParams}
-                      standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
-                      onLink={(name) => filters.setChannel(name)}
-                    />
+                <LazySection key={idx} eager={idx < EAGER_SECTIONS} minHeight={item.kind === "collapsed" ? 48 : isChart ? 360 : 240}>
+                  {item.kind === "collapsed" ? (
+                    <CollapsedSection title={item.section.title}>{renderSection(item.section)}</CollapsedSection>
+                  ) : item.kind === "toggle" ? (
+                    <SectionToggle item={item} render={renderSection} />
                   ) : (
-                    <SectionTable
-                      section={section}
-                      pageKey={pageKey}
-                      standards={metaQuery.data?.standards || pageQuery.data?.meta?.standards}
-                      activeFilters={activeFiltersText}
-                      onLink={(name) => filters.setChannel(name)}
-                    />
+                    renderSection(item.section)
                   )}
                 </LazySection>
               );
@@ -257,6 +277,39 @@ export default function IntelPage({ pageKey: propKey }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** A section that starts closed (e.g. the period pages' history ledger). */
+function CollapsedSection({ title, children }) {
+  return (
+    <details className="group card overflow-hidden">
+      <summary className="px-5 py-3 cursor-pointer select-none text-sm font-semibold text-gray-700 hover:bg-gray-50">
+        {title} <span className="text-xs font-normal text-gray-400 group-open:hidden">· click to show</span>
+      </summary>
+      <div className="border-t border-gray-100 p-3">{children}</div>
+    </details>
+  );
+}
+
+/** Two sections with the same rows in different buckets, shown one at a time. */
+function SectionToggle({ item, render }) {
+  const [at, setAt] = useState(0);
+  const shown = item.options[at] || item.options[0];
+  return (
+    <div className="space-y-2">
+      <div role="radiogroup" aria-label={item.label} className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-gray-500">{item.label}:</span>
+        {item.options.map((o, i) => (
+          <button key={o.label} type="button" role="radio" aria-checked={i === at} onClick={() => setAt(i)}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+              i === at ? "bg-primary-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {render(shown.section)}
     </div>
   );
 }

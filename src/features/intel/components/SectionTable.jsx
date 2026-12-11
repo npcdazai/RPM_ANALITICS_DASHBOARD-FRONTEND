@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { fmt, formatStatus, stdClass, stdForCol } from "../lib/intelFormat";
 import { csvOf, downloadCsv } from "../lib/csv";
 import RowTooltip from "./RowTooltip";
+import { sortRows } from "../lib/sortRows";
 
 /*
  * Generic table section — port of the portal's tableHtml (intel.html:403-428),
@@ -98,10 +99,14 @@ const BRIDGE_ROW = {
 
 export default function SectionTable({ section, standards, onLink, activeFilters, pageKey }) {
   const [tip, setTip] = useState(null);
+  // `section.sortable` (lib/pageTrims SORTABLE_SECTIONS): click a header to sort.
+  const [sort, setSort] = useState(null);
   const cols = (section.columns ?? []).map((c) =>
     Array.isArray(c) ? { key: c[0], label: c[1], fmt: c[2] } : c,
   );
-  const rows = section.rows ?? [];
+  const rows = section.sortable ? sortRows(section.rows ?? [], sort) : section.rows ?? [];
+  const toggleSort = (key) => setSort((cur) => (
+    cur?.key === key ? { key, dir: cur.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }));
   const empty = !rows.length && !section.total;
   const linkable = Boolean(section.link && onLink);
 
@@ -137,11 +142,17 @@ export default function SectionTable({ section, standards, onLink, activeFilters
                 {cols.map((c) => (
                   <th
                     key={c.key}
+                    aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                     className={`px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap ${
                       c.fmt === "text" ? "text-left" : "text-right"
                     }`}
                   >
-                    {c.label}
+                    {section.sortable ? (
+                      <button type="button" onClick={() => toggleSort(c.key)} title="Sort by this column"
+                        className="uppercase tracking-wide font-semibold hover:text-gray-800">
+                        {c.label}{sort?.key === c.key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      </button>
+                    ) : c.label}
                   </th>
                 ))}
               </tr>
