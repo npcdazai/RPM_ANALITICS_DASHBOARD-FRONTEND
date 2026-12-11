@@ -1,7 +1,6 @@
-import { useState } from "react";
 import {
-  Banknote, CheckCircle, TrendingUp, BarChart3, PieChart as PieIcon,
-  TableProperties, ArrowRightLeft,Activity, RotateCcw, FileCheck, Hourglass, XCircle
+  Banknote, CheckCircle, TrendingUp, PieChart as PieIcon,
+  ArrowRightLeft, Activity, FileCheck, Hourglass, XCircle
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
@@ -11,7 +10,6 @@ import { formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth, formatNumb
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
-import DataTable from "@/components/DataTable";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
@@ -22,99 +20,18 @@ const toDateStr = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const todayStr = toDateStr(new Date());
-const yesterdayStr = toDateStr(new Date(Date.now() - 864e5));
-const last7DaysStr = toDateStr(new Date(Date.now() - 6 * 864e5));
-const last30DaysStr = toDateStr(new Date(Date.now() - 29 * 864e5));
-const mtdStartStr = `${todayStr.slice(0, 7)}-01`;
 
 
 export default function DisbursementsPage() {
-  const [dateFrom, setDateFrom] = useState(todayStr);
-  const [dateTo, setDateTo] = useState(todayStr);
-  const [selPartner, setSelPartner] = useState("ALL");
-  const [loading] = useState(false);
-
   const summary = useDisbursementsSummary();
   const hourlyQuery = useHourlyDisbursements();
   const data = summary.data;
-  const partners = data?.lenders || [];
   const hourlyDisbursements = hourlyQuery.data || [];
 
-  const isToday = dateFrom === todayStr && dateTo === todayStr;
-  const isYesterday = dateFrom === yesterdayStr && dateTo === yesterdayStr;
-  const isLast7Days = dateFrom === last7DaysStr && dateTo === todayStr;
-const isLast30Days = dateFrom === last30DaysStr && dateTo === todayStr;
-const isMTD = dateFrom === mtdStartStr && dateTo === todayStr;
-  const periodLabel =
-  isToday
-    ? "Today's"
-    : isYesterday
-      ? "Yesterday's"
-      : isLast7Days
-        ? "Last 7 day's"
-        : isLast30Days
-          ? "Last 30 day's"
-          : isMTD
-            ? "MTD's"
-            : `${dateFrom} to ${dateTo}`;
-  const rangeLabel =
-    dateFrom === dateTo ? dateFrom : `${dateFrom} to ${dateTo}`;
-
-    const activePreset = isToday
-  ? "today"
-  : isYesterday
-  ? "yesterday"
-  : isLast7Days
-  ? "last_7"
-  : isLast30Days
-  ? "last_30"
-  : "mtd";
-
-  const cntKey = `${activePreset}_cnt`;
-const amtKey = `${activePreset}_amt`;
-
-const activeLenders = data?.lenders || [];
-
-// 2. Find selected partner object
-const selectedLenderData = Array.isArray(activeLenders)
-  ? activeLenders.find((p) => p.lender_name === selPartner)
-  : null;
-
-// 3. Current Period Count & Amount (calculates SUM across all partners when "ALL" is selected)
-const currentTxnCount = selPartner === "ALL"
-  ? activeLenders.reduce((sum, p) => sum + (p[cntKey] || 0), 0)
-  : (selectedLenderData?.[cntKey] ?? 0);
-
-const currentTxnAmt = selPartner === "ALL"
-  ? activeLenders.reduce((sum, p) => sum + (p[amtKey] || 0), 0)
-  : (selectedLenderData?.[amtKey] ?? 0);
-
-// 4. Yesterday Comparison Count & Amount
-const yesterdayTxnCount = selPartner === "ALL"
-  ? activeLenders.reduce((sum, p) => sum + (p.yesterday_cnt || 0), 0)
-  : (selectedLenderData?.yesterday_cnt ?? 0);
-
-const yesterdayTxnAmt = selPartner === "ALL"
-  ? activeLenders.reduce((sum, p) => sum + (p.yesterday_amt || 0), 0)
-  : (selectedLenderData?.yesterday_amt ?? 0);
-
-// 5. Average Calculation
-const rawAvgAmount = currentTxnCount > 0 ? currentTxnAmt / currentTxnCount : 0;
-const averageAmountDisplay = formatCurrency(rawAvgAmount);
-
-// Ready for Disbursement, respecting the Lender Wise Disbursement filter.
-// ALL  -> total queue; a specific partner -> only its queued payouts (or 0 if
-// that partner has nothing waiting). The dropdown already governs the lender
-// grid below, so the top card reads the same partner.
-const rfdByLender = data?.ready_by_lender || [];
-const rfdForPartner = selPartner === "ALL"
-  ? null
-  : rfdByLender.find((r) => r.lender_name === selPartner);
-const rfdCnt = selPartner === "ALL" ? (data?.ready_cnt ?? 0) : (rfdForPartner?.cnt ?? 0);
-const rfdAmt = selPartner === "ALL" ? (data?.ready_amount ?? 0) : (rfdForPartner?.amt ?? 0);
-const rfdSubtitle = selPartner === "ALL"
-  ? `${fmtCompact(rfdAmt)} queued to disburse`
-  : `${fmtCompact(rfdAmt)} queued · ${selPartner}`;
+  // Ready for Disbursement: the whole queue. The per-lender view (and the
+  // lender-wise range block that used to filter this card) lives on Lenders.
+  const rfdCnt = data?.ready_cnt ?? 0;
+  const rfdSubtitle = `${fmtCompact(data?.ready_amount ?? 0)} queued to disburse`;
 
   if (summary.isPending) return <LoadingSpinner />;
   if (summary.isError && !data) return <ErrorState error={summary.error} onRetry={summary.refetch} />;
@@ -133,151 +50,8 @@ const rfdSubtitle = selPartner === "ALL"
         <KPICard label="Ready for Disbursement" value={formatIndian(rfdCnt)} subtitle={rfdSubtitle} theme="sunset" icon={FileCheck} />
       </div>
 
-      {/* Disbursement Per Lender */}
-<SectionHeader title={"Lender Wise Disbursement"} icon={Activity} />
-
-<div className="flex flex-wrap items-center gap-3 justify-between">
-  <div>
-    <select
-      value={selPartner}
-      onChange={(e) => setSelPartner(e.target.value)}
-      className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
-    >
-      <option value="ALL">All Partners</option>
-      {partners.map((p) => (
-        <option key={p.lender_name} value={p.lender_name}>
-          {p.lender_name}
-        </option>
-      ))}
-    </select>
-  </div>
-
-  <div className="flex gap-x-2 flex-wrap ">
-    <button
-      onClick={() => {
-        setDateFrom(todayStr);
-        setDateTo(todayStr);
-      }}
-      className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-        isToday
-          ? "bg-primary-600 text-white"
-          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    >
-      Today
-    </button>
-
-    <button
-      onClick={() => {
-        setDateFrom(yesterdayStr);
-        setDateTo(yesterdayStr);
-      }}
-      className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-        isYesterday
-          ? "bg-primary-600 text-white"
-          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    >
-      Yesterday
-    </button>
-
-    <button
-      onClick={() => {
-        const d = new Date();
-        d.setDate(d.getDate() - 6);
-        setDateFrom(toDateStr(d));
-        setDateTo(todayStr);
-      }}
-      className={`px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-600  transition-colors ${isLast7Days
-          ? "bg-primary-600 text-white"
-          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    >
-      Last 7 Days
-    </button>
-
-    <button
-      onClick={() => {
-        const d = new Date();
-        d.setDate(d.getDate() - 29);
-        setDateFrom(toDateStr(d));
-        setDateTo(todayStr);
-      }}
-      className={`px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-600 transition-colors ${isLast30Days
-          ? "bg-primary-600 text-white"
-          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    >
-      Last 30 Days
-    </button>
-
-    <button
-      onClick={() => {
-        setDateFrom(new Date().toISOString().slice(0, 7) + "-01");
-        setDateTo(todayStr);
-      }}
-      className={`px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-600 transition-colors ${isMTD
-          ? "bg-primary-600 text-white"
-          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    >
-      MTD
-    </button>
-
-    <button
-      onClick={() => {
-        setDateFrom(todayStr);
-        setDateTo(todayStr);
-        setSelPartner("ALL");
-      }}
-      className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition-colors border border-red-200"
-    >
-      <RotateCcw className="w-3.5 h-3.5" /> Reset
-    </button>
-
-  </div>
-</div>
-
-<div className="kpi-grid mt-4">
-  <KPICard
-    size="sm" theme="orange" icon={CheckCircle} loading={loading}
-    label={isToday ? "Today's Disbursements" : `${periodLabel} Disbursements`}
-    value={formatNumber(currentTxnCount)}
-    subtitle={isToday ? `Yesterday: ${formatNumber(yesterdayTxnCount)}` : rangeLabel}
-  />
-  <KPICard
-    size="sm" theme="orange" icon={Banknote} loading={loading}
-    label={isToday ? "Today's Amount Disbursed" : `${periodLabel} Amount Disbursed`}
-    value={formatCurrency(currentTxnAmt)}
-    subtitle={isToday ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}` : rangeLabel}
-  />
-  <KPICard
-    size="sm" theme="orange" icon={TrendingUp} loading={loading}
-    label="ATS"
-    value={averageAmountDisplay}
-  />
-</div>
-
-      {/* Monthly Disbursement Trend (Dual Axis) */}
-      <SectionHeader icon={BarChart3} title="Monthly Disbursement Trend" />
-      <ChartCard title="Amount (bars) vs Count (line)" subtitle="Monthly completed disbursements">
-        <ResponsiveContainer width="100%" height={380}>
-          <ComposedChart data={data.monthly || []} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis dataKey="month" tickFormatter={fmtMonth} tick={{ fontSize: 11 }} />
-            <YAxis yAxisId="left" tickFormatter={(v) => fmtCompact(v)} />
-            <YAxis yAxisId="right" orientation="right" />
-            <Tooltip
-              {...TOOLTIP_STYLE}
-              labelFormatter={fmtMonth}
-              formatter={(v, name) => [name.includes("Amount") ? fmtCompact(v) : formatIndian(v), name]}
-            />
-            <Legend />
-            <Bar yAxisId="left" dataKey="gross" name="Gross Amount" fill="#2F8EE0" radius={[4, 4, 0, 0]} />
-            <Line yAxisId="right" type="monotone" dataKey="cnt" name="Count" stroke="#EC6206" strokeWidth={2.5} dot={{ r: 4 }} />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </ChartCard>
+      {/* Lender-wise disbursal (Lenders page) and the monthly trend / table
+          (period pages' history ledger) are not repeated here. */}
 
       {/* Daily Disbursement Trend */}
       <SectionHeader icon={TrendingUp} title="Daily Disbursement Trend" />
@@ -428,20 +202,6 @@ const rfdSubtitle = selPartner === "ALL"
         </div>
       </div>
 
-      {/* Monthly Data Table */}
-      <SectionHeader icon={TableProperties} title="Monthly Data Table" />
-      <DataTable
-        columns={[
-          { key: "month", label: "Month", render: (v) => fmtMonth(v) },
-          { key: "cnt", label: "Count", render: (v) => formatIndian(v) },
-          { key: "gross", label: "Gross Amount", render: (v) => fmtCompact(v) },
-          { key: "net", label: "Net Amount", render: (v) => fmtCompact(v) },
-          { key: "avg_ticket", label: "Avg Ticket", render: (v) => formatCurrency(v) },
-          { key: "deductions", label: "Deductions", render: (v) => fmtCompact(v) },
-        ]}
-        data={[...(data.monthly || [])].reverse()}
-        maxHeight={420}
-      />
     </div>
   );
 }

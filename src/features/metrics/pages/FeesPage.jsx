@@ -1,13 +1,13 @@
 import { useState } from "react";
 import {
-  IndianRupee, CheckCircle, TrendingUp, Percent, Calendar, BarChart3, TableProperties,
+  IndianRupee, CheckCircle, TrendingUp, Percent, Calendar, TableProperties,
   Activity,RotateCcw
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, AreaChart, Area,
 } from "recharts";
-import { formatNumber, formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth, fmtPct } from "@/lib/format";
+import { formatNumber, formatIndian, formatCurrency, fmtCompact, fmtDate, fmtPct } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -159,27 +159,7 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
       </ChartCard>
       )}
 
-      {/* Monthly Fee Collection — Dual Axis */}
-      <SectionHeader icon={BarChart3} title="Monthly Fee Collection" />
-      <ChartCard title="Amount and Count by Month" subtitle={`${fmtCompact(data.total_fees_amount)} collected across ${(data.monthly || []).length} months`}>
-        <ResponsiveContainer width="100%" height={380}>
-          <ComposedChart data={data.monthly || []} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis dataKey="month" tickFormatter={fmtMonth} tick={{ fontSize: 11 }} />
-            <YAxis yAxisId="left" tickFormatter={(v) => fmtCompact(v)} />
-            <YAxis yAxisId="right" orientation="right" />
-            <Tooltip
-              {...TOOLTIP_STYLE}
-              labelFormatter={fmtMonth}
-              formatter={(v, name) => [name.includes("Amount") ? fmtCompact(v) : formatIndian(v), name]}
-            />
-            <Legend />
-            <Bar yAxisId="left" dataKey="total" name="Amount" fill="#FFA723" radius={[4, 4, 0, 0]} />
-            <Line yAxisId="right" type="monotone" dataKey="cnt" name="Count" stroke="#00457F" strokeWidth={2.5} dot={{ r: 4 }} />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
+      {/* Monthly fee collection lives on the period pages (Monthly · MoM history ledger). */}
       {/* Daily Fee Collection Trend */}
       <SectionHeader icon={Calendar} title="Daily Fee Collection Trend" />
       <ChartCard title="Daily Amount" subtitle={`${(data.daily || []).length} days of data`}>
@@ -346,17 +326,6 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
         maxHeight={450}
       />
 
-      {/* Monthly Table */}
-      <SectionHeader icon={BarChart3} title="Monthly Summary" />
-      <DataTable
-        columns={[
-          { key: "month", label: "Month", render: (v) => fmtMonth(v) },
-          { key: "cnt", label: "Fee Count", render: (v) => formatIndian(v) },
-          { key: "total", label: "Total Amount", render: (v) => fmtCompact(v) },
-        ]}
-        data={[...(data.monthly || [])].reverse()}
-        maxHeight={400}
-      />
     </div>
   );
 }
