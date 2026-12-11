@@ -366,7 +366,7 @@ function LiveToday() {
         </button>
         <button
           onClick={() => {
-            setDateFrom(new Date().toISOString().slice(0, 7) + "-01");
+            setDateFrom(todayStr.slice(0, 7) + "-01");   // local (IST) month, not UTC
             setDateTo(todayStr);
           }}
           className="px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"

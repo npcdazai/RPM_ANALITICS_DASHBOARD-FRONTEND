@@ -13,14 +13,20 @@ export const useSignupsSummary = () => useApiQuery("/signups/summary");
 
 export const useKycSummary = () => useApiQuery("/kyc/summary");
 
-/**
- * Fee collection summary. The dated variant
- * (`/fees/summary?date_from=…&date_to=…`) is deliberately not requested: the
- * date chips on the page pick pre-computed buckets out of this one response.
- */
-export const useFeesSummary = () => useApiQuery("/fees/summary");
+/** IST range params for the summary endpoints (both ends or none). */
+export const rangeParams = (dateFrom, dateTo) =>
+  dateFrom && dateTo ? { date_from: dateFrom, date_to: dateTo } : undefined;
 
-export const useDisbursementsSummary = () => useApiQuery("/disbursements/summary");
+/**
+ * Fee collection summary for the selected IST range (11-Dec-2026): headline
+ * totals, daily rows and the lender `range_*` bucket follow the date chips;
+ * the lender today / yesterday buckets end on `dateTo`.
+ */
+export const useFeesSummary = (dateFrom, dateTo) =>
+  useApiQuery("/fees/summary", { params: rangeParams(dateFrom, dateTo) });
+
+export const useDisbursementsSummary = (dateFrom, dateTo) =>
+  useApiQuery("/disbursements/summary", { params: rangeParams(dateFrom, dateTo) });
 
 /** Per-hour disbursement counts for today vs yesterday. Live rail on the page. */
 export const useHourlyDisbursements = () => useApiQuery("/disbursements/hourly");
@@ -102,4 +108,5 @@ export const useRejectionsSummary = (dateFrom, dateTo) =>
  * (lender summary, uploaded reports, upload history, upload/delete mutations)
  * were removed with the upload feature — their endpoints no longer exist.
  */
-export const useRepaymentsSummary = () => useApiQuery("/repayments/summary");
+export const useRepaymentsSummary = (dateFrom, dateTo) =>
+  useApiQuery("/repayments/summary", { params: rangeParams(dateFrom, dateTo) });

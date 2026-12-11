@@ -34,7 +34,7 @@ export default function FeesPage() {
   const [selPartner, setSelPartner] = useState("ALL");
   const [loading] = useState(false);
 
-  const summary = useFeesSummary();
+  const summary = useFeesSummary(dateFrom, dateTo);
   // Shared with the Overview page's hourly chart — same query key, one request.
   const hourly = useHourlyFees();
   const data = summary.data;
@@ -63,18 +63,9 @@ const isMTD = dateFrom === mtdStartStr && dateTo === todayStr;
   const rangeLabel =
     dateFrom === dateTo ? dateFrom : `${dateFrom} to ${dateTo}`;
 
-   const activePreset = isToday
-  ? "today"
-  : isYesterday
-  ? "yesterday"
-  : isLast7Days
-  ? "last_7"
-  : isLast30Days
-  ? "last_30"
-  : "mtd";
-
-  const cntKey = `${activePreset}_cnt`;
-const amtKey = `${activePreset}_amt`;
+  // range_* = exactly the selected chips range (API follows date_from/date_to)
+  const cntKey = "range_cnt";
+const amtKey = "range_amt";
 
 const activeLenders = data?.lenders || [];
 
@@ -115,10 +106,10 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
 
       {/* KPI Cards */}
       <div className="kpi-grid">
-        <KPICard label="Total Fees Paid" value={formatIndian(data.total_fees_count)} subtitle="Users who paid assessment fee" theme="light-blue" icon={CheckCircle} />
-        <KPICard label="Total Amount Collected" value={fmtCompact(data.total_fees_amount)} subtitle={`${formatIndian(data.total_fees_count)} transactions`} theme="orange" icon={IndianRupee} />
+        <KPICard label="Fees Paid" value={formatIndian(data.total_fees_count)} subtitle={`Assessment fee payments · ${rangeLabel}`} theme="light-blue" icon={CheckCircle} />
+        <KPICard label="Amount Collected" value={fmtCompact(data.total_fees_amount)} subtitle={`${formatIndian(data.total_fees_count)} transactions · ${rangeLabel}`} theme="orange" icon={IndianRupee} />
         <KPICard label="Average Fee" value={formatCurrency(data.avg_fee)} subtitle="Per paying user" theme="blue" icon={TrendingUp} />
-        <KPICard label="Fee Rate" value={fmtPct(data.fee_rate)} subtitle={`vs ${formatIndian(data.total_signups)} sign ups`} theme="brown" icon={Percent} />
+        <KPICard label="Fee Rate" value={fmtPct(data.fee_rate)} subtitle={`vs ${formatIndian(data.total_signups)} sign ups (journeys started, same period)`} theme="brown" icon={Percent} />
       </div>
 
       {/* Live Hourly Fee Collection */}
@@ -254,7 +245,7 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
 
     <button
       onClick={() => {
-        setDateFrom(new Date().toISOString().slice(0, 7) + "-01");
+        setDateFrom(mtdStartStr);
         setDateTo(todayStr);
       }}
       className={`px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-600 transition-colors ${isMTD
