@@ -53,10 +53,10 @@ describe("route config", () => {
     }
   });
 
-  it("registers all 25 Intel pages with unique paths and valid permissions", () => {
-    expect(INTEL_PAGES).toHaveLength(25);
+  it("registers all 26 Intel pages with unique paths and valid permissions", () => {
+    expect(INTEL_PAGES).toHaveLength(26);
     const intelPaths = INTEL_PAGES.map((p) => p.path);
-    expect(new Set(intelPaths).size).toBe(25);
+    expect(new Set(intelPaths).size).toBe(26);
 
     const navItemsByPath = Object.fromEntries(
       NAV_SECTIONS.flatMap((s) => s.items).map((i) => [i.path, i]),
