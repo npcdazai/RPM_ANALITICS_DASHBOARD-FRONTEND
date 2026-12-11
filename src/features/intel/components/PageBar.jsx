@@ -19,6 +19,7 @@ import {
   uploadTargetFile,
 } from "../api";
 import { buildFyQuarters } from "../lib/quarters";
+import { buildSegments, CUSTOMER_TYPES, segmentGrid, segmentTotals } from "../lib/segments";
 import { notifyError } from "@/lib/notify";
 
 /*
@@ -170,7 +171,65 @@ function DayTargetUpload({ pageKey, month, canEdit }) {
 
 // ── per-page bars ────────────────────────────────────────────────────────────
 
-function TargetBar({ filters, data, user }) {
+/** Lender × fresh/repeat month targets (11-Dec-2026). The overall target becomes their sum. */
+function SegmentTargets({ lenders, grid, setGrid, canEdit }) {
+  const segs = buildSegments(grid);
+  const tot = segmentTotals(segs);
+  const cell = "px-2 py-1";
+  const num = "w-24 px-2 py-1 rounded border border-gray-200 text-xs font-medium outline-none";
+  const set = (k, m, v) => setGrid((g) => ({ ...g, [k]: { ...g[k], [m]: v } }));
+  const keys = Object.keys(grid);
+  if (!keys.length) return null;
+  return (
+    <div className="w-full overflow-x-auto">
+      <div className="text-xs font-semibold text-gray-600 mb-1">
+        Lender × fresh / repeat targets (optional — when set, the overall target = their sum)
+      </div>
+      <table className="text-xs border-collapse">
+        <thead>
+          <tr className="text-gray-500">
+            <th className={`${cell} text-left`}>Lender</th>
+            <th className={`${cell} text-left`}>Customer</th>
+            <th className={`${cell} text-left`}>Disbursals</th>
+            <th className={`${cell} text-left`}>Amount ₹</th>
+            <th className={`${cell} text-left`}>AF payments</th>
+          </tr>
+        </thead>
+        <tbody>
+          {keys.map((k) => {
+            const [lender, ctype] = k.split("|");
+            return (
+              <tr key={k}>
+                <td className={`${cell} font-medium text-gray-700`}>{lender.split(" ")[0]}</td>
+                <td className={`${cell} text-gray-600`}>{ctype === CUSTOMER_TYPES[0] ? "Fresh" : "Repeat"}</td>
+                {["disb_count", "disb_amount", "af"].map((m) => (
+                  <td key={m} className={cell}>
+                    <input type="number" min="0" className={num} disabled={!canEdit} value={grid[k][m] ?? ""}
+                           onChange={(e) => set(k, m, e.target.value)} />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+          {segs.length > 0 && (
+            <tr className="font-semibold text-gray-700 border-t border-gray-200">
+              <td className={cell} colSpan={2}>Total (overall target)</td>
+              <td className={cell}>{tot.count.toLocaleString("en-IN")}</td>
+              <td className={cell}>
+                ₹{tot.amount.toLocaleString("en-IN")}
+                {tot.ats ? ` · ATS ₹${Math.round(tot.ats).toLocaleString("en-IN")}` : ""}
+              </td>
+              <td className={cell}>{tot.af != null ? tot.af.toLocaleString("en-IN") : "ratio below"}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {lenders.length === 0 && <div className="text-[11px] text-gray-400">No lenders in the data yet.</div>}
+    </div>
+  );
+}
+
+function TargetBar({ filters, data, meta, user }) {
   const month = (filters.pageParams.month || data?.month || thisMonth()).slice(0, 7);
   // Prefill from the page response like the portal (intel.html:231 `d?.target_inputs`), so the
   // bar needs only the page's own permission (GET /intel/rules needs dash.rules). Only use
@@ -187,6 +246,13 @@ function TargetBar({ filters, data, user }) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, data?.month, JSON.stringify(saved)]);
+  const savedSegs = (data?.month === month && data?.target_segments) || [];
+  const lenders = meta?.lenders || [];
+  const [grid, setGrid] = useState({});
+  useEffect(() => {
+    setGrid(segmentGrid(lenders, savedSegs));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month, data?.month, JSON.stringify(savedSegs), lenders.join("|")]);
   const canEdit = hasPermission(user, "dash.targets.edit");
   const { run, busy } = useWrite("target");
   const field = (k, label, w = "w-24", step) => (
@@ -225,6 +291,7 @@ function TargetBar({ filters, data, user }) {
             onClick={() => {
               const payload = { month, note: `target ${month}` };
               for (const [k, v] of Object.entries(form)) if (v !== "") payload[k] = Number(v);
+              payload.segments = buildSegments(grid);
               run(() => saveTargetInputs(payload), "Target saved", { rules: true });
             }}
           >
@@ -232,6 +299,7 @@ function TargetBar({ filters, data, user }) {
           </button>
         )}
       </Group>
+      <SegmentTargets lenders={lenders} grid={grid} setGrid={setGrid} canEdit={canEdit} />
       <DayTargetUpload pageKey="target" month={month} canEdit={canEdit} />
     </>
   );
@@ -364,10 +432,10 @@ function LenderBar({ filters, data }) {
         Showing <b className="text-gray-800">{shown}</b>
         {!filters.lf && " (pick a lender in the lender filter above)"}
       </span>
-      <Label>Top 5 by</Label>
+      <Label>Top-5 rank by</Label>
       <Seg value={p.top_mode || "count"} onChange={(v) => filters.setPageParam("top_mode", v)}
            options={[["count", "Disbursal count"], ["pct", "Disbursed / signups %"]]} />
-      <Label>Bottom 5 by</Label>
+      <Label>Bottom-5 rank by</Label>
       <Seg value={p.bottom_mode || "count"} onChange={(v) => filters.setPageParam("bottom_mode", v)}
            options={[["count", "Rejection count"], ["pct", "Rejected / signups %"]]} />
     </Group>
@@ -663,7 +731,30 @@ function LeadsBar({ filters, data }) {
   );
 }
 
+/** In-funnel now (11-Dec-2026): signup window + which list the table shows. */
+function InFunnelBar({ filters, data }) {
+  const p = filters.pageParams;
+  const w = data?.window;
+  return (
+    <Group>
+      <Label>Signup window</Label>
+      <Seg value={p.win || "5d"} onChange={(v) => filters.setPageParam("win", v === "5d" ? null : v)}
+           options={[["5d", "Last 5 days to end date"], ["range", "Selected dates"], ["all", "All time"]]} />
+      <Label>List</Label>
+      <Seg value={p.list || "all"} onChange={(v) => filters.setPageParam("list", v === "all" ? null : v)}
+           options={[["all", "Everyone"], ["af_not_paid", "AF not paid"], ["af_paid_pending", "AF paid — pending"],
+                     ["rfd", "Ready for disbursal"]]} />
+      {w && (
+        <span className="text-xs text-gray-500">
+          Signups {w.from ? `${w.from} → ` : "up to "}{w.to} · status as of now
+        </span>
+      )}
+    </Group>
+  );
+}
+
 const BARS = {
+  infunnel: InFunnelBar,
   target: TargetBar,
   daily: DailyBar,
   monthly: MonthlyBar,

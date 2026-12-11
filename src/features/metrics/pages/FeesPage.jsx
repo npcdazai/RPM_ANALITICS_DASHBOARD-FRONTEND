@@ -1,13 +1,13 @@
 import { useState } from "react";
 import {
-  IndianRupee, CheckCircle, TrendingUp, Percent, Calendar, BarChart3, TableProperties,
+  IndianRupee, CheckCircle, TrendingUp, Percent, Calendar, TableProperties,
   Activity,RotateCcw
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, AreaChart, Area,
 } from "recharts";
-import { formatNumber, formatIndian, formatCurrency, fmtCompact, fmtDate, fmtMonth, fmtPct } from "@/lib/format";
+import { formatNumber, formatIndian, formatCurrency, fmtCompact, fmtDate, fmtPct } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -34,7 +34,7 @@ export default function FeesPage() {
   const [selPartner, setSelPartner] = useState("ALL");
   const [loading] = useState(false);
 
-  const summary = useFeesSummary();
+  const summary = useFeesSummary(dateFrom, dateTo);
   // Shared with the Overview page's hourly chart — same query key, one request.
   const hourly = useHourlyFees();
   const data = summary.data;
@@ -63,18 +63,9 @@ const isMTD = dateFrom === mtdStartStr && dateTo === todayStr;
   const rangeLabel =
     dateFrom === dateTo ? dateFrom : `${dateFrom} to ${dateTo}`;
 
-   const activePreset = isToday
-  ? "today"
-  : isYesterday
-  ? "yesterday"
-  : isLast7Days
-  ? "last_7"
-  : isLast30Days
-  ? "last_30"
-  : "mtd";
-
-  const cntKey = `${activePreset}_cnt`;
-const amtKey = `${activePreset}_amt`;
+  // range_* = exactly the selected chips range (API follows date_from/date_to)
+  const cntKey = "range_cnt";
+const amtKey = "range_amt";
 
 const activeLenders = data?.lenders || [];
 
@@ -115,10 +106,10 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
 
       {/* KPI Cards */}
       <div className="kpi-grid">
-        <KPICard label="Total Fees Paid" value={formatIndian(data.total_fees_count)} subtitle="Users who paid assessment fee" theme="light-blue" icon={CheckCircle} />
-        <KPICard label="Total Amount Collected" value={fmtCompact(data.total_fees_amount)} subtitle={`${formatIndian(data.total_fees_count)} transactions`} theme="orange" icon={IndianRupee} />
+        <KPICard label="Fees Paid" value={formatIndian(data.total_fees_count)} subtitle={`Assessment fee payments · ${rangeLabel}`} theme="light-blue" icon={CheckCircle} />
+        <KPICard label="Amount Collected" value={fmtCompact(data.total_fees_amount)} subtitle={`${formatIndian(data.total_fees_count)} transactions · ${rangeLabel}`} theme="orange" icon={IndianRupee} />
         <KPICard label="Average Fee" value={formatCurrency(data.avg_fee)} subtitle="Per paying user" theme="blue" icon={TrendingUp} />
-        <KPICard label="Fee Rate" value={fmtPct(data.fee_rate)} subtitle={`vs ${formatIndian(data.total_signups)} sign ups`} theme="brown" icon={Percent} />
+        <KPICard label="Fee Rate" value={fmtPct(data.fee_rate)} subtitle={`vs ${formatIndian(data.total_signups)} sign ups (journeys started, same period)`} theme="brown" icon={Percent} />
       </div>
 
       {/* Live Hourly Fee Collection */}
@@ -159,27 +150,7 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
       </ChartCard>
       )}
 
-      {/* Monthly Fee Collection — Dual Axis */}
-      <SectionHeader icon={BarChart3} title="Monthly Fee Collection" />
-      <ChartCard title="Amount and Count by Month" subtitle={`${fmtCompact(data.total_fees_amount)} collected across ${(data.monthly || []).length} months`}>
-        <ResponsiveContainer width="100%" height={380}>
-          <ComposedChart data={data.monthly || []} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis dataKey="month" tickFormatter={fmtMonth} tick={{ fontSize: 11 }} />
-            <YAxis yAxisId="left" tickFormatter={(v) => fmtCompact(v)} />
-            <YAxis yAxisId="right" orientation="right" />
-            <Tooltip
-              {...TOOLTIP_STYLE}
-              labelFormatter={fmtMonth}
-              formatter={(v, name) => [name.includes("Amount") ? fmtCompact(v) : formatIndian(v), name]}
-            />
-            <Legend />
-            <Bar yAxisId="left" dataKey="total" name="Amount" fill="#FFA723" radius={[4, 4, 0, 0]} />
-            <Line yAxisId="right" type="monotone" dataKey="cnt" name="Count" stroke="#00457F" strokeWidth={2.5} dot={{ r: 4 }} />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
+      {/* Monthly fee collection lives on the period pages (Monthly · MoM history ledger). */}
       {/* Daily Fee Collection Trend */}
       <SectionHeader icon={Calendar} title="Daily Fee Collection Trend" />
       <ChartCard title="Daily Amount" subtitle={`${(data.daily || []).length} days of data`}>
@@ -274,7 +245,7 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
 
     <button
       onClick={() => {
-        setDateFrom(new Date().toISOString().slice(0, 7) + "-01");
+        setDateFrom(mtdStartStr);
         setDateTo(todayStr);
       }}
       className={`px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-600 transition-colors ${isMTD
@@ -346,17 +317,6 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
         maxHeight={450}
       />
 
-      {/* Monthly Table */}
-      <SectionHeader icon={BarChart3} title="Monthly Summary" />
-      <DataTable
-        columns={[
-          { key: "month", label: "Month", render: (v) => fmtMonth(v) },
-          { key: "cnt", label: "Fee Count", render: (v) => formatIndian(v) },
-          { key: "total", label: "Total Amount", render: (v) => fmtCompact(v) },
-        ]}
-        data={[...(data.monthly || [])].reverse()}
-        maxHeight={400}
-      />
     </div>
   );
 }

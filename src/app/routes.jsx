@@ -2,24 +2,16 @@ import { lazy } from "react";
 import {
   Ban,
   Banknote,
-  FileCheck,
   FileClock,
-  Filter,
   KeyRound,
   LayoutDashboard,
-  LineChart,
-  Megaphone,
-  Receipt,
-  RefreshCcw,
+  MessageSquare,
   ShieldCheck,
   UserCog,
-  UserPlus,
+  Workflow,
 } from "lucide-react";
-// Lazy like every other page: the dashboard home pulls in recharts (~400 kB),
-// which must not load with the login page or the 25 intel pages.
-const OverviewPage = page(() => import("@/features/overview/pages/OverviewPage"));
-import { INTEL_GROUPS, INTEL_PAGES } from "@/features/intel/pages";
-import { SECTION_MODULE } from "@/lib/modules";
+import { INTEL_GROUPS, INTEL_PAGES, INTEL_PAGES_BY_KEY } from "@/features/intel/pages";
+import { modulesFor } from "@/lib/modules";
 
 /** Lazy page whose chunk can be fetched ahead of navigation (sidebar hover). */
 function page(loader) {
@@ -28,156 +20,243 @@ function page(loader) {
   return Component;
 }
 
+// Lazy like every other page: the Overview pulls in recharts (~400 kB),
+// which must not load with the login page.
+const OverviewPage = page(() => import("@/features/overview/pages/OverviewPage"));
 const IntelPageLazy = page(() => import("@/features/intel/pages/IntelPage"));
 const RulesPageLazy = page(() => import("@/features/intel/pages/RulesPage"));
+const TabbedPageLazy = page(() => import("@/components/TabbedPage"));
 
-/**
- * 25 Lending Intelligence pages registered dynamically from pages.js.
- * Preserves the exact 6 groups and order specified:
- * Business, Sources & lenders, Journey, Collections, Money, Records.
- */
-const intelNavSections = INTEL_GROUPS.map((group) => ({
-  label: group,
-  module: SECTION_MODULE[group],
-  items: INTEL_PAGES.filter((p) => p.group === group).map((p) => ({
+const FunnelPage = page(() => import("@/features/analytics/pages/FunnelPage"));
+const CampaignPage = page(() => import("@/features/analytics/pages/CampaignPage"));
+const CreditScorePage = page(() => import("@/features/analytics/pages/CreditScorePage"));
+const FeesPage = page(() => import("@/features/metrics/pages/FeesPage"));
+const RejectionsPage = page(() => import("@/features/metrics/pages/RejectionsPage"));
+const RepaymentModesPanel = page(() => import("@/features/metrics/components/RepaymentModesPanel"));
+
+/** Gate fields of an item from its permission(s): permission / anyPermission + modules. */
+function gate(perms) {
+  const list = [...new Set(perms)];
+  return list.length === 1
+    ? { permission: list[0], modules: modulesFor(list) }
+    : { anyPermission: list, modules: modulesFor(list) };
+}
+
+/** Sidebar item for one intel page (label/icon/permission from pages.js). */
+function intelItem(key, overrides = {}) {
+  const p = INTEL_PAGES_BY_KEY[key];
+  return {
     path: p.path,
     label: p.label,
     icon: p.icon,
-    permission: p.permission,
+    intelKey: key,
+    ...gate([p.permission]),
     Component: p.isRules ? RulesPageLazy : IntelPageLazy,
-  })),
-}));
+    ...overrides,
+  };
+}
+
+/** A tab showing an intel page. */
+function intelTab(key, tabKey, label) {
+  const p = INTEL_PAGES_BY_KEY[key];
+  return { key: tabKey, label: label || p.label, permission: p.permission, intelKey: key,
+    Component: IntelPageLazy, props: { pageKey: key } };
+}
+
+/** A tab showing a classic page. */
+function classicTab(tabKey, label, permission, Component) {
+  return { key: tabKey, label, permission, Component, props: {} };
+}
 
 /**
- * Single source of truth for navigation. The router and the sidebar both
- * read this, so adding a page is one entry here plus the page file.
+ * One sidebar page made of tabs (?tab=<key>; the first tab is the default).
+ * Visible to a user holding ANY tab's permission; TabbedPage shows only the
+ * tabs they hold.
  */
-export const NAV_SECTIONS = [
+function tabbed({ path, label, icon, tabs }) {
+  const Component = (props) => <TabbedPageLazy tabs={tabs} {...props} />;
+  Component.displayName = `Tabbed(${label})`;
+  Component.preload = () => Promise.all([TabbedPageLazy.preload(), tabs[0].Component.preload?.()]);
+  return { path, label, icon, tabs, ...gate(tabs.map((t) => t.permission)), Component };
+}
+
+// ── Pages built from several old pages ──────────────────────────────────────
+
+const OVERVIEW = {
+  path: "/",
+  label: "Overview",
+  icon: LayoutDashboard,
+  end: true,
+  // Live today strip (dash.overview) + Executive overview (dash.executive_overview).
+  ...gate(["dash.overview", INTEL_PAGES_BY_KEY.overview.permission]),
+  Component: OverviewPage,
+};
+
+const CHANNELS = tabbed({
+  path: "/intel/channels",
+  label: "Channels",
+  icon: INTEL_PAGES_BY_KEY.channels.icon,
+  tabs: [intelTab("channels", "performance"), intelTab("matrix", "by-lender")],
+});
+
+const CAMPAIGNS = tabbed({
+  path: "/campaigns",
+  label: "Campaigns",
+  icon: MessageSquare,
+  tabs: [
+    classicTab("delivery", "Delivery", "dash.campaign", CampaignPage),
+    intelTab("campaigns", "outcomes", "Outcomes & cost"),
+  ],
+});
+
+const FUNNEL = tabbed({
+  path: "/intel/funnel",
+  label: "Funnel",
+  icon: INTEL_PAGES_BY_KEY.funnel.icon,
+  tabs: [
+    intelTab("funnel", "turnaround"),
+    intelTab("dayfunnel", "by-day", "By day"),
+    // Old Conversion Funnel: AF-paid cohort funnel, sign-up cohort table, standing.
+    classicTab("cohorts", "AF-paid & sign-up cohorts", "dash.funnel", FunnelPage),
+  ],
+});
+
+const FEES = tabbed({
+  path: "/intel/af",
+  label: "Assessment fees",
+  icon: INTEL_PAGES_BY_KEY.af.icon,
+  tabs: [
+    intelTab("af", "attribution"),
+    classicTab("fee-collection", "Fee collection (daily · hourly · lender)", "dash.fees", FeesPage),
+  ],
+});
+
+const REJECTIONS = tabbed({
+  path: "/rejections",
+  label: "Rejections",
+  icon: Ban,
+  tabs: [
+    classicTab("analysis", "Rejection analysis", "dash.rejections", RejectionsPage),
+    classicTab("credit-score", "Credit score", "dash.credit", CreditScorePage),
+  ],
+});
+
+const CUSTOMERS = tabbed({
+  path: "/intel/segments",
+  label: "Customers",
+  icon: INTEL_PAGES_BY_KEY.segments.icon,
+  tabs: [intelTab("segments", "segments"), intelTab("repeat", "repeat")],
+});
+
+const COLLECTIONS = tabbed({
+  path: "/intel/collections",
+  label: "Collections",
+  icon: INTEL_PAGES_BY_KEY.collections.icon,
+  tabs: [
+    intelTab("collections", "servicing"),
+    classicTab("payments", "Payment mode & ticket size", "dash.repayments", RepaymentModesPanel),
+  ],
+});
+
+const DISBURSALS = {
+  path: "/disbursements",
+  label: "Disbursals",
+  icon: Banknote,
+  ...gate(["dash.disbursements"]),
+  Component: page(() => import("@/features/metrics/pages/DisbursementsPage")),
+};
+
+const BRE = {
+  path: "/bre",
+  label: "BRE",
+  icon: Workflow,
+  ...gate(["dash.bre"]),
+  Component: page(() => import("@/features/analytics/pages/BrePage")),
+};
+
+// Admin pages: the permission alone decides (they belong to no module).
+const ADMIN_ITEMS = [
   {
-    label: "Overview",
-    module: "overview",
-    items: [
-      {
-        path: "/",
-        label: "Dashboard",
-        icon: LayoutDashboard,
-        end: true,
-        permission: "dash.overview",
-        Component: OverviewPage,
-      },
-    ],
+    path: "/admin/users",
+    label: "Users",
+    icon: UserCog,
+    anyPermission: ["users.view"],
+    Component: page(() => import("@/features/admin/pages/UsersPage")),
   },
-  ...intelNavSections,
   {
-    label: "Analytics",
-    module: "analytics",
-    items: [
-      {
-        path: "/funnel",
-        label: "Conversion Funnel",
-        icon: Filter,
-        permission: "dash.funnel",
-        Component: page(() => import("@/features/analytics/pages/FunnelPage")),
-      },
-      {
-        path: "/campaign",
-        label: "Campaign",
-        icon: Megaphone,
-        permission: "dash.campaign",
-        Component: page(() => import("@/features/analytics/pages/CampaignPage")),
-      },
-    ],
+    path: "/admin/roles",
+    label: "Roles",
+    icon: KeyRound,
+    anyPermission: ["roles.view"],
+    Component: page(() => import("@/features/admin/pages/RolesPage")),
   },
   {
-    label: "Key Metrics",
-    module: "metrics",
-    items: [
-      {
-        path: "/signups",
-        label: "Sign Ups",
-        icon: UserPlus,
-        permission: "dash.signups",
-        Component: page(() => import("@/features/metrics/pages/SignupsPage")),
-      },
-      {
-        path: "/kyc",
-        label: "Profile Analytics",
-        icon: FileCheck,
-        permission: "dash.kyc",
-        Component: page(() => import("@/features/metrics/pages/KycPage")),
-      },
-      {
-        path: "/fees",
-        label: "Fee Collection",
-        icon: Receipt,
-        permission: "dash.fees",
-        Component: page(() => import("@/features/metrics/pages/FeesPage")),
-      },
-      {
-        path: "/disbursements",
-        label: "Disbursements",
-        icon: Banknote,
-        permission: "dash.disbursements",
-        Component: page(() => import("@/features/metrics/pages/DisbursementsPage")),
-      },
-      {
-        path: "/rejections",
-        label: "Rejection Analysis",
-        icon: Ban,
-        permission: "dash.rejections",
-        Component: page(() => import("@/features/metrics/pages/RejectionsPage")),
-      },
-      {
-        path: "/repayments",
-        label: "Repayments",
-        icon: RefreshCcw,
-        permission: "dash.repayments",
-        Component: page(() => import("@/features/metrics/pages/RepaymentsPage")),
-      },
-    ],
+    path: "/admin/permissions",
+    label: "Permission matrix",
+    icon: ShieldCheck,
+    anyPermission: ["roles.view"],
+    Component: page(() => import("@/features/admin/pages/PermissionsPage")),
   },
   {
-    // Visible with the `admin` module OR any admin permission; each page also
-    // needs its own permission (the backend checks it on every call).
-    label: "Admin",
-    module: "admin",
-    orPermissions: ["users.view", "roles.view", "permissions.view", "audit.view"],
-    items: [
-      {
-        path: "/admin/users",
-        label: "Users",
-        icon: UserCog,
-        anyPermission: ["users.view"],
-        Component: page(() => import("@/features/admin/pages/UsersPage")),
-      },
-      {
-        path: "/admin/roles",
-        label: "Roles",
-        icon: KeyRound,
-        anyPermission: ["roles.view"],
-        Component: page(() => import("@/features/admin/pages/RolesPage")),
-      },
-      {
-        path: "/admin/permissions",
-        label: "Permission matrix",
-        icon: ShieldCheck,
-        anyPermission: ["roles.view"],
-        Component: page(() => import("@/features/admin/pages/PermissionsPage")),
-      },
-      {
-        path: "/admin/audit",
-        label: "Audit Log",
-        icon: FileClock,
-        anyPermission: ["audit.view"],
-        Component: page(() => import("@/features/admin/pages/AuditPage")),
-      },
-    ],
+    path: "/admin/audit",
+    label: "Audit Log",
+    icon: FileClock,
+    anyPermission: ["audit.view"],
+    Component: page(() => import("@/features/admin/pages/AuditPage")),
   },
 ];
 
 /**
+ * Sidebar order per section (INTEL_GROUPS order). Entries are composite /
+ * classic items or intel page keys. Intel pages hosted as a tab elsewhere are
+ * listed in HOSTED. Any other intel page of a group that is not placed here
+ * (e.g. a newly added one) is appended to the end of its section, so a new
+ * pages.js entry shows up without touching this file.
+ */
+const SECTION_ITEMS = {
+  Overview: [OVERVIEW],
+  Performance: ["target", "daily", "monthly", "quarterly", "yearly"],
+  Acquisition: [CHANNELS, CAMPAIGNS],
+  Journey: [FUNNEL, FEES, REJECTIONS, CUSTOMERS],
+  Lending: [DISBURSALS, ["lender", { label: "Lenders" }], "limits"],
+  Collections: [COLLECTIONS, "npa", "alloc"],
+  Money: ["economics", "forecast"],
+  Records: ["leads", "standards", "rules"],
+  "Admin / Ops": ["api", BRE, ...ADMIN_ITEMS],
+};
+
+/** Intel pages that live inside another sidebar page (as a tab, or merged). */
+export const HOSTED_INTEL_KEYS = new Set(
+  [OVERVIEW, CHANNELS, CAMPAIGNS, FUNNEL, FEES, CUSTOMERS, COLLECTIONS]
+    .flatMap((item) => (item.tabs || []).map((t) => t.intelKey))
+    .concat(["overview"])
+    .filter(Boolean),
+);
+
+function buildSection(group) {
+  const items = (SECTION_ITEMS[group] || []).map((entry) => {
+    if (typeof entry === "string") return intelItem(entry);
+    if (Array.isArray(entry)) return intelItem(entry[0], entry[1]);
+    return entry;
+  });
+  const placed = new Set(items.map((i) => i.intelKey).filter(Boolean));
+  const extra = INTEL_PAGES.filter(
+    (p) => p.group === group && !placed.has(p.key) && !HOSTED_INTEL_KEYS.has(p.key),
+  ).map((p) => intelItem(p.key));
+  // No section-level module gate: sections mix modules, so every item carries
+  // its own (Layout drops a section whose items are all hidden).
+  return { label: group, items: [...items, ...extra] };
+}
+
+/**
+ * Single source of truth for navigation. The router and the sidebar both
+ * read this. Sections: Overview · Performance · Acquisition · Journey ·
+ * Lending · Collections · Money · Records · Admin / Ops.
+ */
+export const NAV_SECTIONS = INTEL_GROUPS.map(buildSection).filter((s) => s.items.length);
+
+/**
  * Routed but deliberately absent from the sidebar (reachable by URL only).
- * The existing /business/executive-overview page moves here so old bookmarks keep working.
  */
 export const UNLISTED_ROUTES = [
   // KPI explorer: Overview cards -> KPI detail -> drill-down (filters in the URL).
@@ -193,37 +272,28 @@ export const UNLISTED_ROUTES = [
     permission: "dash.overview",
     Component: page(() => import("@/features/kpis/pages/KpiDrillPage")),
   },
-  {
-    path: "/business/executive-overview",
-    label: "Executive Overview (Legacy)",
-    permission: "dash.executive_overview",
-    icon: LineChart,
-    Component: page(() => import("@/features/business/pages/ExecutiveOverviewPage")),
-  },
-  {
-    path: "/utm",
-    label: "UTM Sources",
-    permission: "dash.utm",
-    Component: page(() => import("@/features/analytics/pages/UtmSourcePage")),
-  },
-  {
-    path: "/dropoff",
-    label: "Drop-off",
-    permission: "dash.dropoff",
-    Component: page(() => import("@/features/analytics/pages/DropoffPage")),
-  },
-  {
-    path: "/credit",
-    label: "Credit Score",
-    permission: "dash.credit",
-    Component: page(() => import("@/features/analytics/pages/CreditScorePage")),
-  },
-  {
-    path: "/bre",
-    label: "BRE",
-    permission: "dash.bre",
-    Component: page(() => import("@/features/analytics/pages/BrePage")),
-  },
+];
+
+/**
+ * Old URLs -> where that content lives now (query string carried over; the
+ * target's ?tab= wins). Bookmarks and shared links keep working.
+ */
+export const REDIRECTS = [
+  { from: "/intel/overview", to: "/" },
+  { from: "/business/executive-overview", to: "/" },
+  { from: "/intel/matrix", to: "/intel/channels?tab=by-lender" },
+  { from: "/signups", to: "/intel/channels" },
+  { from: "/utm", to: "/intel/channels" },
+  { from: "/campaign", to: "/campaigns?tab=delivery" },
+  { from: "/intel/campaigns", to: "/campaigns?tab=outcomes" },
+  { from: "/intel/dayfunnel", to: "/intel/funnel?tab=by-day" },
+  { from: "/funnel", to: "/intel/funnel?tab=cohorts" },
+  { from: "/kyc", to: "/intel/funnel" },
+  { from: "/dropoff", to: "/intel/funnel" },
+  { from: "/fees", to: "/intel/af?tab=fee-collection" },
+  { from: "/credit", to: "/rejections?tab=credit-score" },
+  { from: "/intel/repeat", to: "/intel/segments?tab=repeat" },
+  { from: "/repayments", to: "/intel/collections?tab=payments" },
 ];
 
 export const APP_ROUTES = [...NAV_SECTIONS.flatMap((s) => s.items), ...UNLISTED_ROUTES];

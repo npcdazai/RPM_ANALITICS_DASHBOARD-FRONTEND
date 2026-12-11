@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import {
-  Calendar, RotateCcw, TrendingDown, Users, AlertTriangle, BarChart3, MapPin, X, ChevronRight,
+  Calendar, RotateCcw, TrendingDown, Users, AlertTriangle, MapPin, X, ChevronRight,
 } from "lucide-react";
-import { formatIndian, fmtMonth } from "@/lib/format";
+import { formatIndian } from "@/lib/format";
 import SectionHeader from "@/components/SectionHeader";
-import DataTable from "@/components/DataTable";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
-import { useFunnelStages, useFunnelMonthly, useFunnelStanding } from "../api";
+import { useFunnelStages, useFunnelStanding } from "../api";
 
 // Local-date formatter. toISOString() emits the UTC date, which in IST
 // (UTC+5:30) is the *previous* day between 00:00 and 05:30 — that would make
@@ -218,17 +217,14 @@ export default function FunnelPage() {
 
   // 300s, not the 30s default — polling faster than the query runs is waste.
   const stagesQuery = useFunnelStages(dateFrom, dateTo, mode);
-  const monthlyQuery = useFunnelMonthly();
   // Snapshot of where A.F. paid applications stand now. Shares the page's date
   // range but not its mode — "where is it now" has no activity/cohort reading.
   const standingQuery = useFunnelStanding(dateFrom, dateTo);
   const funnel = stagesQuery.data;
-  const monthly = monthlyQuery.data || [];
   const standing = standingQuery.data;
 
   const refresh = () => {
     stagesQuery.refetch();
-    monthlyQuery.refetch();
     standingQuery.refetch();
   };
 
@@ -669,24 +665,6 @@ export default function FunnelPage() {
         />
       )}
 
-      {/* Monthly Table */}
-      <SectionHeader icon={BarChart3} title="Monthly Breakdown" />
-      {monthlyQuery.isError && !monthlyQuery.data ? (
-        <ErrorState error={monthlyQuery.error} onRetry={monthlyQuery.refetch} compact />
-      ) : (
-        <DataTable
-          columns={[
-            { key: "month",     label: "Month",                render: v => fmtMonth(v) },
-            { key: "signups",   label: "Sign Ups",             render: v => formatIndian(v) },
-            { key: "kyc",       label: "Profile Submitted",    render: v => formatIndian(v) },
-            { key: "fees_paid", label: "Assessment Fee Paid",  render: v => formatIndian(v) },
-            { key: "loans",     label: "Loan Applied",         render: v => formatIndian(v) },
-            { key: "disbursed", label: "Loans Disbursed",      render: v => formatIndian(v) },
-          ]}
-          data={[...monthly].reverse()}
-          maxHeight={400}
-        />
-      )}
     </div>
   );
 }
