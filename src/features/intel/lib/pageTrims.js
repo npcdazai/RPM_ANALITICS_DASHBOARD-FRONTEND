@@ -23,7 +23,8 @@ export const HIDDEN_SECTIONS = {
 };
 
 /** Only these KPI cards are kept (the rest repeat a table on the page). */
-const PERIOD_KPIS = ["Journeys started", "Disbursals", "Direct contribution"];
+// "Signups" is kept on purpose: the owner asked for the Signups card back (11-Dec-2026).
+const PERIOD_KPIS = ["Signups", "Journeys started", "Disbursals", "Direct contribution"];
 export const KEEP_KPIS = {
   // The KPI comparison table lists every one of the 6 cards with its prior.
   daily: PERIOD_KPIS,
