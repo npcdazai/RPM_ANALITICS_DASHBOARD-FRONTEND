@@ -8,6 +8,7 @@ import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { useIntelRules, useIntelMeta, saveRules } from "../api";
 import { todayIST } from "../hooks/useIntelFilters";
 import { notifyError } from "@/lib/notify";
+import { CHARGE_TYPES, chargeRows } from "../lib/segments";
 
 export default function RulesPage() {
   const { user } = useAuth();
@@ -99,6 +100,15 @@ export default function RulesPage() {
     });
   };
 
+  // Row operations for charges_share (per lender × charge type, % QuickMoney keeps)
+  const charges = chargeRows(rules.charges_share);
+  const setCharges = (rows) => setRules((prev) => ({ ...prev, charges_share: rows }));
+  const addChargeRow = () =>
+    setCharges([...charges, { lender: "", charge_type: "bounce", qm_share_pct: 100, effective_from: todayIST() }]);
+  const removeChargeRow = (idx) => setCharges(charges.filter((_, i) => i !== idx));
+  const updateChargeRow = (idx, field, val) =>
+    setCharges(charges.map((r, i) => (i === idx ? { ...r, [field]: val } : r)));
+
   // Row operations for gst.lenders
   const updateGstLenderRow = (idx, field, val) => {
     setRules((prev) => {
@@ -123,6 +133,12 @@ export default function RulesPage() {
     for (const l of rules.lenders || []) {
       if (l.client_share_pct < 0 || l.client_share_pct > 15) {
         toast.error(`Lender client share % must be between 0 and 15 (got ${l.client_share_pct})`);
+        return;
+      }
+    }
+    for (const c of charges) {
+      if (c.qm_share_pct < 0 || c.qm_share_pct > 100) {
+        toast.error(`Charges: QuickMoney % must be between 0 and 100 (got ${c.qm_share_pct})`);
         return;
       }
     }
@@ -423,6 +439,109 @@ export default function RulesPage() {
                 className="w-20 px-2 py-1 rounded border border-gray-200 text-xs font-medium outline-none"
               />
             </div>
+          </div>
+        </section>
+
+        {/* Charges sharing with lenders (11-Dec-2026) */}
+        <section className="card overflow-hidden">
+          <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-gray-900">Charges sharing with lenders</h2>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                % of each customer charge QuickMoney keeps (the lender gets the rest), per lender and charge
+                type, picked by the payment date. A lender without a row: 100% QuickMoney.
+              </p>
+            </div>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={addChargeRow}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-50 text-primary-700 hover:bg-primary-100 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add charge term
+              </button>
+            )}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-gray-50/80 border-b border-gray-200/80">
+                  <th className="px-4 py-2.5 font-semibold text-gray-600">Lender</th>
+                  <th className="px-4 py-2.5 font-semibold text-gray-600">Charge type</th>
+                  <th className="px-4 py-2.5 font-semibold text-gray-600">QuickMoney keeps %</th>
+                  <th className="px-4 py-2.5 font-semibold text-gray-600">Lender gets %</th>
+                  <th className="px-4 py-2.5 font-semibold text-gray-600">Effective from (payment date)</th>
+                  {canEdit && <th className="px-4 py-2.5 w-12"></th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {charges.map((term, i) => (
+                  <tr key={i} className="hover:bg-gray-50/60">
+                    <td className="px-4 py-2">
+                      <input
+                        disabled={!canEdit}
+                        list="lenders-list"
+                        value={term.lender}
+                        onChange={(e) => updateChargeRow(i, "lender", e.target.value)}
+                        className="w-full max-w-xs px-2 py-1 rounded border border-gray-200 text-xs font-medium focus:border-primary-500 outline-none"
+                      />
+                    </td>
+                    <td className="px-4 py-2">
+                      <select
+                        disabled={!canEdit}
+                        value={term.charge_type}
+                        onChange={(e) => updateChargeRow(i, "charge_type", e.target.value)}
+                        className="px-2 py-1 rounded border border-gray-200 text-xs font-medium outline-none bg-white"
+                      >
+                        {CHARGE_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t === "bounce" ? "Bounce charge" : "Penal / late charge"}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-4 py-2">
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="100"
+                        disabled={!canEdit}
+                        value={term.qm_share_pct}
+                        onChange={(e) => updateChargeRow(i, "qm_share_pct", Number(e.target.value))}
+                        className="w-20 px-2 py-1 rounded border border-gray-200 text-xs font-medium focus:border-primary-500 outline-none"
+                      />
+                    </td>
+                    <td className="px-4 py-2 text-gray-600">{100 - Number(term.qm_share_pct || 0)}%</td>
+                    <td className="px-4 py-2">
+                      <input
+                        type="date"
+                        disabled={!canEdit}
+                        value={term.effective_from}
+                        onChange={(e) => updateChargeRow(i, "effective_from", e.target.value)}
+                        className="px-2 py-1 rounded border border-gray-200 text-xs font-medium focus:border-primary-500 outline-none"
+                      />
+                    </td>
+                    {canEdit && (
+                      <td className="px-4 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => removeChargeRow(i)}
+                          className="p-1 rounded hover:bg-rose-50 text-rose-500 transition-colors"
+                          title="Remove term"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-5 py-3 border-t border-gray-100 text-[11px] text-gray-500">
+            Charges data: lending_loans.charges → overdue → bounce_charge / penal_charge (applied). Which charge a
+            payment settles is not recorded, so collected charges are split pro rata to the applied amounts.
           </div>
         </section>
 
