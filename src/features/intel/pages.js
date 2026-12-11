@@ -44,7 +44,8 @@ export const INTEL_PAGES = [
     icon: LayoutDashboard,
     showBasis: true,
     dateFixed: false,
-    params: [],
+    // as_of: "Needs attention" as of now (default) or as of the end of the selected dates
+    params: ["as_of"],
   },
   {
     key: "target",
@@ -246,7 +247,8 @@ export const INTEL_PAGES = [
     icon: Coins,
     showBasis: false,
     dateFixed: false,
-    params: ["buckets", "npa_days", "month"],
+    // as_of: overdue / DPD / ageing as of now (default) or as of the end of the selected dates
+    params: ["buckets", "npa_days", "month", "as_of"],
   },
   {
     key: "npa",
