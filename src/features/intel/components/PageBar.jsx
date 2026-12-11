@@ -410,6 +410,33 @@ function CommitInput({ label, value, onCommit, type = "text", width = "w-20", ti
   );
 }
 
+/**
+ * "As of: Now | End of selected dates" (11-Dec-2026). Default = now; the
+ * other option sends as_of=range_end (kept in the URL like other filters) and
+ * the backend shows overdue / DPD / backlog as they stood at the end of the
+ * last selected date (IST). When the range ends today both give the same numbers.
+ */
+function AsOfSwitch({ filters }) {
+  const v = filters.pageParams.as_of === "range_end" ? "range_end" : "now";
+  return (
+    <div className="flex items-center gap-2"
+         title="Now = overdue, DPD and backlog as they stand now. End of selected dates = as they stood at the end of the last selected date (IST): later payments ignored, later loans excluded.">
+      <Label>As of</Label>
+      <Seg value={v} onChange={(x) => filters.setPageParam("as_of", x === "range_end" ? x : null)}
+           options={[["now", "Now"], ["range_end", "End of selected dates"]]} />
+    </div>
+  );
+}
+
+function OverviewBar({ filters }) {
+  return (
+    <Group>
+      <AsOfSwitch filters={filters} />
+      <span className="text-xs text-gray-400">applies to &quot;Needs attention&quot;</span>
+    </Group>
+  );
+}
+
 function CollectionsBar({ filters, data, user }) {
   const p = filters.pageParams;
   const month = (p.month || thisMonth()).slice(0, 7);
@@ -420,6 +447,7 @@ function CollectionsBar({ filters, data, user }) {
   return (
     <>
       <Group>
+        <AsOfSwitch filters={filters} />
         <CommitInput label="Ageing buckets (days)" width="w-36" value={p.buckets || data?.buckets || "7,15,30,60,90"}
                      title="upper limit of each DPD bucket, comma separated"
                      onCommit={(v) => filters.setPageParam("buckets", v)} />
@@ -664,6 +692,7 @@ function LeadsBar({ filters, data }) {
 }
 
 const BARS = {
+  overview: OverviewBar,
   target: TargetBar,
   daily: DailyBar,
   monthly: MonthlyBar,

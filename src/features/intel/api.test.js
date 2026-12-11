@@ -43,6 +43,14 @@ describe("cleanIntelParams", () => {
     expect(clean.unrelated_param).toBeUndefined();
   });
 
+  it("sends as_of only on the pages with the As of switch", () => {
+    const params = { date_from: "2026-12-01", date_to: "2026-12-10", as_of: "range_end" };
+    expect(cleanIntelParams("collections", params).as_of).toBe("range_end");
+    expect(cleanIntelParams("overview", params).as_of).toBe("range_end");
+    expect(cleanIntelParams("npa", params).as_of).toBeUndefined();
+    expect(cleanIntelParams("collections", { date_from: "2026-12-01" }).as_of).toBeUndefined();
+  });
+
   it("handles leads pagination parameters", () => {
     const params = {
       q: "John",
