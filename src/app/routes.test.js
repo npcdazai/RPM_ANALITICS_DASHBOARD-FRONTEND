@@ -59,7 +59,7 @@ describe("route config", () => {
       ["Performance", ["Target vs Actual performance", "Daily · DoD / WoW", "Monthly · MoM",
         "Quarterly · QoQ", "Yearly · YoY"]],
       ["Acquisition", ["Channels", "Campaigns"]],
-      ["Journey", ["Funnel", "Assessment fees", "Rejections", "Customers"]],
+      ["Journey", ["Funnel", "Assessment fees", "Rejections", "Customers", "In-funnel now"]],
       ["Lending", ["Disbursals", "Lenders", "Lender limits"]],
       ["Collections", ["Collections", "NPA", "Collection allocation"]],
       ["Money", ["Revenue & expenses", "Forecast & planning"]],
@@ -69,7 +69,7 @@ describe("route config", () => {
   });
 
   it("reaches every intel page: in the sidebar, as a tab, or merged into Overview", () => {
-    expect(INTEL_PAGES).toHaveLength(25);
+    expect(INTEL_PAGES).toHaveLength(26);
     const byPath = Object.fromEntries(navItems.map((i) => [i.path, i]));
     const tabKeys = new Set(navItems.flatMap((i) => (i.tabs || []).map((t) => t.intelKey)));
     for (const p of INTEL_PAGES) {

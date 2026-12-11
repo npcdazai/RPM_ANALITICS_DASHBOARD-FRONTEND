@@ -352,6 +352,18 @@ export const INTEL_PAGES = [
     isRules: true,
     params: [],
   },
+  {
+    key: "infunnel",
+    group: "Journey",
+    label: "In-funnel now",
+    question: "Who is waiting right now — to pay the AF, or to be disbursed after paying it?",
+    path: "/intel/infunnel",
+    permission: "dash.infunnel",
+    icon: UserCheck,
+    showBasis: false,
+    dateFixed: false,
+    params: ["win", "list"],
+  },
 ];
 
 export const INTEL_GROUPS = [
