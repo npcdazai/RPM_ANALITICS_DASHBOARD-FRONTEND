@@ -8,9 +8,7 @@ import {
   Banknote,
   TrendingUp,
   Calendar,
-  CalendarDays,
   BarChart3,
-  TableProperties,
   Activity,
   RefreshCcw,
   RotateCcw,
@@ -34,7 +32,6 @@ import {
   formatIndian,
   formatCurrency,
   fmtCompact,
-  fmtMonth,
   fmtPct,
 } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
@@ -46,13 +43,14 @@ import { TOOLTIP_STYLE } from "@/constants/charts";
 import {
   useOverviewKpis,
   useOverviewToday,
-  useOverviewMonthly,
   useHourlySignups,
   useHourlyFees,
   usePlatformSummary,
 } from "../api";
 import { useKpiSummary } from "@/features/kpis/api";
 import RegionTab from "../components/RegionTab";
+import IntelPage from "@/features/intel/pages/IntelPage";
+import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 
 // Local-date formatter. toISOString() would emit the UTC date, which in IST
 // (UTC+5:30) is the *previous* day between 00:00 and 05:30 — that would make
@@ -69,25 +67,53 @@ function repeatShare(first, repeat) {
   return total > 0 ? `${Math.round(((repeat ?? 0) / total) * 100)}% repeat share` : undefined;
 }
 
+/**
+ * Overview ("/"): the live Today / hourly strip on top, then the Lending
+ * Intelligence Executive overview (it replaced the old Dashboard's range
+ * cards, monthly breakdown, sign-up tracker and pipeline, which the period
+ * pages and the Executive overview now carry). Each half renders only for a
+ * user holding its permission (dash.overview / dash.executive_overview).
+ */
 export default function OverviewPage() {
-  const [chartView, setChartView] = useState("chart");
+  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const canLive = hasPermission(user, "dash.overview");
+  const canExec = hasPermission(user, "dash.executive_overview");
+  const regionTab = searchParams.get("tab") === "region";
+  return (
+    <div className="space-y-10">
+      {canLive && <LiveToday />}
+      {canExec && !(canLive && regionTab) && <IntelPage pageKey="overview" />}
+    </div>
+  );
+}
+
+function LiveToday() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // The range comes back in the URL when the user returns from a KPI page.
-  const [dateFrom, setDateFrom] = useState(
-    () => searchParams.get("from") || searchParams.get("date_from") || todayStr);
-  const [dateTo, setDateTo] = useState(
-    () => searchParams.get("to") || searchParams.get("date_to") || todayStr);
+  const [rangeFrom, setDateFrom] = useState(
+    () => searchParams.get("date_from") || todayStr);
+  const [rangeTo, setDateTo] = useState(
+    () => searchParams.get("date_to") || todayStr);
 
   // Dashboard tabs (?tab=region), kept in the URL so the tab is linkable and
-  // survives Back. The date range above is shared by both tabs.
+  // survives Back.
   const tab = searchParams.get("tab") === "region" ? "region" : "overview";
+  // The live strip is always Today; only By Region takes a date range.
+  const dateFrom = tab === "region" ? rangeFrom : todayStr;
+  const dateTo = tab === "region" ? rangeTo : todayStr;
   const setParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
     if (value) next.set(key, value); else next.delete(key);
     navigate({ search: next.toString() ? `?${next}` : "" }, { replace: true });
   };
-  const setTab = (t) => setParam("tab", t === "region" ? "region" : "");
+  const setTab = (t) => {
+    const next = new URLSearchParams(searchParams);
+    if (t === "region") next.set("tab", "region");
+    else { next.delete("tab"); next.delete("region"); }
+    navigate({ search: next.toString() ? `?${next}` : "" }, { replace: true });
+  };
   // By Region tab: "" = all regions (?region=Maharashtra)
   const regionFilter = searchParams.get("region") || "";
 
@@ -107,7 +133,6 @@ export default function OverviewPage() {
   const hourlyQ = useHourlySignups();
   const hourlyFeesQ = useHourlyFees();
   const todayQ = useOverviewToday();
-  const monthlyQ = useOverviewMonthly();
   const breakdownQ = usePlatformSummary(dateFrom, dateTo);
   // Rejection rate for the selected range (KPI explorer summary; journeys started in the range).
   const rejQ = useKpiSummary({ date_from: dateFrom, date_to: dateTo });
@@ -117,12 +142,11 @@ export default function OverviewPage() {
   const hourly = hourlyQ.data ?? [];
   const hourlyFees = hourlyFeesQ.data ?? [];
   const today = todayQ.data;
-  const monthly = monthlyQ.data;
   const breakdown = breakdownQ.data;
 
   // The five live panels used to load as one batch, so the page still waits
   // for all of them and one Refresh reloads the whole set.
-  const live = [kpisQ, hourlyQ, hourlyFeesQ, todayQ, monthlyQ];
+  const live = [kpisQ, hourlyQ, hourlyFeesQ, todayQ];
   const refreshLive = () => live.forEach((q) => q.refetch());
   const failed = live.find((q) => q.isError && !q.data);
 
@@ -133,42 +157,7 @@ export default function OverviewPage() {
     return <ErrorState error={failed.error} onRetry={refreshLive} />;
   }
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
-  const currentYear = new Date().getFullYear().toString();
-  const ytdFrom = `${currentYear}-01-01`;
-  const monthRange = (m) => {
-    const [y, mo] = m.split("-").map(Number);
-    const last = toDateStr(new Date(y, mo, 0));
-    return [`${m}-01`, last > todayStr ? todayStr : last];
-  };
-
-  // Compute MTD/YTD from monthly signups data
-  const mtdSignups =
-    monthly?.signups?.find((d) => d.month === currentMonth)?.cnt || 0;
-  const mtdKyc = monthly?.kyc?.find((d) => d.month === currentMonth)?.cnt || 0;
-  const avgSignupsPerDay = Math.round(mtdSignups / new Date().getDate());
-
-  const ytdSignups =
-    monthly?.signups
-      ?.filter((d) => d.month.startsWith(currentYear))
-      .reduce((s, d) => s + d.cnt, 0) || 0;
-  const ytdKyc =
-    monthly?.kyc
-      ?.filter((d) => d.month.startsWith(currentYear))
-      .reduce((s, d) => s + d.cnt, 0) || 0;
-
-  // Previous month for comparison
-  const prevMonth = (() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() - 1);
-    return d.toISOString().slice(0, 7);
-  })();
-  const prevMonthSignups =
-    monthly?.signups?.find((d) => d.month === prevMonth)?.cnt || 0;
-  const momGrowth =
-    prevMonthSignups > 0
-      ? ((mtdSignups - prevMonthSignups) / prevMonthSignups) * 100
-      : 0;
+  const ytdFrom = `${new Date().getFullYear()}-01-01`;
 
   const isToday = dateFrom === todayStr && dateTo === todayStr;
   const isYesterday = dateFrom === yesterdayStr && dateTo === yesterdayStr;
@@ -285,10 +274,24 @@ export default function OverviewPage() {
       {/* Page Title */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Overview</h1>
+        <span className="text-xs text-gray-500">Live today · hourly</span>
         <LiveBadge lastUpdated={kpisQ.lastUpdated} onRefresh={refreshLive} />
       </div>
 
-      {/* Date Range Filter */}
+      <div role="tablist" aria-label="Dashboard view"
+        className="flex gap-1 border-b border-gray-200">
+        {[["overview", "Overview", LayoutDashboard], ["region", "By Region", MapPin]].map(([key, label, Icon]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} data-testid={`dashboard-tab-${key}`}
+            onClick={() => setTab(key)}
+            className={`flex items-center gap-1.5 px-4 py-2.5 -mb-px border-b-2 text-sm font-semibold transition-colors ${
+              tab === key ? "border-primary-600 text-primary-700" : "border-transparent text-gray-500 hover:text-gray-800"}`}>
+            <Icon className="w-4 h-4" aria-hidden="true" />{label}
+          </button>
+        ))}
+      </div>
+
+      {/* Date range: By Region only (the live strip is always Today). */}
+      {tab === "region" && (
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
           <Calendar className="w-4 h-4 text-gray-400" />
@@ -385,18 +388,7 @@ export default function OverviewPage() {
           </span>
         )}
       </div>
-
-      <div role="tablist" aria-label="Dashboard view"
-        className="flex gap-1 border-b border-gray-200">
-        {[["overview", "Overview", LayoutDashboard], ["region", "By Region", MapPin]].map(([key, label, Icon]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} data-testid={`dashboard-tab-${key}`}
-            onClick={() => setTab(key)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 -mb-px border-b-2 text-sm font-semibold transition-colors ${
-              tab === key ? "border-primary-600 text-primary-700" : "border-transparent text-gray-500 hover:text-gray-800"}`}>
-            <Icon className="w-4 h-4" aria-hidden="true" />{label}
-          </button>
-        ))}
-      </div>
+      )}
 
       {tab === "region" ? (
         <RegionTab dateFrom={dateFrom} dateTo={dateTo} rangeLabel={isToday ? "Today" : rangeLabel}
@@ -841,221 +833,6 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      {/* All-Time Product Cards */}
-      <div className="kpi-grid">
-        <KPICard loading={!kpisQ.data}
-          label="Sign Ups"
-          value={formatNumber(kpis.total_signups)}
-          {...kpiLink("signups", ytdFrom, todayStr, "signups-alltime")}
-          subtitle="Total user registrations"
-          theme="blue"
-          icon={UserPlus}
-        />
-        <KPICard loading={!kpisQ.data}
-          label="Profile Submitted"
-          value={formatNumber(kpis.total_kyc)}
-          {...kpiLink("profiles", ytdFrom, todayStr, "profiles-alltime")}
-          subtitle={`${kpis.kyc_rate}% conversion rate`}
-          theme="light-blue"
-          icon={FileCheck}
-        />
-        <KPICard loading={!kpisQ.data}
-          label="Fees Paid"
-          value={formatNumber(kpis.total_fees)}
-          {...kpiLink("fees", ytdFrom, todayStr, "fees-alltime")}
-          subtitle={`${formatCurrency(kpis.total_fees_amt)} collected`}
-          theme="orange"
-          icon={IndianRupee}
-        />
-        <KPICard loading={!kpisQ.data}
-          label="Disbursed"
-          value={formatNumber(kpis.total_disb)}
-          {...kpiLink("disbursals", ytdFrom, todayStr, "disbursals-alltime")}
-          subtitle={`${formatCurrency(kpis.total_disb_amt)} disbursed`}
-          theme="brown"
-          icon={Banknote}
-        />
-      </div>
-
-      {/* Today / MTD / YTD — Sign Ups focused */}
-      <SectionHeader icon={Calendar} title="Sign Up Tracker" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <KPICard loading={!today}
-          theme="navy"
-          icon={Calendar}
-          eyebrow="Today"
-          {...kpiLink("signups", todayStr, todayStr, "tracker-today")}
-          label={new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-          value={formatNumber(today?.today_signup_count || 0)}
-          subtitle={[
-            `${formatNumber(today?.today_kyc || 0)} Profile Submitted today`,
-            `${formatNumber(today?.yesterday_signup_count || 0)} yesterday`,
-          ]}
-        />
-        <KPICard loading={!monthlyQ.data}
-          theme="light-blue"
-          icon={CalendarDays}
-          eyebrow="MTD"
-          {...kpiLink("signups", ...monthRange(currentMonth), "tracker-mtd")}
-          label={fmtMonth(currentMonth)}
-          value={formatNumber(mtdSignups)}
-          subtitle={[`${formatNumber(mtdKyc)} Profile Submitted`, `${formatNumber(avgSignupsPerDay)} avg/day`]}
-        />
-        <KPICard loading={!monthlyQ.data}
-          theme="orange"
-          icon={TrendingUp}
-          eyebrow="YTD"
-          {...kpiLink("signups", ytdFrom, todayStr, "tracker-ytd")}
-          label={currentYear}
-          value={formatNumber(ytdSignups)}
-          subtitle={[
-            `${formatNumber(ytdKyc)} Profile Submitted`,
-            `${momGrowth >= 0 ? "+" : ""}${momGrowth.toFixed(1)}% MoM growth`,
-          ]}
-        />
-      </div>
-
-      {/* Monthly Breakdown — Sign Ups + KYC */}
-      <SectionHeader icon={CalendarDays} title="Monthly Breakdown" />
-      <div className="flex items-center gap-2 mb-3">
-        <button
-          onClick={() => setChartView("chart")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-            chartView === "chart"
-              ? "bg-primary-600 text-white"
-              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-          }`}
-        >
-          <BarChart3 className="w-3.5 h-3.5" /> Chart
-        </button>
-        <button
-          onClick={() => setChartView("cards")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-            chartView === "cards"
-              ? "bg-primary-600 text-white"
-              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-          }`}
-        >
-          <TableProperties className="w-3.5 h-3.5" /> Cards
-        </button>
-      </div>
-
-      {chartView === "chart" ? (
-        <ChartCard
-          title="Monthly Sign Ups & Profile Submitted"
-          subtitle="Sign ups (bars) vs profiles submitted (line)"
-        >
-          {!monthlyQ.data ? <div className="h-[360px] rounded-xl bg-gray-50 animate-pulse" aria-label="Loading chart" /> : (
-          <ResponsiveContainer width="100%" height={360}>
-            <ComposedChart
-              data={
-                monthly?.signups?.map((s) => {
-                  const kyc = monthly?.kyc?.find((k) => k.month === s.month);
-                  return { month: s.month, signups: s.cnt, kyc: kyc?.cnt || 0 };
-                }) || []
-              }
-            >
-              <defs>
-                <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7FB8EA" />
-                  <stop offset="100%" stopColor="#2F8EE0" />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#f1f5f9"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="month"
-                tickFormatter={fmtMonth}
-                tick={{ fontSize: 11, fill: "#94a3b8" }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                yAxisId="left"
-                tickFormatter={(v) => formatIndian(v)}
-                tick={{ fontSize: 11, fill: "#94a3b8" }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                yAxisId="right"
-                orientation="right"
-                tickFormatter={(v) => formatIndian(v)}
-                tick={{ fontSize: 11, fill: "#00457F" }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                {...TOOLTIP_STYLE}
-                formatter={(v, name) => [formatNumber(v), name]}
-                labelFormatter={fmtMonth}
-              />
-              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-              <Bar
-                yAxisId="left"
-                dataKey="signups"
-                name="Sign Ups"
-                fill="url(#barGrad)"
-                radius={[6, 6, 0, 0]}
-              />
-              <Line
-                yAxisId="right"
-                dataKey="kyc"
-                name="Profile Submitted"
-                stroke="#00457F"
-                strokeWidth={2.5}
-                dot={{ r: 4, fill: "#00457F" }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-          )}
-        </ChartCard>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {(monthly?.signups || [])
-            .slice()
-            .reverse()
-            .map((d) => (
-              <KPICard
-                key={d.month}
-                {...kpiLink("signups", ...monthRange(d.month), `month-${d.month}`)}
-                size="sm"
-                theme={d.month === currentMonth ? "light-blue" : "blue"}
-                icon={CalendarDays}
-                label={fmtMonth(d.month)}
-                value={formatIndian(d.cnt)}
-                subtitle={`${monthly?.kyc?.find((k) => k.month === d.month)?.cnt || 0} Profile Submitted`}
-                badge={d.month === currentMonth ? "Current" : undefined}
-              />
-            ))}
-        </div>
-      )}
-
-      {/* Conversion Pipeline */}
-      <SectionHeader icon={TrendingUp} title="Conversion Pipeline" />
-      <div className="kpi-grid">
-        {[
-          { label: "Sign Ups", kpi: "signups", count: kpis.total_signups, theme: "light-blue", icon: UserPlus },
-          { label: "Profile Submitted", kpi: "profiles", count: kpis.total_kyc, theme: "blue", icon: FileCheck, rate: kpis.kyc_rate },
-          { label: "Fee Paid", kpi: "fee_conversion", count: kpis.total_fees, theme: "orange", icon: IndianRupee, rate: kpis.fee_rate },
-          { label: "Disbursed", kpi: "disbursals", count: kpis.total_disb, theme: "brown", icon: Banknote, rate: kpis.disb_rate },
-        ].map((stage) => (
-          <KPICard loading={!kpisQ.data}
-            key={stage.label}
-            {...kpiLink(stage.kpi, ytdFrom, todayStr, `pipeline-${stage.kpi}`)}
-            size="sm"
-            theme={stage.theme}
-            icon={stage.icon}
-            label={stage.label}
-            value={formatNumber(stage.count)}
-            subtitle={stage.rate != null ? `${stage.rate}% conversion` : undefined}
-            progress={stage.rate != null ? Number(stage.rate) : undefined}
-          />
-        ))}
-      </div>
       </>
       )}
     </div>
