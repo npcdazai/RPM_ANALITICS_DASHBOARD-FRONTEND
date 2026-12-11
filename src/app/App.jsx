@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as ReduxProvider } from "react-redux";
 import { store } from "@/app/store";
@@ -11,9 +11,16 @@ import LoginPage from "@/features/auth/LoginPage";
 import { CreatePasswordPage, ResetPasswordPage } from "@/features/auth/PasswordPages";
 import Layout from "@/components/Layout";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { APP_ROUTES } from "./routes";
+import { APP_ROUTES, REDIRECTS } from "./routes";
+import { redirectTarget } from "@/lib/tabs";
 
 const queryClient = createQueryClient();
+
+/** Old URL -> its new page (and tab), keeping the old query string. */
+function RedirectTo({ to }) {
+  const { search } = useLocation();
+  return <Navigate to={redirectTarget(to, search)} replace />;
+}
 
 export default function App() {
   return (
@@ -34,6 +41,9 @@ export default function App() {
                     // IntelPage) remount on navigation, so the next page starts with a
                     // loader instead of the previous page's data and local form state.
                     <Route key={path} path={path} element={<Component key={path} />} />
+                  ))}
+                  {REDIRECTS.map(({ from, to }) => (
+                    <Route key={from} path={from} element={<RedirectTo to={to} />} />
                   ))}
                 </Route>
               </Route>

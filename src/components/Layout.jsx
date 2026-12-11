@@ -13,7 +13,8 @@ import { Menu, X, UserPlus, ChevronRight, LogOut } from "lucide-react";
  *   - section `module` → the module must be allocated, unless the user holds
  *     one of the section's `orPermissions` (Admin: users.view / roles.view …).
  *   - item `permission` → that permission (effective, so module-aware).
- *   - item `anyPermission` → at least one of them.
+ *   - item `anyPermission` → at least one of them (tabbed pages: any tab's).
+ *   - item `modules` → at least one allocated (from the item's permissions).
  *   - item `minRole` → role tier.
  *
  * A section with zero visible items is dropped from the sidebar entirely so
@@ -29,6 +30,9 @@ function visibleSections(sections, user) {
         if (item.minRole && !hasRole(user.role, item.minRole)) return false;
         if (item.permission && !hasPermission(user, item.permission)) return false;
         if (item.anyPermission && !hasAnyPermission(user, item.anyPermission)) return false;
+        // Module gate per item (a section may mix modules): one of the
+        // item's modules must be allocated. Admin pages carry none.
+        if (item.modules?.length && !item.modules.some((m) => hasModule(user, m))) return false;
         return true;
       });
       return { ...section, items };

@@ -19,19 +19,37 @@ export const MODULES = [
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export const DEFAULT_MODULES = MODULE_KEYS.filter((k) => k !== "admin");
 
-/** Sidebar section label -> module key (routes.jsx sections). */
-export const SECTION_MODULE = {
-  Overview: "overview",
-  Business: "business",
-  "Sources & lenders": "sources",
-  Journey: "journey",
-  Collections: "collections",
-  Money: "money",
-  Records: "records",
-  Analytics: "analytics",
-  "Key Metrics": "metrics",
-  Admin: "admin",
+/**
+ * Page permission -> module, mirror of backend _PAGES_BY_MODULE (page
+ * permissions only). Sidebar sections no longer map 1:1 to modules (11-Dec
+ * regroup: e.g. Journey holds journey, metrics and analytics pages), so the
+ * module gate is per sidebar ITEM: routes.jsx sets item.modules from its
+ * permission(s) and Layout shows the item when one of them is allocated.
+ * Admin permissions (users.*, roles.*, audit.view) belong to no module.
+ */
+const PAGES_BY_MODULE = {
+  overview: ["dash.overview"],
+  business: ["dash.executive_overview", "dash.target", "dash.daily", "dash.monthly", "dash.quarterly",
+    "dash.yearly"],
+  sources: ["dash.campaigns", "dash.channels", "dash.lender", "dash.matrix", "dash.limits"],
+  journey: ["dash.dayfunnel", "dash.funnel_tat", "dash.af", "dash.segments", "dash.repeat"],
+  collections: ["dash.collections", "dash.servicing_collections", "dash.npa", "dash.alloc"],
+  money: ["dash.economics", "dash.forecast"],
+  records: ["dash.leads", "dash.standards", "dash.api", "dash.rules"],
+  analytics: ["dash.funnel", "dash.campaign", "dash.utm", "dash.dropoff", "dash.credit", "dash.bre"],
+  metrics: ["dash.signups", "dash.kyc", "dash.fees", "dash.disbursements", "dash.rejections",
+    "dash.repayments"],
 };
+
+export const PERMISSION_MODULE = Object.fromEntries(
+  Object.entries(PAGES_BY_MODULE).flatMap(([module, perms]) => perms.map((p) => [p, module])),
+);
+
+/** Modules behind a list of page permissions (unique, catalogue order). */
+export function modulesFor(permissions) {
+  const wanted = new Set((permissions || []).map((p) => PERMISSION_MODULE[p]).filter(Boolean));
+  return MODULE_KEYS.filter((k) => wanted.has(k));
+}
 
 export function sanitizeModules(keys) {
   const wanted = new Set(keys || []);

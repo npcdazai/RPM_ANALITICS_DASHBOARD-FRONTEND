@@ -41,7 +41,8 @@ export function defaultFrom(to) {
   return d.toISOString().slice(0, 10);
 }
 
-const COMMON = new Set(["from", "to", "basis", "view", "channel", "lf"]);
+// `tab` = the sub-page of a tabbed sidebar page (TabbedPage), not a page filter.
+const COMMON = new Set(["from", "to", "basis", "view", "channel", "lf", "tab"]);
 
 /**
  * URL-backed filter state for the Lending Intelligence pages.

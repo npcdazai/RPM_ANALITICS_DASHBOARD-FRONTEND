@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MODULES, MODULE_KEYS, SECTION_MODULE, sanitizeModules } from "./modules";
+import { DEFAULT_MODULES, MODULE_KEYS, PERMISSION_MODULE, modulesFor, sanitizeModules } from "./modules";
 
 // Must equal MODULE_KEYS in backend app/auth/modules.py (same order).
 const BACKEND_KEYS = ["overview", "business", "sources", "journey", "collections", "money",
@@ -14,8 +14,15 @@ describe("module catalogue", () => {
     expect(DEFAULT_MODULES).toEqual(BACKEND_KEYS.filter((k) => k !== "admin"));
   });
 
-  it("maps every sidebar section to a known module", () => {
-    for (const key of Object.values(SECTION_MODULE)) expect(MODULE_KEYS).toContain(key);
+  it("maps every page permission to a known module", () => {
+    for (const key of Object.values(PERMISSION_MODULE)) expect(MODULE_KEYS).toContain(key);
+    expect(PERMISSION_MODULE["dash.matrix"]).toBe("sources");
+    expect(PERMISSION_MODULE["dash.fees"]).toBe("metrics");
+  });
+
+  it("derives an item's modules from its permissions (unique, catalogue order)", () => {
+    expect(modulesFor(["dash.fees", "dash.af", "dash.fees"])).toEqual(["journey", "metrics"]);
+    expect(modulesFor(["users.view"])).toEqual([]);
   });
 
   it("sanitizes to known keys in catalogue order", () => {

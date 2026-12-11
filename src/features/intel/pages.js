@@ -31,10 +31,12 @@ import {
  * Single source of truth for routes, navigation, and parameter declarations.
  */
 export const INTEL_PAGES = [
-  // ── Business ──
+  // Sidebar sections (11-Dec-2026 regroup). The group decides the sidebar
+  // section; routes.jsx folds some pages into another page as a tab.
+  // ── Overview + Performance ──
   {
     key: "overview",
-    group: "Business",
+    group: "Overview",
     label: "Executive overview",
     question: "How is the business doing, and what needs attention?",
     path: "/intel/overview",
@@ -46,7 +48,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "target",
-    group: "Business",
+    group: "Performance",
     label: "Target vs Actual performance",
     question: "How much of the month's target is achieved — overall and day by day?",
     path: "/intel/target",
@@ -58,7 +60,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "daily",
-    group: "Business",
+    group: "Performance",
     label: "Daily · DoD / WoW",
     question: "What changed versus yesterday or the same weekday last week?",
     path: "/intel/daily",
@@ -70,7 +72,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "monthly",
-    group: "Business",
+    group: "Performance",
     label: "Monthly · MoM",
     question: "What changed month on month, on matched days?",
     path: "/intel/monthly",
@@ -82,7 +84,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "quarterly",
-    group: "Business",
+    group: "Performance",
     label: "Quarterly · QoQ",
     question: "How does this quarter compare with the previous quarter?",
     path: "/intel/quarterly",
@@ -94,7 +96,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "yearly",
-    group: "Business",
+    group: "Performance",
     label: "Yearly · YoY",
     question: "How is the year (calendar or April–March) going?",
     path: "/intel/yearly",
@@ -105,10 +107,10 @@ export const INTEL_PAGES = [
     params: ["year_type", "year", "mode", "complete_only"],
   },
 
-  // ── Sources & lenders ──
+  // ── Acquisition + Lending ──
   {
     key: "campaigns",
-    group: "Sources & lenders",
+    group: "Acquisition",
     label: "WhatsApp campaigns",
     question:
       "What did campaigns cost in this period, and what did each application, AF and disbursal cost — by lender and channel?",
@@ -121,7 +123,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "channels",
-    group: "Sources & lenders",
+    group: "Acquisition",
     label: "Channel performance",
     question: "Which sources produce leads, AF, disbursals and money?",
     path: "/intel/channels",
@@ -133,7 +135,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "lender",
-    group: "Sources & lenders",
+    group: "Lending",
     label: "Lender",
     question:
       "For one lender, which channels give the most disbursals — and the most rejections?",
@@ -146,7 +148,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "matrix",
-    group: "Sources & lenders",
+    group: "Acquisition",
     label: "Channel × lender",
     question: "Which channel–lender combinations convert best once sent?",
     path: "/intel/matrix",
@@ -158,7 +160,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "limits",
-    group: "Sources & lenders",
+    group: "Lending",
     label: "Lender limits",
     question: "How much of each lender's limit is left for disbursal?",
     path: "/intel/limits",
@@ -299,7 +301,7 @@ export const INTEL_PAGES = [
     params: ["horizon", "supply_adj", "price_adj"],
   },
 
-  // ── Records ──
+  // ── Records + Admin / Ops ──
   {
     key: "leads",
     group: "Records",
@@ -327,7 +329,7 @@ export const INTEL_PAGES = [
   },
   {
     key: "api",
-    group: "Records",
+    group: "Admin / Ops",
     label: "API monitoring",
     question: "Are lender and third-party APIs working right now?",
     path: "/intel/api",
@@ -353,12 +355,15 @@ export const INTEL_PAGES = [
 ];
 
 export const INTEL_GROUPS = [
-  "Business",
-  "Sources & lenders",
+  "Overview",
+  "Performance",
+  "Acquisition",
   "Journey",
+  "Lending",
   "Collections",
   "Money",
   "Records",
+  "Admin / Ops",
 ];
 
 export const INTEL_PAGES_BY_KEY = Object.fromEntries(
