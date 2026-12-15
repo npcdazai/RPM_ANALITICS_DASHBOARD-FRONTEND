@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Banknote, CheckCircle, TrendingUp, PieChart as PieIcon,
-  ArrowRightLeft, Activity, FileCheck, Hourglass, XCircle
+  ArrowRightLeft, Activity, FileCheck, Hourglass, XCircle, UserPlus
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
@@ -72,8 +72,19 @@ export default function DisbursementsPage() {
         </div>
       </div>
 
-      {/* KPI Cards - 5 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
+      {/* KPI Cards - 6 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
+        {/* Sign-ups is platform-wide: a sign-up carries no lender, so this
+            card and the conversion do not narrow with the lender filter. */}
+        <KPICard
+          label="Sign-ups"
+          value={data.signups == null ? "—" : formatIndian(data.signups)}
+          subtitle={data.signup_to_disbursed_pct == null
+            ? "all sign-ups"
+            : `${data.signup_to_disbursed_pct}% reached disbursal${lender ? " · all partners" : ""}`}
+          theme="purple"
+          icon={UserPlus}
+        />
         <KPICard label="Total Disbursed" value={formatIndian(data.total_disbursed)} subtitle="Completed loans" theme="blue" icon={CheckCircle} />
         <KPICard label="Gross Amount" value={fmtCompact(data.total_gross)} subtitle={`${formatIndian(data.total_disbursed)} transactions`} theme="light-blue" icon={Banknote} />
         <KPICard label="Pending Approval" value={formatIndian(data.pending_approval_cnt)} subtitle={`${fmtCompact(data.pending_approval_amount)} · approved, pre-disbursement`} theme="amber" icon={Hourglass} />
