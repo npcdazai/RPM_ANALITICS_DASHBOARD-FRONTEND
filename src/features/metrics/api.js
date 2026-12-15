@@ -25,8 +25,12 @@ export const rangeParams = (dateFrom, dateTo) =>
 export const useFeesSummary = (dateFrom, dateTo) =>
   useApiQuery("/fees/summary", { params: rangeParams(dateFrom, dateTo) });
 
-export const useDisbursementsSummary = (dateFrom, dateTo) =>
-  useApiQuery("/disbursements/summary", { params: rangeParams(dateFrom, dateTo) });
+/** 15-Dec-2026: `lender` narrows every figure. The `lenders` list it returns
+ *  stays unfiltered, so it can keep populating the dropdown. */
+export const useDisbursementsSummary = (dateFrom, dateTo, lender) =>
+  useApiQuery("/disbursements/summary", {
+    params: { ...(rangeParams(dateFrom, dateTo) || {}), ...(lender ? { lender } : {}) },
+  });
 
 /**
  * Disbursement status breakdown for an IST range (15-Dec-2026): applications
@@ -40,7 +44,8 @@ export const useDisbursementStatusRange = (dateFrom, dateTo, lender) =>
   });
 
 /** Per-hour disbursement counts for today vs yesterday. Live rail on the page. */
-export const useHourlyDisbursements = () => useApiQuery("/disbursements/hourly");
+export const useHourlyDisbursements = (lender) =>
+  useApiQuery("/disbursements/hourly", { params: lender ? { lender } : undefined });
 
 /*
  * Rejection Analysis v2 (analytics.journey_facts).

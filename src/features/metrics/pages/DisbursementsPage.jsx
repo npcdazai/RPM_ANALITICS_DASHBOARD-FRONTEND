@@ -27,20 +27,19 @@ const mtdStartStr = `${todayStr.slice(0, 7)}-01`;
 
 
 export default function DisbursementsPage() {
-  const summary = useDisbursementsSummary();
-  /* Scoped to the Status Breakdown only. Every other widget on this page
-   * stays all-history, exactly as before -- widening them would silently
-   * change numbers the page has always shown. */
+  /* 15-Dec-2026: one page-level lender drives every query on the page.
+   * "" = All Partners, which reproduces the original all-lender numbers. */
+  const [lender, setLender] = useState("");
+  const summary = useDisbursementsSummary(undefined, undefined, lender);
+  /* The date range still scopes the Status Breakdown only: the cards and
+   * trends above it have always shown all history. */
   const { dateFrom, dateTo, setDateFrom, setDateTo } =
     useStickyDateRange(last30DaysStr, todayStr, {
       accept: ["today", "yesterday", "last7", "last30", "mtd"],
     });
-  /* Exact lender_name, as /summary returns them in `lenders`. "" = every
-   * lender, which is what the All Partners option sends. */
-  const [statusLender, setStatusLender] = useState("");
-  const statusQuery = useDisbursementStatusRange(dateFrom, dateTo, statusLender);
+  const statusQuery = useDisbursementStatusRange(dateFrom, dateTo, lender);
   const st = statusQuery.data;
-  const hourlyQuery = useHourlyDisbursements();
+  const hourlyQuery = useHourlyDisbursements(lender);
   const data = summary.data;
   const hourlyDisbursements = hourlyQuery.data || [];
 
@@ -55,7 +54,23 @@ export default function DisbursementsPage() {
   return (
     <div className="space-y-6">
       <h1 className="page-title">Disbursement Analytics</h1>
-      <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <LiveBadge lastUpdated={summary.lastUpdated} onRefresh={summary.refetch} />
+        {/* Page-level: every card, chart and table below respects it. */}
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-gray-500">Lender</span>
+          <select
+            value={lender}
+            onChange={(e) => setLender(e.target.value)}
+            className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
+          >
+            <option value="">All Partners</option>
+            {(data.lenders || []).map((l) => (
+              <option key={l.lender_name} value={l.lender_name}>{l.lender_name}</option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {/* KPI Cards - 5 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
@@ -175,21 +190,10 @@ export default function DisbursementsPage() {
       <SectionHeader icon={PieIcon} title="Status Breakdown" />
 
       <div className="flex flex-wrap items-center gap-3 justify-between mb-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={statusLender}
-            onChange={(e) => setStatusLender(e.target.value)}
-            className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
-          >
-            <option value="">All Partners</option>
-            {(data.lenders || []).map((l) => (
-              <option key={l.lender_name} value={l.lender_name}>{l.lender_name}</option>
-            ))}
-          </select>
-          <div className="text-sm text-gray-500">
-            Disbursed between <span className="font-semibold text-gray-700">{dateFrom}</span>
-            {" and "}<span className="font-semibold text-gray-700">{dateTo}</span>
-          </div>
+        <div className="text-sm text-gray-500">
+          Disbursed between <span className="font-semibold text-gray-700">{dateFrom}</span>
+          {" and "}<span className="font-semibold text-gray-700">{dateTo}</span>
+          {lender ? <span className="ml-2 text-gray-400">· {lender}</span> : null}
         </div>
         <div className="flex gap-x-2 flex-wrap">
           <button
