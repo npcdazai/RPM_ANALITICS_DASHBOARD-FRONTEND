@@ -34,8 +34,10 @@ export const useDisbursementsSummary = (dateFrom, dateTo) =>
  * range total_disbursed. Rows with no disbursed_at (today: every pending row)
  * arrive under `backlog` as point-in-time counts, NOT range-filtered.
  */
-export const useDisbursementStatusRange = (dateFrom, dateTo) =>
-  useApiQuery("/disbursements/status-range", { params: rangeParams(dateFrom, dateTo) });
+export const useDisbursementStatusRange = (dateFrom, dateTo, lender) =>
+  useApiQuery("/disbursements/status-range", {
+    params: { ...(rangeParams(dateFrom, dateTo) || {}), ...(lender ? { lender } : {}) },
+  });
 
 /** Per-hour disbursement counts for today vs yesterday. Live rail on the page. */
 export const useHourlyDisbursements = () => useApiQuery("/disbursements/hourly");

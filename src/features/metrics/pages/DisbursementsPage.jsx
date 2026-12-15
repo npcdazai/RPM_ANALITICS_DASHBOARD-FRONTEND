@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Banknote, CheckCircle, TrendingUp, PieChart as PieIcon,
   ArrowRightLeft, Activity, FileCheck, Hourglass, XCircle
@@ -34,7 +35,10 @@ export default function DisbursementsPage() {
     useStickyDateRange(last30DaysStr, todayStr, {
       accept: ["today", "yesterday", "last7", "last30", "mtd"],
     });
-  const statusQuery = useDisbursementStatusRange(dateFrom, dateTo);
+  /* Exact lender_name, as /summary returns them in `lenders`. "" = every
+   * lender, which is what the All Partners option sends. */
+  const [statusLender, setStatusLender] = useState("");
+  const statusQuery = useDisbursementStatusRange(dateFrom, dateTo, statusLender);
   const st = statusQuery.data;
   const hourlyQuery = useHourlyDisbursements();
   const data = summary.data;
@@ -171,9 +175,21 @@ export default function DisbursementsPage() {
       <SectionHeader icon={PieIcon} title="Status Breakdown" />
 
       <div className="flex flex-wrap items-center gap-3 justify-between mb-3">
-        <div className="text-sm text-gray-500">
-          Disbursed between <span className="font-semibold text-gray-700">{dateFrom}</span>
-          {" and "}<span className="font-semibold text-gray-700">{dateTo}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={statusLender}
+            onChange={(e) => setStatusLender(e.target.value)}
+            className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
+          >
+            <option value="">All Partners</option>
+            {(data.lenders || []).map((l) => (
+              <option key={l.lender_name} value={l.lender_name}>{l.lender_name}</option>
+            ))}
+          </select>
+          <div className="text-sm text-gray-500">
+            Disbursed between <span className="font-semibold text-gray-700">{dateFrom}</span>
+            {" and "}<span className="font-semibold text-gray-700">{dateTo}</span>
+          </div>
         </div>
         <div className="flex gap-x-2 flex-wrap">
           <button
