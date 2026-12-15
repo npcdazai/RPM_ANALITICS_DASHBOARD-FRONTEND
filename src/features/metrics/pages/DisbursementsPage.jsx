@@ -14,16 +14,28 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
-import { useDisbursementsSummary, useHourlyDisbursements } from "@/features/metrics/api";
+import { useDisbursementsSummary, useHourlyDisbursements, useDisbursementStatusRange } from "@/features/metrics/api";
+import { useStickyDateRange } from "@/hooks/useStickyFilters";
 
 const toDateStr = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const todayStr = toDateStr(new Date());
+const last30DaysStr = toDateStr(new Date(Date.now() - 29 * 864e5));
+const mtdStartStr = `${todayStr.slice(0, 7)}-01`;
 
 
 export default function DisbursementsPage() {
   const summary = useDisbursementsSummary();
+  /* Scoped to the Status Breakdown only. Every other widget on this page
+   * stays all-history, exactly as before -- widening them would silently
+   * change numbers the page has always shown. */
+  const { dateFrom, dateTo, setDateFrom, setDateTo } =
+    useStickyDateRange(last30DaysStr, todayStr, {
+      accept: ["today", "yesterday", "last7", "last30", "mtd"],
+    });
+  const statusQuery = useDisbursementStatusRange(dateFrom, dateTo);
+  const st = statusQuery.data;
   const hourlyQuery = useHourlyDisbursements();
   const data = summary.data;
   const hourlyDisbursements = hourlyQuery.data || [];
@@ -154,53 +166,162 @@ export default function DisbursementsPage() {
         </ResponsiveContainer>
       </ChartCard>
 
-      {/* Status Breakdown */}
+      {/* Status Breakdown (15-Dec-2026): date-scoped, with distinct
+          customer counts. Backs onto /disbursements/status-range. */}
       <SectionHeader icon={PieIcon} title="Status Breakdown" />
+
+      <div className="flex flex-wrap items-center gap-3 justify-between mb-3">
+        <div className="text-sm text-gray-500">
+          Disbursed between <span className="font-semibold text-gray-700">{dateFrom}</span>
+          {" and "}<span className="font-semibold text-gray-700">{dateTo}</span>
+        </div>
+        <div className="flex gap-x-2 flex-wrap">
+          <button
+            onClick={() => { setDateFrom(todayStr); setDateTo(todayStr); }}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              dateFrom === todayStr && dateTo === todayStr
+                ? "bg-primary-600 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            Today
+          </button>
+          <button
+            onClick={() => { setDateFrom(toDateStr(new Date(Date.now() - 6 * 864e5))); setDateTo(todayStr); }}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              dateFrom === toDateStr(new Date(Date.now() - 6 * 864e5)) && dateTo === todayStr
+                ? "bg-primary-600 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            Last 7 days
+          </button>
+          <button
+            onClick={() => { setDateFrom(last30DaysStr); setDateTo(todayStr); }}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              dateFrom === last30DaysStr && dateTo === todayStr
+                ? "bg-primary-600 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            Last 30 days
+          </button>
+          <button
+            onClick={() => { setDateFrom(mtdStartStr); setDateTo(todayStr); }}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              dateFrom === mtdStartStr && dateTo === todayStr
+                ? "bg-primary-600 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            MTD
+          </button>
+        </div>
+      </div>
+
+      {statusQuery.isError ? (
+        <ErrorState error={statusQuery.error} onRetry={statusQuery.refetch} />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <ChartCard title="Disbursement Status" subtitle="Distribution by status">
+        <ChartCard title="Disbursement Status" subtitle={`In range · ${formatIndian(st?.total?.applications ?? 0)} applications`}>
           <ResponsiveContainer width="100%" height={340}>
             <PieChart>
               <Pie
-                data={data.status_distribution || []}
-                dataKey="cnt"
+                data={st?.rows || []}
+                dataKey="applications"
                 nameKey="status"
                 cx="50%" cy="50%"
                 innerRadius={70} outerRadius={130}
                 paddingAngle={3}
-                label={({ status, cnt }) => `${status}: ${formatIndian(cnt)}`}
+                label={({ status, applications }) => `${status}: ${formatIndian(applications)}`}
               >
-                {(data.status_distribution || []).map((entry, i) => {
+                {(st?.rows || []).map((entry, i) => {
                   const c = entry.status === "completed" ? "#2F8EE0" : entry.status === "pending" ? "#FFA723" : "#D32F2F";
                   return <Cell key={i} fill={c} />;
                 })}
               </Pie>
-              <Tooltip {...TOOLTIP_STYLE} formatter={(v) => [formatIndian(v), "Count"]} />
+              <Tooltip {...TOOLTIP_STYLE} formatter={(v) => [formatIndian(v), "Applications"]} />
             </PieChart>
           </ResponsiveContainer>
         </ChartCard>
 
-        {/* Status Cards */}
         <div className="space-y-3">
-          {(data.status_distribution || []).map((s) => {
-            const total = (data.status_distribution || []).reduce((sum, d) => sum + d.cnt, 0);
-            const pct = total > 0 ? (s.cnt / total * 100) : 0;
-            const theme = { completed: "light-blue", pending: "orange", failed: "red" }[s.status] || "blue";
-            const icon = { completed: CheckCircle, pending: Hourglass, failed: XCircle }[s.status] || Banknote;
+          {(st?.rows || []).map((sRow) => {
+            const theme = { completed: "light-blue", pending: "orange", failed: "red" }[sRow.status] || "blue";
+            const icon = { completed: CheckCircle, pending: Hourglass, failed: XCircle }[sRow.status] || Banknote;
             return (
               <KPICard
-                key={s.status}
+                key={sRow.status}
                 size="sm"
                 theme={theme}
                 icon={icon}
-                label={<span className="capitalize">{s.status}</span>}
-                value={formatIndian(s.cnt)}
-                subtitle={`${pct.toFixed(1)}% · ${fmtCompact(s.total)}`}
-                progress={pct}
+                label={<span className="capitalize">{sRow.status}</span>}
+                value={formatIndian(sRow.applications)}
+                subtitle={`${formatIndian(sRow.customers)} customers · ${sRow.pct_applications ?? 0}% · ${fmtCompact(sRow.amount)}`}
+                progress={sRow.pct_applications ?? 0}
               />
             );
           })}
+          {!(st?.rows || []).length && (
+            <div className="text-sm text-gray-500 px-1">No disbursals in this range.</div>
+          )}
         </div>
       </div>
+      )}
+
+      {/* Applications vs distinct customers, and the undated backlog.
+          Pending rows carry no disbursed_at, so they cannot sit on a day:
+          they are point-in-time and NOT filtered by the range above. */}
+      <ChartCard title="Status detail" subtitle="Applications vs distinct customers">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-gray-500 border-b border-gray-200">
+                <th className="py-2 pr-4 font-medium">Status</th>
+                <th className="py-2 pr-4 font-medium text-right">Applications</th>
+                <th className="py-2 pr-4 font-medium text-right">Customers</th>
+                <th className="py-2 pr-4 font-medium text-right">% of applications</th>
+                <th className="py-2 pr-4 font-medium text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(st?.rows || []).map((r) => (
+                <tr key={r.status} className="border-b border-gray-100">
+                  <td className="py-2 pr-4 capitalize">{r.status}</td>
+                  <td className="py-2 pr-4 text-right">{formatIndian(r.applications)}</td>
+                  <td className="py-2 pr-4 text-right">{formatIndian(r.customers)}</td>
+                  <td className="py-2 pr-4 text-right">{r.pct_applications ?? 0}%</td>
+                  <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
+                </tr>
+              ))}
+              {st?.total && (
+                <tr className="font-semibold bg-gray-50">
+                  <td className="py-2 pr-4">Total (in range)</td>
+                  <td className="py-2 pr-4 text-right">{formatIndian(st.total.applications)}</td>
+                  <td className="py-2 pr-4 text-right">{formatIndian(st.total.customers)}</td>
+                  <td className="py-2 pr-4 text-right">100%</td>
+                  <td className="py-2 pr-4 text-right">{fmtCompact(st.total.amount)}</td>
+                </tr>
+              )}
+              {(st?.backlog?.rows || []).map((r) => (
+                <tr key={`bk-${r.status}`} className="border-b border-gray-100 text-gray-500">
+                  <td className="py-2 pr-4"><span className="capitalize">{r.status}</span> <span className="text-xs text-gray-400">(backlog, as of now)</span></td>
+                  <td className="py-2 pr-4 text-right">{formatIndian(r.applications)}</td>
+                  <td className="py-2 pr-4 text-right">{formatIndian(r.customers)}</td>
+                  <td className="py-2 pr-4 text-right">—</td>
+                  <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-gray-500 mt-3">
+          Customers are distinct per status and are not added across rows — one person can hold both a
+          completed and a pending loan. Backlog rows have no disbursal date, so they are counted as of now
+          rather than inside the selected range.
+          {st?.reconciliation ? ` Counted disbursals in range: ${formatIndian(st.reconciliation.counted)}.` : ""}
+        </p>
+      </ChartCard>
 
     </div>
   );

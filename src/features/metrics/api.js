@@ -28,6 +28,15 @@ export const useFeesSummary = (dateFrom, dateTo) =>
 export const useDisbursementsSummary = (dateFrom, dateTo) =>
   useApiQuery("/disbursements/summary", { params: rangeParams(dateFrom, dateTo) });
 
+/**
+ * Disbursement status breakdown for an IST range (15-Dec-2026): applications
+ * AND distinct customers per status. `counted` reconciles with the summary
+ * range total_disbursed. Rows with no disbursed_at (today: every pending row)
+ * arrive under `backlog` as point-in-time counts, NOT range-filtered.
+ */
+export const useDisbursementStatusRange = (dateFrom, dateTo) =>
+  useApiQuery("/disbursements/status-range", { params: rangeParams(dateFrom, dateTo) });
+
 /** Per-hour disbursement counts for today vs yesterday. Live rail on the page. */
 export const useHourlyDisbursements = () => useApiQuery("/disbursements/hourly");
 
