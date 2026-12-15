@@ -66,7 +66,7 @@ export default function DisbursementsPage() {
           >
             <option value="">All Partners</option>
             {(data.lenders || []).map((l) => (
-              <option key={l.lender_name} value={l.lender_name}>{l.lender_name}</option>
+              <option key={l.lender_name} value={l.lender_name}>{l.label || l.lender_name}</option>
             ))}
           </select>
         </div>
