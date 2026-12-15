@@ -1,4 +1,5 @@
 import { Calendar, MapPin, Megaphone, Users, X } from "lucide-react";
+import StickyFilterBar from "@/components/StickyFilterBar";
 import { formatIndian } from "@/lib/format";
 import { RANGE_PRESETS } from "../useKpiFilters";
 import { useKpiOptions } from "../api";
@@ -28,11 +29,14 @@ function Select({ icon: Icon, label, value, onChange, options, allLabel }) {
   );
 }
 
-export default function KpiFilterBar({ filters }) {
+export default function KpiFilterBar({ filters, sticky = true }) {
   const { range, from, to, region, segment, channel, setRange, setCustom, setFilter, clearFilters, activeFilters } = filters;
   const opts = useKpiOptions(filters.apiParams).data;
 
+  const Shell = sticky ? StickyFilterBar : "div";
+
   return (
+    <Shell>
     <div className="card px-3 py-3 sm:px-4 flex flex-wrap items-center gap-2">
       <div className="inline-flex rounded-xl bg-gray-100 p-1" role="radiogroup" aria-label="Date range">
         {RANGE_PRESETS.map((p) => (
@@ -76,5 +80,6 @@ export default function KpiFilterBar({ filters }) {
         </button>
       )}
     </div>
+    </Shell>
   );
 }

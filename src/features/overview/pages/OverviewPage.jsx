@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   UserPlus,
@@ -51,6 +50,9 @@ import { useKpiSummary } from "@/features/kpis/api";
 import RegionTab from "../components/RegionTab";
 import IntelPage from "@/features/intel/pages/IntelPage";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
+import { useStickyDateRange } from "@/hooks/useStickyFilters";
+import StickyFilterBar from "@/components/StickyFilterBar";
+import useStickyOffset from "@/hooks/useStickyOffset";
 
 // Local-date formatter. toISOString() would emit the UTC date, which in IST
 // (UTC+5:30) is the *previous* day between 00:00 and 05:30 — that would make
@@ -91,11 +93,16 @@ export default function OverviewPage() {
 function LiveToday() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // The range comes back in the URL when the user returns from a KPI page.
-  const [rangeFrom, setDateFrom] = useState(
-    () => searchParams.get("date_from") || todayStr);
-  const [rangeTo, setDateTo] = useState(
-    () => searchParams.get("date_to") || todayStr);
+  const { ref: stripRef, offsetStyle } = useStickyOffset();
+  /* The range comes back in the URL when the user returns from a KPI page;
+   * that link still wins. Otherwise the range is sticky — whatever was picked
+   * on the last page visited — and `todayStr` is only the fresh-tab fallback.
+   * Aliased to rangeFrom/rangeTo: this is the PICKER's value, which the live
+   * strip below overrides with Today off the By Region tab. */
+  const { dateFrom: rangeFrom, dateTo: rangeTo, setDateFrom, setDateTo } = useStickyDateRange(
+    searchParams.get("from") || searchParams.get("date_from") || todayStr,
+    searchParams.get("to") || searchParams.get("date_to") || todayStr,
+  );
 
   // Dashboard tabs (?tab=region), kept in the URL so the tab is linkable and
   // survives Back.
@@ -270,7 +277,16 @@ function LiveToday() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={offsetStyle}>
+      {/* Title + tabs pin as the top layer; the date band (By Region only)
+          pins beneath them via --qm-sticky-offset. Full-bleed backdrop so
+          content scrolls under an opaque band, not past floating text. */}
+      <div
+        ref={stripRef}
+        className="sticky top-0 z-40 space-y-3
+                   -mx-4 px-4 sm:-mx-6 sm:px-6 xl:-mx-8 xl:px-8 pt-2
+                   bg-primary-50/95 supports-[backdrop-filter]:bg-primary-50/80 supports-[backdrop-filter]:backdrop-blur"
+      >
       {/* Page Title */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Overview</h1>
@@ -289,9 +305,11 @@ function LiveToday() {
           </button>
         ))}
       </div>
+      </div>
 
       {/* Date range: By Region only (the live strip is always Today). */}
       {tab === "region" && (
+        <StickyFilterBar>
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
           <Calendar className="w-4 h-4 text-gray-400" />
@@ -388,6 +406,7 @@ function LiveToday() {
           </span>
         )}
       </div>
+        </StickyFilterBar>
       )}
 
       {tab === "region" ? (

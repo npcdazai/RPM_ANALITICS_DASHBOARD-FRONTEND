@@ -8,6 +8,8 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { useFunnelStages, useFunnelStanding } from "../api";
+import { useStickyDateRange } from "@/hooks/useStickyFilters";
+import StickyFilterBar from "@/components/StickyFilterBar";
 
 // Local-date formatter. toISOString() emits the UTC date, which in IST
 // (UTC+5:30) is the *previous* day between 00:00 and 05:30 — that would make
@@ -209,8 +211,10 @@ function StageBreakdownModal({ title, subtitle, tone, rows, total, onClose }) {
 export default function FunnelPage() {
   const [userType, setUserType] = useState("total");
   const [mode, setMode] = useState("activity");
-  const [dateFrom, setDateFrom] = useState(todayStr);
-  const [dateTo, setDateTo] = useState(todayStr);
+  /* Sticky: the range carries over from whatever page the user came
+   * from; todayStr/todayStr is only the fallback for a fresh tab. */
+  const { dateFrom, dateTo, setDateFrom, setDateTo } =
+    useStickyDateRange(todayStr, todayStr);
   // Which standing status row has its stage breakdown open, if any.
   const [breakdown, setBreakdown] = useState(null);
   const isCohort = mode === "cohort";
@@ -333,6 +337,7 @@ export default function FunnelPage() {
       </div>
 
       {/* Date Range Filter */}
+      <StickyFilterBar>
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
           <Calendar className="w-4 h-4 text-gray-400" />
@@ -372,6 +377,7 @@ export default function FunnelPage() {
         <span className="text-xs text-primary-600 font-medium bg-primary-50 px-3 py-1.5 rounded-lg">Showing: {rangeLabel}</span>
         {stagesQuery.isFetching && <span className="text-xs text-gray-400">Refreshing…</span>}
       </div>
+      </StickyFilterBar>
 
       {/* Funnel mode: what a stage count means */}
       <div className="flex items-center gap-2 flex-wrap">

@@ -27,6 +27,8 @@ import { Swatch, Empty, BarList, MixBar, Legend4, Table, Segmented } from "@/fea
 import {
   CATS, CAT, KPI_VIEWS, OVERALL_COLOR, CREDIT_COLOR, HEAT_RGB, humanize, fmtHours, fmtPeriod, pctOr, daysAgo, todayStr, DATE_PRESETS, downloadCsv, selectCls,
 } from "@/features/metrics/components/rejectionsShared";
+import { useStickyDateRange } from "@/hooks/useStickyFilters";
+import StickyFilterBar from "@/components/StickyFilterBar";
 
 /*
  * Rejection Analysis — who rejects, why, where in the journey, how fast, and
@@ -65,8 +67,10 @@ export default function RejectionsPage() {
     setSearchParams((p) => { const n = new URLSearchParams(p); ["d", "rc", "r"].forEach((k) => n.delete(k)); return n; });
   };
   const kpiClick = (v, what) => ({ onClick: () => openDrill(v), title: `Click for the ${what} deep-dive` });
-  const [dateFrom, setDateFrom] = useState(daysAgo(29));
-  const [dateTo, setDateTo] = useState(todayStr);
+  /* Sticky: the range carries over from whatever page the user came
+   * from; daysAgo(29)/todayStr is only the fallback for a fresh tab. */
+  const { dateFrom, dateTo, setDateFrom, setDateTo } =
+    useStickyDateRange(daysAgo(29), todayStr);
   const [basis, setBasis] = useState("cohort");
   const [lender, setLender] = useState("");
   const [channel, setChannel] = useState("");
@@ -128,6 +132,7 @@ export default function RejectionsPage() {
       </div>
 
       {/* ── filters ────────────────────────────────────────────────────── */}
+      <StickyFilterBar>
       <div className="card p-4 space-y-3">
         <div className="flex items-center gap-2.5 flex-wrap">
           <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3 py-2 shadow-sm">
@@ -199,6 +204,7 @@ export default function RejectionsPage() {
           )}
         </div>
       </div>
+      </StickyFilterBar>
 
       {detailOpen ? (
         <RejectionDrill view={drillView} onBack={closeReason} onOpen={openDrill}

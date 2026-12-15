@@ -18,6 +18,8 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { useFeesSummary } from "@/features/metrics/api";
 import { useHourlyFees } from "@/features/overview/api";
+import { useStickyDateRange } from "@/hooks/useStickyFilters";
+import StickyFilterBar from "@/components/StickyFilterBar";
 
 const toDateStr = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -29,8 +31,13 @@ const last30DaysStr = toDateStr(new Date(Date.now() - 29 * 864e5));
 const mtdStartStr = `${todayStr.slice(0, 7)}-01`;
 
 export default function FeesPage() {
-  const [dateFrom, setDateFrom] = useState(todayStr);
-  const [dateTo, setDateTo] = useState(todayStr);
+  /* Sticky: the range carries over from whatever page the user came
+   * from; todayStr/todayStr is only the fallback for a fresh tab. */
+  const { dateFrom, dateTo, setDateFrom, setDateTo } =
+    useStickyDateRange(todayStr, todayStr, {
+      /* The only ranges these pages have numbers for; see useStickyDateRange. */
+      accept: ["today", "yesterday", "last7", "last30", "mtd"],
+    });
   const [selPartner, setSelPartner] = useState("ALL");
   const [loading] = useState(false);
 
@@ -168,6 +175,11 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
       {/* Today's lender fee collection  */}
       <SectionHeader title={"Lender Wise Fee collection"} icon={Activity} />
 
+{/* The date buttons scope the lender breakdown below, not the whole
+    page, so the pin is bounded by this section: it releases once the
+    section scrolls past instead of following the user down the page. */}
+<div className="relative">
+<StickyFilterBar>
 <div className="flex flex-wrap items-center gap-3 justify-between">
   <div>
     <select
@@ -269,6 +281,7 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
 
   </div>
 </div>
+</StickyFilterBar>
 
 <div className="kpi-grid mt-4">
   <KPICard
@@ -289,6 +302,7 @@ const averageAmountDisplay = formatCurrency(rawAvgAmount);
     value={averageAmountDisplay}
     subtitle={isToday ? `Yesterday: ${formatCurrency(yesterdayTxnAmt)}` : rangeLabel}
   />
+</div>
 </div>
 
       {/* Daily Fee Count */}

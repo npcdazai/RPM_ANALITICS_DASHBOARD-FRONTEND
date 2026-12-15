@@ -17,6 +17,8 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { campaignListParams, useCampaignSummary } from "@/features/analytics/api";
 import PagedDataTable from "@/components/table/PagedDataTable";
+import { useStickyDateRange } from "@/hooks/useStickyFilters";
+import StickyFilterBar from "@/components/StickyFilterBar";
 
 // IST-safe local-date formatter (toISOString() would emit the UTC date).
 const toDateStr = (d) =>
@@ -109,8 +111,10 @@ function Metric({ label, value, note, icon, accent = "primary", danger = false }
 
 export default function CampaignPage() {
   // Campaigns are judged day by day, so open on Today.
-  const [dateFrom, setDateFrom] = useState(todayStr);
-  const [dateTo, setDateTo] = useState(todayStr);
+  /* Sticky: the range carries over from whatever page the user came
+   * from; todayStr/todayStr is only the fallback for a fresh tab. */
+  const { dateFrom, dateTo, setDateFrom, setDateTo } =
+    useStickyDateRange(todayStr, todayStr);
   const [entity, setEntity] = useState("");
   const [segment, setSegment] = useState("");
 
@@ -152,6 +156,7 @@ export default function CampaignPage() {
       </div>
 
       {/* Date range */}
+      <StickyFilterBar>
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
           <Calendar className="w-4 h-4 text-gray-400" />
@@ -191,6 +196,7 @@ export default function CampaignPage() {
         <span className="text-xs text-primary-600 font-medium bg-primary-50 px-3 py-1.5 rounded-lg">Showing: {rangeLabel}</span>
         {summary.isFetching && <span className="text-xs text-gray-400">Refreshing…</span>}
       </div>
+      </StickyFilterBar>
 
       {/* Entity + segment chips */}
       <div className="space-y-2">

@@ -10,6 +10,7 @@ import PagedSectionTable from "../components/PagedSectionTable";
 import useIntelFilters from "../hooks/useIntelFilters";
 import IntelFilterBar from "../components/IntelFilterBar";
 import PageBar from "../components/PageBar";
+import StickyFilterBar from "@/components/StickyFilterBar";
 import NeedsPanel from "../components/NeedsPanel";
 import KpiGrid from "../components/KpiGrid";
 import SectionTable from "../components/SectionTable";
@@ -137,40 +138,52 @@ export default function IntelPage({ pageKey: propKey }) {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="page-title">{pageConfig.label}</h1>
-          {pageConfig.question && (
-            <p className="text-sm text-gray-500 mt-1">{pageConfig.question}</p>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <ExportButton pageKey={pageKey} params={filters.apiParams} />
-          <LiveBadge
-            lastUpdated={pageQuery.lastUpdated}
-            onRefresh={() => {
-              metaQuery.refetch();
-              pageQuery.refetch();
-            }}
-          />
-        </div>
-      </div>
+      {/* Title, global filters and the page's own controls pin together as ONE
+          band, below the tab strip TabbedPage pins above it.
+          Stacking two independent sticky elements would need the second to
+          know the first's height, which changes as the filter row wraps on
+          narrow screens; one shell sidesteps that entirely.
 
-      {/* Global Filter Bar */}
-      <IntelFilterBar
-        filters={filters}
-        meta={metaQuery.data}
-        pageKey={pageKey}
-      />
+          The height cap matters: a few page bars are not one row. TargetBar
+          carries a CSV upload panel and a lender x customer-type grid, and
+          pinned unbounded it would hold most of the viewport hostage. Capped,
+          a tall bar scrolls inside its own band and the page keeps its room.
+          The cap is inert for the single-row bars, which is nearly all of
+          them. */}
+      <StickyFilterBar className="space-y-3 max-h-[60vh] overflow-y-auto">
+        {/* Page Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="page-title">{pageConfig.label}</h1>
+            {pageConfig.question && (
+              <p className="text-sm text-gray-500 mt-1">{pageConfig.question}</p>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <ExportButton pageKey={pageKey} params={filters.apiParams} />
+            <LiveBadge
+              lastUpdated={pageQuery.lastUpdated}
+              onRefresh={() => {
+                metaQuery.refetch();
+                pageQuery.refetch();
+              }}
+            />
+          </div>
+        </div>
 
-      {/* Page-Specific Control Bar */}
-      <PageBar
-        pageKey={pageKey}
-        filters={filters}
-        data={pageQuery.data}
-        meta={metaQuery.data}
-      />
+        <IntelFilterBar
+          filters={filters}
+          meta={metaQuery.data}
+          pageKey={pageKey}
+          sticky={false}
+        />
+        <PageBar
+          pageKey={pageKey}
+          filters={filters}
+          data={pageQuery.data}
+          meta={metaQuery.data}
+        />
+      </StickyFilterBar>
 
       {/* 503 Rollup Not Ready Notice */}
       {is503NotReady && (

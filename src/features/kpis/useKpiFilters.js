@@ -1,5 +1,13 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import {
+  stickyDateDefault,
+  stickyFamilyDefault,
+  useStickyPersist,
+  useStickyUrlMirror,
+} from "@/hooks/useStickyFilters";
+
+const FAMILY = "kpi";
 
 /*
  * Global filters for the KPI explorer, kept in the URL so they survive
@@ -36,20 +44,40 @@ const FILTER_KEYS = ["region", "segment", "channel"];
 
 export default function useKpiFilters() {
   const [params, setParams] = useSearchParams();
+
+  /* This tab's last range, in KPI vocabulary. `preset` is a RANGE_PRESETS key
+   * when this family has an equivalent (so it re-resolves against today),
+   * otherwise null and the literal dates are used as a custom range. */
+  const sticky = useMemo(() => stickyDateDefault(FAMILY), []);
+  const stickyFilters = useMemo(() => stickyFamilyDefault(FAMILY), []);
+
   const customFrom = params.get("from") || params.get("date_from");
   const customTo = params.get("to") || params.get("date_to");
-  const range = params.get("range") || (customFrom || customTo ? "custom" : DEFAULT_RANGE);
+  const range =
+    params.get("range") ||
+    (customFrom || customTo ? "custom" : sticky?.preset || (sticky ? "custom" : DEFAULT_RANGE));
 
   const { from, to } = useMemo(() => {
     const preset = RANGE_PRESETS.find((p) => p.key === range);
     if (preset) return preset.resolve();
     const today = daysAgo(0);
-    return { from: customFrom || daysAgo(29), to: customTo || today };
-  }, [range, customFrom, customTo]);
+    return {
+      from: customFrom || sticky?.from || daysAgo(29),
+      to: customTo || sticky?.to || today,
+    };
+  }, [range, customFrom, customTo, sticky]);
 
-  const region = params.get("region") || "";
-  const segment = params.get("segment") || "";
-  const channel = params.get("channel") || "";
+  const region = params.get("region") || stickyFilters.region || "";
+  const segment = params.get("segment") || stickyFilters.segment || "";
+  const channel = params.get("channel") || stickyFilters.channel || "";
+
+  /* Remember the range and filters for whatever page comes next. */
+  useStickyPersist(FAMILY, {
+    presetKey: range,
+    from,
+    to,
+    filters: { region, segment, channel },
+  });
 
   const patch = useCallback(
     (changes) =>
@@ -74,6 +102,21 @@ export default function useKpiFilters() {
         { replace: true },
       ),
     [setParams],
+  );
+
+  /* Keep the address shareable when the range came from the store. */
+  useStickyUrlMirror(
+    setParams,
+    useCallback(
+      () => {
+        // The default range is the one spelling `patch` strips from the URL;
+        // mirroring it back would re-add the noise on every mount.
+        if (range === DEFAULT_RANGE) return null;
+        return range === "custom" ? { range, from, to } : { range };
+      },
+      [range, from, to],
+    ),
+    sticky !== null,
   );
 
   const setRange = useCallback((key) => patch({ range: key }), [patch]);

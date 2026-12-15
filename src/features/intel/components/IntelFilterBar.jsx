@@ -1,10 +1,14 @@
 import { Calendar, X } from "lucide-react";
+import StickyFilterBar from "@/components/StickyFilterBar";
 import { INTEL_PRESETS } from "../hooks/useIntelFilters";
 
 export default function IntelFilterBar({
   filters,
   meta,
   className = "",
+  /* Pinned to the top of the scroll area by default — intel tables run long
+   * and the filters have to stay reachable. */
+  sticky = true,
 }) {
   const {
     from,
@@ -29,8 +33,11 @@ export default function IntelFilterBar({
   const channelList = meta ? (view === "family" ? meta.families || [] : meta.channels || []) : [];
   const lenderList = meta?.lenders || [];
 
+  const Shell = sticky ? StickyFilterBar : "div";
+
   return (
-    <div className={`flex flex-wrap items-center gap-2.5 ${className}`}>
+    <Shell {...(sticky ? {} : { className })}>
+    <div className={`flex flex-wrap items-center gap-2.5 ${sticky ? className : ""}`}>
       {/* Date From */}
       <div
         className={`flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3.5 py-2 shadow-sm ${
@@ -179,5 +186,6 @@ export default function IntelFilterBar({
         <option value="none">No lender assigned</option>
       </select>
     </div>
+    </Shell>
   );
 }

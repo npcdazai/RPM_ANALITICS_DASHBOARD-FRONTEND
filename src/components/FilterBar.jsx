@@ -1,4 +1,5 @@
 import { Calendar } from "lucide-react";
+import StickyFilterBar from "@/components/StickyFilterBar";
 import {
   PERIOD_PRESETS,
   CHANNEL_OPTIONS,
@@ -28,6 +29,10 @@ export default function FilterBar({
   channelOptions = CHANNEL_OPTIONS,
   lenderOptions = LENDER_OPTIONS,
   className = "",
+  /* Pinned to the top of the scroll area by default, so the filters stay
+   * reachable on long pages. Pass sticky={false} where the bar sits inside a
+   * card or modal that does its own scrolling. */
+  sticky = true,
 }) {
   const {
     dateFrom,
@@ -46,8 +51,12 @@ export default function FilterBar({
     quickPresetKeys.includes(p.key),
   );
 
+  const Shell = sticky ? StickyFilterBar : "div";
+  const shellProps = sticky ? {} : { className };
+
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+    <Shell {...shellProps}>
+    <div className={`flex flex-wrap items-center gap-2 ${sticky ? className : ""}`}>
       <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
         <Calendar className="w-4 h-4 text-gray-400" />
         <span className="text-xs text-gray-500 font-medium">From</span>
@@ -118,5 +127,6 @@ export default function FilterBar({
         </select>
       )}
     </div>
+    </Shell>
   );
 }
