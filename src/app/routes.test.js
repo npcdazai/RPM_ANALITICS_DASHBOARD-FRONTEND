@@ -61,7 +61,7 @@ describe("route config", () => {
       ["Acquisition", ["Channels", "Campaigns"]],
       ["Journey", ["Funnel", "Assessment fees", "Rejections", "Customers", "In-funnel now"]],
       ["Lending", ["Disbursals", "Lenders", "Lender limits"]],
-      ["Collections", ["Collections", "NPA", "Collection allocation"]],
+      ["Collections", ["Collections MIS", "Collections", "NPA", "Collection allocation"]],
       ["Money", ["Revenue & expenses", "Forecast & planning"]],
       ["Records", ["Lead explorer", "Standards", "Commercial rules"]],
       ["Admin / Ops", ["API monitoring", "BRE", "Users", "Roles", "Permission matrix", "Audit Log"]],

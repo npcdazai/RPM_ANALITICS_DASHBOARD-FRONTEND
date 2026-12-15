@@ -3,6 +3,7 @@ import {
   Ban,
   Banknote,
   FileClock,
+  HandCoins,
   KeyRound,
   LayoutDashboard,
   MessageSquare,
@@ -148,6 +149,26 @@ const CUSTOMERS = tabbed({
   tabs: [intelTab("segments", "segments"), intelTab("repeat", "repeat")],
 });
 
+// Collections MIS (15-Dec-2026): the collections team's portal (mis_portal
+// /quickmoney/collections), QuickMoney only. One page, eight tabs; the shared
+// selection (lender, due range, as of) lives in features/collections/lib/filters.
+const collTab = (key, label, loader) => classicTab(key, label, "dash.collections_mis", page(loader));
+const COLLECTIONS_MIS = tabbed({
+  path: "/collections",
+  label: "Collections MIS",
+  icon: HandCoins,
+  tabs: [
+    collTab("overview", "Overview", () => import("@/features/collections/pages/OverviewTab")),
+    collTab("month-wise", "Month-wise", () => import("@/features/collections/pages/DuesTab").then((m) => ({ default: m.MonthWiseTab }))),
+    collTab("day-wise", "Day-wise", () => import("@/features/collections/pages/DuesTab").then((m) => ({ default: m.DayWiseTab }))),
+    collTab("same-day", "Same day comparison", () => import("@/features/collections/pages/SameDayTab")),
+    collTab("recovery", "Recovery progress", () => import("@/features/collections/pages/RecoveryTab")),
+    collTab("overdue", "Overdue", () => import("@/features/collections/pages/OverdueTab")),
+    collTab("payments", "Payments & auto-debit", () => import("@/features/collections/pages/PaymentsTab")),
+    collTab("npa", "NPA & FLDG settlement", () => import("@/features/collections/pages/NpaTab")),
+  ],
+});
+
 const COLLECTIONS = tabbed({
   path: "/intel/collections",
   label: "Collections",
@@ -219,7 +240,7 @@ const SECTION_ITEMS = {
   Acquisition: [CHANNELS, CAMPAIGNS],
   Journey: [FUNNEL, FEES, REJECTIONS, CUSTOMERS],
   Lending: [DISBURSALS, ["lender", { label: "Lenders" }], "limits"],
-  Collections: [COLLECTIONS, "npa", "alloc"],
+  Collections: [COLLECTIONS_MIS, COLLECTIONS, "npa", "alloc"],
   Money: ["economics", "forecast"],
   Records: ["leads", "standards", "rules"],
   "Admin / Ops": ["api", BRE, ...ADMIN_ITEMS],
