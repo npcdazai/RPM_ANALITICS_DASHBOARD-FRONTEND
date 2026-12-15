@@ -3,6 +3,7 @@ import {
   Ban,
   Banknote,
   FileClock,
+  Funnel,
   HandCoins,
   KeyRound,
   LayoutDashboard,
@@ -117,10 +118,24 @@ const FUNNEL = tabbed({
   tabs: [
     intelTab("funnel", "turnaround"),
     intelTab("dayfunnel", "by-day", "By day"),
-    // Old Conversion Funnel: AF-paid cohort funnel, sign-up cohort table, standing.
-    classicTab("cohorts", "AF-paid & sign-up cohorts", "dash.funnel", FunnelPage),
   ],
 });
+
+/**
+ * Conversion funnel: the AF-paid cohort funnel, the sign-up cohort table and
+ * the standing of AF-paid applications, with the Total / Fresh / Repeat user
+ * filter. 15-Dec-2026: back to its own sidebar page under Journey. The
+ * 11-Dec regroup had folded it into /intel/funnel as a third tab, where it
+ * was easy to miss -- it answers a different question from Turnaround and
+ * By day, and it is the page people go looking for by name.
+ */
+const CONVERSION_FUNNEL = {
+  path: "/funnel",
+  label: "Conversion funnel",
+  icon: Funnel,
+  ...gate(["dash.funnel"]),
+  Component: FunnelPage,
+};
 
 const FEES = tabbed({
   path: "/intel/af",
@@ -238,7 +253,7 @@ const SECTION_ITEMS = {
   Overview: [OVERVIEW],
   Performance: ["target", "daily", "monthly", "quarterly", "yearly"],
   Acquisition: [CHANNELS, CAMPAIGNS],
-  Journey: [FUNNEL, FEES, REJECTIONS, CUSTOMERS],
+  Journey: [FUNNEL, CONVERSION_FUNNEL, FEES, REJECTIONS, CUSTOMERS],
   Lending: [DISBURSALS, ["lender", { label: "Lenders" }], "limits"],
   Collections: [COLLECTIONS_MIS, COLLECTIONS, "npa", "alloc"],
   Money: ["economics", "forecast"],
@@ -308,7 +323,6 @@ export const REDIRECTS = [
   { from: "/campaign", to: "/campaigns?tab=delivery" },
   { from: "/intel/campaigns", to: "/campaigns?tab=outcomes" },
   { from: "/intel/dayfunnel", to: "/intel/funnel?tab=by-day" },
-  { from: "/funnel", to: "/intel/funnel?tab=cohorts" },
   { from: "/kyc", to: "/intel/funnel" },
   { from: "/dropoff", to: "/intel/funnel" },
   { from: "/fees", to: "/intel/af?tab=fee-collection" },
