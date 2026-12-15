@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Download, Save, Search, Trash2, Upload } from "lucide-react";
+import { ChevronRight, Download, Save, Search, Trash2, Upload } from "lucide-react";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import {
   addExpense,
@@ -263,6 +263,12 @@ function TargetBar({ filters, data, meta, user }) {
     </div>
   );
   const dflt = data?.month === month ? data?.target_default : null;
+  /* <details> is stateful here on purpose: typing in a target field
+   * re-renders TargetBar, and a bare open={...} prop can slam the panel
+   * shut mid-edit. Track the user's own toggle, and re-open only when the
+   * month changes to one with no saved target. */
+  const [openTargets, setOpenTargets] = useState(false);
+  useEffect(() => { setOpenTargets(Boolean(dflt)); }, [month, dflt]);
   return (
     <>
       {dflt && (
@@ -274,10 +280,31 @@ function TargetBar({ filters, data, meta, user }) {
         </div>
       )}
       <Group>
+        {/* Month stays outside the accordion: it is the page filter, not a
+            target input, so it must be reachable without expanding. */}
         <div className={box}>
           <Label>Month</Label>
           <input type="month" className={input} value={month} onChange={(e) => filters.setPageParam("month", e.target.value)} />
         </div>
+      </Group>
+
+      {/* 15-Dec-2026: the target editor is long (five inputs, the lender x
+          fresh/repeat grid and the day-wise upload) and is read far more
+          often than it is edited, so it collapses. Native <details> --
+          same idiom as collections/Definitions.jsx: no dependency, and
+          keyboard + find-in-page work for free. Opens by itself when no
+          target is saved for the month, so the amber nudge stays actionable. */}
+      <details className="w-full basis-full group" open={openTargets}
+               onToggle={(e) => setOpenTargets(e.currentTarget.open)}>
+        <summary className="cursor-pointer select-none text-xs font-semibold text-gray-700 px-3 py-2 rounded-xl bg-white border border-gray-200 shadow-sm inline-flex items-center gap-2">
+          <ChevronRight className="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
+          Monthly targets — {monthLabel(month)}
+          <span className="font-normal text-gray-500">
+            {form.disb_amount ? `· target ₹${Number(form.disb_amount).toLocaleString("en-IN")}` : "· not set"}
+          </span>
+        </summary>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2">
         {field("disb_amount", "Target ₹", "w-32")}
         {field("ats", "ATS ₹", "w-20")}
         {field("af_to_disb_pct", "AF→disb %", "w-16", "0.01")}
@@ -298,9 +325,13 @@ function TargetBar({ filters, data, meta, user }) {
             <Save className="w-3.5 h-3.5" /> Save target
           </button>
         )}
-      </Group>
-      <SegmentTargets lenders={lenders} grid={grid} setGrid={setGrid} canEdit={canEdit} />
-      <DayTargetUpload pageKey="target" month={month} canEdit={canEdit} />
+        </div>
+
+        <div className="mt-3 space-y-3">
+          <SegmentTargets lenders={lenders} grid={grid} setGrid={setGrid} canEdit={canEdit} />
+          <DayTargetUpload pageKey="target" month={month} canEdit={canEdit} />
+        </div>
+      </details>
     </>
   );
 }
