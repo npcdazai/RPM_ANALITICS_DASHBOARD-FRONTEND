@@ -93,6 +93,20 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "node",
       include: ["src/**/*.test.{js,jsx}"],
+      /*
+       * 15-Dec-2026: the default pools ("threads" / "forks") collect every
+       * file and run none of it on this toolchain -- each suite dies in
+       * describe() with "Cannot read properties of undefined (reading
+       * 'config')", i.e. the worker state vitest's module loader should
+       * have installed is missing. Node 26 deprecates module.register(),
+       * which is how those pools inject it; the vm pools do not rely on it
+       * and run the suite correctly (25 files, 164 tests).
+       *
+       * The suite had been silently reporting "no tests" -- a green-looking
+       * zero -- so no frontend change was covered. Revisit when the
+       * toolchain moves: if "threads" runs the suite again, drop this.
+       */
+      pool: "vmThreads",
     },
   };
 });
