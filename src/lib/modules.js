@@ -33,7 +33,7 @@ const PAGES_BY_MODULE = {
     "dash.yearly"],
   sources: ["dash.campaigns", "dash.channels", "dash.lender", "dash.matrix", "dash.limits"],
   journey: ["dash.dayfunnel", "dash.funnel_tat", "dash.af", "dash.segments", "dash.repeat", "dash.infunnel"],
-  collections: ["dash.collections", "dash.servicing_collections", "dash.npa", "dash.alloc"],
+  collections: ["dash.collections", "dash.servicing_collections", "dash.npa", "dash.alloc", "dash.collections_mis"],
   money: ["dash.economics", "dash.forecast"],
   records: ["dash.leads", "dash.standards", "dash.api", "dash.rules"],
   analytics: ["dash.funnel", "dash.campaign", "dash.utm", "dash.dropoff", "dash.credit", "dash.bre"],
