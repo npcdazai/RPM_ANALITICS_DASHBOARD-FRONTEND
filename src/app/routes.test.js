@@ -55,44 +55,41 @@ describe("route config", () => {
 
   it("builds the approved sidebar", () => {
     expect(NAV_SECTIONS.map((s) => [s.label, s.items.map((i) => i.label)])).toEqual([
-      ["Overview", ["Overview"]],
-      ["Performance", ["Target vs Actual performance", "Daily · DoD / WoW", "Monthly · MoM",
-        "Quarterly · QoQ", "Yearly · YoY"]],
-      ["Acquisition", ["Channels", "Campaigns"]],
-      ["Journey", ["Funnel", "Conversion funnel", "Assessment fees", "Rejections", "Customers",
-        "In-funnel now"]],
-      ["Lending", ["Disbursals", "Lenders", "Lender limits"]],
-      ["Collections", ["Collections MIS", "Collections", "NPA", "Collection allocation"]],
-      ["Money", ["Revenue & expenses", "Forecast & planning"]],
-      ["Records", ["Lead explorer", "Standards", "Commercial rules"]],
-      ["Admin / Ops", ["API monitoring", "BRE", "Users", "Roles", "Permission matrix", "Audit Log"]],
+      ["RapidMoney", [
+        "Executive overview", "RapidMoney analytics", "KYC & verification",
+        "Source & campaign", "Disbursal overview", "Repayments",
+        "Lender performance",
+      ]],
+      ["Performance", [
+        "Target vs Actual performance", "Daily · DoD / WoW", "Monthly · MoM",
+        "Quarterly · QoQ", "Yearly · YoY",
+      ]],
+      ["Journey", [
+        "Funnel", "Conversion funnel", "Assessment fees",
+        "Rejection analysis", "Customer analytics", "Cohorts & retention", "In-funnel now",
+      ]],
+      ["Collections", [
+        "Collections MIS", "Collections", "NPA", "Collection allocation",
+      ]],
+      ["Money", [
+        "Revenue & expenses", "Forecast & planning",
+      ]],
+      ["Records", [
+        "Lead explorer", "Database & quality", "Standards", "Commercial rules",
+      ]],
+      ["Admin / Ops", [
+        "API monitoring", "BRE", "Users", "Roles", "Permission matrix", "Audit Log",
+      ]],
     ]);
   });
 
-  it("reaches every intel page: in the sidebar, as a tab, or merged into Overview", () => {
-    expect(INTEL_PAGES).toHaveLength(26);
-    const byPath = Object.fromEntries(navItems.map((i) => [i.path, i]));
-    const tabKeys = new Set(navItems.flatMap((i) => (i.tabs || []).map((t) => t.intelKey)));
-    for (const p of INTEL_PAGES) {
-      expect(p.permission.startsWith("dash."), p.key).toBe(true);
-      if (p.key === "overview") {
-        expect(byPath["/"].anyPermission).toContain(p.permission);
-      } else if (HOSTED_INTEL_KEYS.has(p.key)) {
-        expect(tabKeys.has(p.key), p.key).toBe(true);
-      } else {
-        expect(byPath[p.path], p.path).toBeDefined();
-        expect(byPath[p.path].permission).toBe(p.permission);
-      }
+  it("routes every RapidMoney page under /rapidmoney and reaches it", () => {
+    const routed = new Set(APP_ROUTES.map((r) => r.path));
+    for (const item of navItems) {
+      // One page is the dashboard root; the rest live under /rapidmoney.
+      expect(item.path === "/" || item.path.startsWith("/rapidmoney"), item.path).toBe(true);
+      expect(routed.has(item.path), item.path).toBe(true);
     }
-  });
-
-  it("lets a role that could open an old page still open it where it lives now", () => {
-    // Old page permission -> it must gate some sidebar item (directly or as a tab).
-    const gated = new Set(navItems.flatMap((i) => [...permsOf(i), ...(i.tabs || []).map((t) => t.permission)]));
-    const kept = ["dash.overview", "dash.executive_overview", "dash.funnel", "dash.campaign",
-      "dash.fees", "dash.disbursements", "dash.rejections", "dash.repayments", "dash.credit", "dash.bre",
-      ...INTEL_PAGES.map((p) => p.permission)];
-    for (const perm of kept) expect(gated.has(perm), perm).toBe(true);
   });
 
   it("only offers a tab to holders of its permission (item gate = any tab's)", () => {

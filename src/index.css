@@ -3,19 +3,22 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  /* QuickMoney "Electric Sunset" palette.
-     Brand anchors: 50 #EDF5FA (ice), 500 #2F8EE0 (blue), 700 #00457F (navy). */
-  --color-primary-50: #EDF5FA;
-  --color-primary-100: #DCEBF8;
-  --color-primary-200: #AFD3F1;
-  --color-primary-300: #7FB8EA;
-  --color-primary-400: #54A2E5;
-  --color-primary-500: #2F8EE0;
-  --color-primary-600: #1A70BE;
-  --color-primary-700: #00457F;
-  --color-primary-800: #003663;
-  --color-primary-900: #00284A;
-  --color-primary-950: #001A31;
+  /* RapidMoney palette (16-Dec-2026 brand spec).
+     Anchors from the spec: background #F5F9E8, sidebar #234A0B, brand green
+     #7DC400 from the logo wordmark. The 700-900 band is kept narrow and dark
+     so the sidebar gradient reads as the flat dark green of the design, and
+     the white half of the logo lockup stays legible on it. */
+  --color-primary-50: #F5F9E8;
+  --color-primary-100: #E9F3D2;
+  --color-primary-200: #D3E8A8;
+  --color-primary-300: #B8DC79;
+  --color-primary-400: #A8D96C;
+  --color-primary-500: #7DC400;
+  --color-primary-600: #258A20;
+  --color-primary-700: #2B5A0D;
+  --color-primary-800: #234A0B;
+  --color-primary-900: #1A3708;
+  --color-primary-950: #0E1E04;
 
   /* Brand anchors: 400 #FFA723 (amber), 600 #EC6206 (orange). */
   --color-accent-50: #FFF3DE;

@@ -84,8 +84,8 @@ export default function Layout() {
                 trimmed; the raw file is 60% empty vertically and renders tiny. */}
             <div className="min-w-0">
               <img
-                src="/logo-wordmark.png"
-                alt="QuickMoney"
+                src="/rapidmoney-logo.png"
+                alt="RapidMoney"
                 className="h-9 w-auto max-w-full object-contain object-left"
               />
               <p className="text-[11px] text-primary-300/70 font-medium mt-2">Analytics Platform</p>
@@ -195,7 +195,7 @@ export default function Layout() {
             {/* This bar is white and the lockup is white artwork, so it sits on
                 a brand-navy chip rather than disappearing into the background. */}
             <span className="flex items-center rounded-lg bg-primary-800 px-2 py-1 flex-shrink-0">
-              <img src="/logo-wordmark.png" alt="QuickMoney" className="h-6 w-auto" />
+              <img src="/rapidmoney-logo.png" alt="RapidMoney" className="h-6 w-auto" />
             </span>
           </div>
           <button

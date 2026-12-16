@@ -1,15 +1,37 @@
 import { lazy } from "react";
 import {
+  Activity,
+  AlertTriangle,
   Ban,
   Banknote,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  CalendarRange,
+  Clock,
+  Coins,
+  Database,
+  Layers,
+  Megaphone,
+  PieChart,
+  Receipt,
+  Wallet,
   FileClock,
   Funnel,
   HandCoins,
+  IndianRupee,
   KeyRound,
   LayoutDashboard,
   MessageSquare,
+  Search,
   ShieldCheck,
+  SlidersHorizontal,
+  Target,
+  TrendingUp,
+  UserCheck,
   UserCog,
+  Users,
   Workflow,
 } from "lucide-react";
 import { INTEL_GROUPS, INTEL_PAGES, INTEL_PAGES_BY_KEY } from "@/features/intel/pages";
@@ -30,6 +52,37 @@ const RulesPageLazy = page(() => import("@/features/intel/pages/RulesPage"));
 const TabbedPageLazy = page(() => import("@/components/TabbedPage"));
 
 const FunnelPage = page(() => import("@/features/analytics/pages/FunnelPage"));
+const RpmOverviewPage = page(() => import("@/features/rpm/pages/RpmOverviewPage"));
+const RpmKycPage = page(() => import("@/features/rpm/pages/RpmKycPage"));
+const RpmRejectionsPage = page(() => import("@/features/rpm/pages/RpmRejectionsPage"));
+const RpmSourcesPage = page(() => import("@/features/rpm/pages/RpmSourcesPage"));
+const RpmRepaymentsPage = page(() => import("@/features/rpm/pages/RpmRepaymentsPage"));
+const RpmLendersPage = page(() => import("@/features/rpm/pages/RpmLendersPage"));
+const RpmExecutivePage = page(() => import("@/features/rpm/pages/RpmExecutivePage"));
+const RpmDisbursalsPage = page(() => import("@/features/rpm/pages/RpmDisbursalsPage"));
+const RpmCustomersPage = page(() => import("@/features/rpm/pages/RpmCustomersPage"));
+const RpmLeadExplorerPage = page(() => import("@/features/rpm/pages/RpmLeadExplorerPage"));
+const RpmFunnelPage = page(() => import("@/features/rpm/pages/RpmFunnelPage"));
+const RpmConversionPage = page(() => import("@/features/rpm/pages/RpmConversionPage"));
+const RpmAssessmentFeesPage = page(() => import("@/features/rpm/pages/RpmAssessmentFeesPage"));
+const RpmInFunnelPage = page(() => import("@/features/rpm/pages/RpmInFunnelPage"));
+const RpmTargetPage = page(() => import("@/features/rpm/pages/RpmTargetPage"));
+const RpmDailyPage = page(() => import("@/features/rpm/pages/RpmDailyPage"));
+const RpmMonthlyPage = page(() => import("@/features/rpm/pages/RpmMonthlyPage"));
+const RpmQuarterlyPage = page(() => import("@/features/rpm/pages/RpmQuarterlyPage"));
+const RpmYearlyPage = page(() => import("@/features/rpm/pages/RpmYearlyPage"));
+const RpmCollectionsMisPage = page(() => import("@/features/rpm/pages/RpmCollectionsMisPage"));
+const RpmCollectionsPage = page(() => import("@/features/rpm/pages/RpmCollectionsPage"));
+const RpmNpaPage = page(() => import("@/features/rpm/pages/RpmNpaPage"));
+const RpmAllocPage = page(() => import("@/features/rpm/pages/RpmAllocPage"));
+const RpmCohortsPage = page(() => import("@/features/rpm/pages/RpmCohortsPage"));
+const RpmDatabaseHealthPage = page(() => import("@/features/rpm/pages/RpmDatabaseHealthPage"));
+const RpmEconomicsPage = page(() => import("@/features/rpm/pages/RpmEconomicsPage"));
+const RpmForecastPage = page(() => import("@/features/rpm/pages/RpmForecastPage"));
+const RpmStandardsPage = page(() => import("@/features/rpm/pages/RpmStandardsPage"));
+const RpmRulesPage = page(() => import("@/features/rpm/pages/RpmRulesPage"));
+const RpmApiMonitoringPage = page(() => import("@/features/rpm/pages/RpmApiMonitoringPage"));
+const RpmBrePage = page(() => import("@/features/rpm/pages/RpmBrePage"));
 const CampaignPage = page(() => import("@/features/analytics/pages/CampaignPage"));
 const CreditScorePage = page(() => import("@/features/analytics/pages/CreditScorePage"));
 const FeesPage = page(() => import("@/features/metrics/pages/FeesPage"));
@@ -249,6 +302,174 @@ const ADMIN_ITEMS = [
  * (e.g. a newly added one) is appended to the end of its section, so a new
  * pages.js entry shows up without touching this file.
  */
+/*
+ * RapidMoney pages. These read the lender's own database over /api/rpm.
+ * The QuickMoney sections below still exist as routes, but they query the
+ * old compatibility shim -- the Overview there takes ~42 s and renders
+ * empty -- so the sidebar offers only these.
+ */
+const RPM_OVERVIEW = {
+  path: "/", end: true, label: "RapidMoney analytics", icon: Activity,
+  ...gate(["dash.overview"]), Component: RpmOverviewPage,
+};
+const RPM_KYC = {
+  path: "/rapidmoney/kyc", label: "KYC & verification", icon: ShieldCheck,
+  ...gate(["dash.overview"]), Component: RpmKycPage,
+};
+const RPM_REJECTIONS = {
+  path: "/rapidmoney/rejections", label: "Rejection analysis", icon: Ban,
+  ...gate(["dash.overview"]), Component: RpmRejectionsPage,
+};
+
+const RPM_SOURCES = {
+  path: "/rapidmoney/sources", label: "Source & campaign", icon: Megaphone,
+  ...gate(["dash.overview"]), Component: RpmSourcesPage,
+};
+
+const RPM_REPAYMENTS = {
+  path: "/rapidmoney/repayments", label: "Repayments", icon: Wallet,
+  ...gate(["dash.overview"]), Component: RpmRepaymentsPage,
+};
+
+const RPM_LENDERS = {
+  path: "/rapidmoney/lenders", label: "Lender performance", icon: Building2,
+  ...gate(["dash.overview"]), Component: RpmLendersPage,
+};
+
+/* The executive view leads the sidebar: it is the one page that says
+   whether the business moved, and every other page explains a part of it. */
+const RPM_EXECUTIVE = {
+  path: "/rapidmoney/executive", label: "Executive overview", icon: LayoutDashboard,
+  ...gate(["dash.overview"]), Component: RpmExecutivePage,
+};
+
+const RPM_DISBURSALS = {
+  path: "/rapidmoney/disbursals", label: "Disbursal overview", icon: Banknote,
+  ...gate(["dash.overview"]), Component: RpmDisbursalsPage,
+};
+
+const RPM_CUSTOMERS = {
+  path: "/rapidmoney/customers", label: "Customer analytics", icon: Users,
+  ...gate(["dash.overview"]), Component: RpmCustomersPage,
+};
+
+/* Last in the section, like Records is for QuickMoney: the aggregate pages
+   tell you something is off, this one lets you go and look at the rows. */
+const RPM_LEADS = {
+  path: "/rapidmoney/leads", label: "Lead explorer", icon: Search,
+  ...gate(["dash.overview"]), Component: RpmLeadExplorerPage,
+};
+
+const RPM_FUNNEL = {
+  path: "/rapidmoney/funnel", label: "Funnel", icon: Clock,
+  ...gate(["dash.overview"]), Component: RpmFunnelPage,
+};
+
+const RPM_CONVERSION = {
+  path: "/rapidmoney/conversion", label: "Conversion funnel", icon: Funnel,
+  ...gate(["dash.overview"]), Component: RpmConversionPage,
+};
+
+const RPM_FEES = {
+  path: "/rapidmoney/fees", label: "Assessment fees", icon: Receipt,
+  ...gate(["dash.overview"]), Component: RpmAssessmentFeesPage,
+};
+
+const RPM_INFUNNEL = {
+  path: "/rapidmoney/in-funnel", label: "In-funnel now", icon: UserCheck,
+  ...gate(["dash.overview"]), Component: RpmInFunnelPage,
+};
+
+const RPM_COHORTS = {
+  path: "/rapidmoney/cohorts", label: "Cohorts & retention", icon: Layers,
+  ...gate(["dash.overview"]), Component: RpmCohortsPage,
+};
+
+const RPM_DB_HEALTH = {
+  path: "/rapidmoney/database-health", label: "Database & quality", icon: Database,
+  ...gate(["dash.overview"]), Component: RpmDatabaseHealthPage,
+};
+
+const RPM_TARGET = {
+  path: "/rapidmoney/target", label: "Target vs Actual performance", icon: Target,
+  ...gate(["dash.overview"]), Component: RpmTargetPage,
+};
+
+const RPM_DAILY = {
+  path: "/rapidmoney/daily", label: "Daily · DoD / WoW", icon: CalendarDays,
+  ...gate(["dash.overview"]), Component: RpmDailyPage,
+};
+
+const RPM_MONTHLY = {
+  path: "/rapidmoney/monthly", label: "Monthly · MoM", icon: CalendarRange,
+  ...gate(["dash.overview"]), Component: RpmMonthlyPage,
+};
+
+const RPM_QUARTERLY = {
+  path: "/rapidmoney/quarterly", label: "Quarterly · QoQ", icon: PieChart,
+  ...gate(["dash.overview"]), Component: RpmQuarterlyPage,
+};
+
+const RPM_YEARLY = {
+  path: "/rapidmoney/yearly", label: "Yearly · YoY", icon: TrendingUp,
+  ...gate(["dash.overview"]), Component: RpmYearlyPage,
+};
+
+const RPM_COLLECTIONS_MIS = {
+  path: "/rapidmoney/collections-mis", label: "Collections MIS", icon: HandCoins,
+  ...gate(["dash.overview"]), Component: RpmCollectionsMisPage,
+};
+
+const RPM_COLLECTIONS = {
+  path: "/rapidmoney/collections", label: "Collections", icon: Coins,
+  ...gate(["dash.overview"]), Component: RpmCollectionsPage,
+};
+
+const RPM_NPA = {
+  path: "/rapidmoney/npa", label: "NPA", icon: AlertTriangle,
+  ...gate(["dash.overview"]), Component: RpmNpaPage,
+};
+
+const RPM_ALLOC = {
+  path: "/rapidmoney/alloc", label: "Collection allocation", icon: UserCheck,
+  ...gate(["dash.overview"]), Component: RpmAllocPage,
+};
+
+const RPM_ECONOMICS = {
+  path: "/rapidmoney/economics", label: "Revenue & expenses", icon: IndianRupee,
+  ...gate(["dash.overview"]), Component: RpmEconomicsPage,
+};
+
+const RPM_FORECAST = {
+  path: "/rapidmoney/forecast", label: "Forecast & planning", icon: BarChart3,
+  ...gate(["dash.overview"]), Component: RpmForecastPage,
+};
+
+const RPM_STANDARDS = {
+  path: "/rapidmoney/standards", label: "Standards", icon: SlidersHorizontal,
+  ...gate(["dash.overview"]), Component: RpmStandardsPage,
+};
+
+const RPM_RULES = {
+  path: "/rapidmoney/rules", label: "Commercial rules", icon: BookOpen,
+  ...gate(["dash.overview"]), Component: RpmRulesPage,
+};
+
+const RPM_API_MONITORING = {
+  path: "/rapidmoney/api", label: "API monitoring", icon: Activity,
+  ...gate(["dash.overview"]), Component: RpmApiMonitoringPage,
+};
+
+const RPM_BRE = {
+  path: "/rapidmoney/bre", label: "BRE", icon: Workflow,
+  ...gate(["dash.overview"]), Component: RpmBrePage,
+};
+
+const RPM_ADMIN_ITEMS = ADMIN_ITEMS.map((item) => ({
+  ...item,
+  path: `/rapidmoney${item.path}`,
+}));
+
 const SECTION_ITEMS = {
   Overview: [OVERVIEW],
   Performance: ["target", "daily", "monthly", "quarterly", "yearly"],
@@ -289,7 +510,24 @@ function buildSection(group) {
  * read this. Sections: Overview · Performance · Acquisition · Journey ·
  * Lending · Collections · Money · Records · Admin / Ops.
  */
-export const NAV_SECTIONS = INTEL_GROUPS.map(buildSection).filter((s) => s.items.length);
+export const NAV_SECTIONS = [
+  { label: "RapidMoney",  items: [RPM_EXECUTIVE, RPM_OVERVIEW, RPM_KYC,
+                                  RPM_SOURCES, RPM_DISBURSALS, RPM_REPAYMENTS,
+                                  RPM_LENDERS] },
+  { label: "Performance", items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY,
+                                  RPM_QUARTERLY, RPM_YEARLY] },
+  { label: "Journey",     items: [RPM_FUNNEL, RPM_CONVERSION, RPM_FEES,
+                                  RPM_REJECTIONS, RPM_CUSTOMERS, RPM_COHORTS, RPM_INFUNNEL] },
+  { label: "Collections", items: [RPM_COLLECTIONS_MIS, RPM_COLLECTIONS, RPM_NPA,
+                                  RPM_ALLOC] },
+  { label: "Money",       items: [RPM_ECONOMICS, RPM_FORECAST] },
+  { label: "Records",     items: [RPM_LEADS, RPM_DB_HEALTH, RPM_STANDARDS, RPM_RULES] },
+  { label: "Admin / Ops", items: [RPM_API_MONITORING, RPM_BRE, ...RPM_ADMIN_ITEMS] },
+];
+
+/* The QuickMoney sections, still routed so old links resolve, but not
+   offered in the sidebar while they read the compatibility shim. */
+export const LEGACY_SECTIONS = INTEL_GROUPS.map(buildSection).filter((s) => s.items.length);
 
 /**
  * Routed but deliberately absent from the sidebar (reachable by URL only).
@@ -331,4 +569,8 @@ export const REDIRECTS = [
   { from: "/repayments", to: "/intel/collections?tab=payments" },
 ];
 
-export const APP_ROUTES = [...NAV_SECTIONS.flatMap((s) => s.items), ...UNLISTED_ROUTES];
+export const APP_ROUTES = [
+  ...NAV_SECTIONS.flatMap((s) => s.items),
+  ...LEGACY_SECTIONS.flatMap((s) => s.items).filter((i) => i.path !== "/"),
+  ...UNLISTED_ROUTES,
+];
