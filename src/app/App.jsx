@@ -12,6 +12,7 @@ import { CreatePasswordPage, ResetPasswordPage } from "@/features/auth/PasswordP
 import Layout from "@/components/Layout";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { APP_ROUTES, REDIRECTS } from "./routes";
+import NotFoundPage from "@/features/rpm/pages/RpmNotFoundPage";
 import { redirectTarget } from "@/lib/tabs";
 
 const queryClient = createQueryClient();
@@ -45,6 +46,10 @@ export default function App() {
                   {REDIRECTS.map(({ from, to }) => (
                     <Route key={from} path={from} element={<RedirectTo to={to} />} />
                   ))}
+                  {/* Anything else. Nested inside Layout on purpose: a wrong
+                      URL should leave you in the dashboard with the sidebar
+                      to navigate from, not on a blank page. */}
+                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
               </Route>
             </Routes>

@@ -91,6 +91,23 @@ describe("route config", () => {
     }
   });
 
+  it("sends the bare section path to Overview", () => {
+    // /rapidmoney is what people type, since every page but Overview lives
+    // under it. It is not a route; without this redirect it matched nothing
+    // and the app rendered a blank page.
+    const routed = new Set(APP_ROUTES.map((r) => r.path));
+    const hit = REDIRECTS.find((r) => r.from === "/rapidmoney");
+    expect(hit, "/rapidmoney must redirect").toBeDefined();
+    expect(routed.has(hit.to), hit.to).toBe(true);
+  });
+
+  it("points every redirect at a path that exists", () => {
+    const routed = new Set(APP_ROUTES.map((r) => r.path));
+    for (const { from, to } of REDIRECTS) {
+      expect(routed.has(to.split("?")[0]), `${from} -> ${to}`).toBe(true);
+    }
+  });
+
   it("redirects every old URL to a routed page (and an existing tab)", () => {
     const routed = Object.fromEntries(APP_ROUTES.map((r) => [r.path, r]));
     const olds = ["/funnel", "/campaign", "/signups", "/kyc", "/fees", "/rejections", "/repayments",

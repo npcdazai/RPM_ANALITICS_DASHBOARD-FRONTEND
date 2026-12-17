@@ -584,6 +584,11 @@ export const UNLISTED_ROUTES = [
  * target's ?tab= wins). Bookmarks and shared links keep working.
  */
 export const REDIRECTS = [
+  // Every page but Overview lives under /rapidmoney, so that is what people
+  // type. It is not a route of its own; send it to Overview rather than to
+  // the not-found page.
+  { from: "/rapidmoney", to: "/" },
+
   { from: "/intel/overview", to: "/" },
   { from: "/business/executive-overview", to: "/" },
   { from: "/intel/matrix", to: "/intel/channels?tab=by-lender" },
