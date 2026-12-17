@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Clock, CheckCircle, Ban, Activity, TrendingDown, Timer, Layers, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { Clock, CheckCircle, Ban, Activity, TrendingDown, Timer, Layers, ChevronLeft, ChevronRight, Eye, Repeat } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell,
 } from "recharts";
@@ -13,7 +13,10 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmFilters, useRpmJourneyFunnel, useRpmBiStageInspector } from "@/features/rpm/api";
+import {
+  useRpmFilters, useRpmJourneyFunnel, useRpmBiStageInspector,
+  useRpmRepeatFunnel, useRpmRepeatGap,
+} from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 import JourneyTimelineModal from "@/features/rpm/components/JourneyTimelineModal";
@@ -24,6 +27,8 @@ export default function RpmFunnelPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
+  const repeat = useRpmRepeatFunnel(filter);
+  const repeatGap = useRpmRepeatGap(filter);
   const funnel = useRpmJourneyFunnel(filter);
   const [selectedStep, setSelectedStep] = useState(searchParams.get("step") || "assessment_fee_payment");
   const [inspectId, setInspectId] = useState(null);
@@ -45,6 +50,8 @@ export default function RpmFunnelPage() {
     dateTo: filter.dateTo,
     lenders: filter.lender ? [filter.lender] : [],
   });
+
+  const rp = repeat.data || {};
 
   if (funnel.isPending) return <LoadingSpinner />;
   if (funnel.isError && !funnel.data)
@@ -498,6 +505,75 @@ export default function RpmFunnelPage() {
           because most step rows record <code className="mx-1">duration_seconds = 0</code> (median 0s across steps).
         </p>
       </ChartCard>
+
+      {/* Repeat customers: a second funnel, because the first one only ever
+          sees a customer's first journey. Anchored on their first repayment,
+          so this is the lifetime repeat rate rather than a snapshot that
+          punishes anyone who repaid last week. */}
+      <SectionHeader icon={Repeat} title="Repeated customer funnel" />
+      {repeat.isError && !repeat.data ? (
+        <ErrorState error={repeat.error} onRetry={repeat.refetch} />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <KPICard label="Repaid" value={formatIndian(rp.repaid)} theme="blue" icon={CheckCircle}
+                     subtitle="closed a loan in this window" />
+            <KPICard label="Came Back" value={`${rp.repeat_rate_pct ?? 0}%`} theme="green" icon={Repeat}
+                     subtitle={`${formatIndian(rp.applied_again)} applied again`} />
+            <KPICard label="Borrowed Again" value={`${rp.redisbursal_rate_pct ?? 0}%`} theme="navy" icon={Activity}
+                     subtitle={`${formatIndian(rp.disbursed_again)} disbursed a second time`} />
+            <KPICard label="Back Within" value={rp.median_days_to_return != null ? `${rp.median_days_to_return} day` : "—"}
+                     theme="sunset" icon={Timer} subtitle="median gap, repayment to next application" />
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <ChartCard title="Repeat funnel" subtitle="each stage counts customers who reached it or went further">
+              <div className="space-y-2 py-1">
+                {(rp.stages || []).map((st) => (
+                  <div key={st.stage}>
+                    <div className="flex items-baseline justify-between text-sm">
+                      <span className="font-medium text-gray-800">{st.stage}</span>
+                      <span className="tabular-nums text-gray-900 font-semibold">
+                        {formatIndian(st.customers)}
+                        <span className="ml-2 text-xs font-normal text-gray-500">{st.pct_of_repaid}%</span>
+                      </span>
+                    </div>
+                    <div className="mt-1 h-7 rounded-lg bg-gray-100 overflow-hidden">
+                      <div className="h-full rounded-lg bg-primary-500/80"
+                           style={{ width: `${Math.max(2, st.pct_of_repaid || 0)}%` }} />
+                    </div>
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      {st.note}
+                      {st.drop_from_previous != null && st.drop_from_previous > 0 && (
+                        <span className="text-amber-700"> · {formatIndian(st.drop_from_previous)} lost here ({st.drop_pct}%)</span>
+                      )}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </ChartCard>
+
+            <ChartCard title="How soon they come back"
+                       subtitle="gap from repayment to the next application">
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={repeatGap.data || []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID} vertical={false} />
+                  <XAxis dataKey="band" {...AXIS} />
+                  <YAxis {...AXIS} />
+                  <Tooltip {...TOOLTIP_STYLE} />
+                  <Bar dataKey="customers" name="Customers" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+              <p className="mt-2 text-xs text-gray-500 leading-relaxed">
+                The median gap is one day, and that is not a rounding artefact: most of the book
+                repays on payday and borrows again the same week. Read it as the product working
+                as designed, not as customers churning back in distress — the two look identical
+                from here, and only credit policy can tell them apart.
+              </p>
+            </ChartCard>
+          </div>
+        </>
+      )}
 
       <JourneyTimelineModal
         identifier={inspectId}

@@ -447,3 +447,11 @@ export const useRpmPartnerPayouts = (f, limit = 40) =>
 export const useRpmTodaySnapshot = () => useApiQuery("/rpm/today/snapshot");
 export const useRpmTodayBreakdown = () => useApiQuery("/rpm/today/breakdown");
 export const useRpmTodayHourly = () => useApiQuery("/rpm/today/hourly");
+
+/* Repeat customers. Dates only — a customer can repay one lender and return
+   through another, so a lender filter would drop the journeys worth seeing. */
+export const useRpmRepeatFunnel = (f) =>
+  useApiQuery("/rpm/funnel/repeat", { params: dateParams(f) });
+
+export const useRpmRepeatGap = (f) =>
+  useApiQuery("/rpm/funnel/repeat-gap", { params: dateParams(f) });
