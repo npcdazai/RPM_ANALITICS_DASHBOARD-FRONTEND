@@ -2,34 +2,62 @@ import { useCallback, useMemo, useState } from "react";
 
 const toDateStr = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const todayStr = toDateStr(new Date());
+
+/*
+ * Resolvers run when a preset is CLICKED, never at module load.
+ *
+ * Computing the dates once at import looks identical in testing and is wrong
+ * in use: a dashboard left open overnight keeps yesterday's "Today" and goes
+ * on querying the wrong day until someone reloads the tab. Local dates, not
+ * toISOString(), for the same reason in reverse -- in IST that returns the
+ * previous day between midnight and 05:30.
+ */
+export const today = () => toDateStr(new Date());
 export const daysAgo = (n) => toDateStr(new Date(Date.now() - n * 864e5));
+const monthStart = () => `${today().slice(0, 7)}-01`;
+const yearStart = () => `${today().slice(0, 4)}-01-01`;
 
 const monthBoundsPrev = () => {
   const n = new Date();
   const prevEnd = new Date(n.getFullYear(), n.getMonth(), 0);
   const prevStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1);
-  return [toDateStr(prevStart), toDateStr(prevEnd)];
+  return { from: toDateStr(prevStart), to: toDateStr(prevEnd) };
 };
 
+/* The shared bar. Matches QuickMoney's period presets so the same question
+   asked on either dashboard covers the same days. CUSTOM carries no resolver:
+   the bar shows two date inputs instead. */
+export const CUSTOM = "Custom";
+
 export const PRESETS = [
-  ["All time", null, null],
-  ["Last 7 days", daysAgo(6), todayStr],
-  ["Last 30 days", daysAgo(29), todayStr],
-  ["MTD", `${todayStr.slice(0, 7)}-01`, todayStr],
+  ["Today", () => ({ from: today(), to: today() })],
+  ["Yesterday", () => ({ from: daysAgo(1), to: daysAgo(1) })],
+  ["Last 7 days", () => ({ from: daysAgo(6), to: today() })],
+  ["Last 30 days", () => ({ from: daysAgo(29), to: today() })],
+  ["MTD", () => ({ from: monthStart(), to: today() })],
+  ["Year to date", () => ({ from: yearStart(), to: today() })],
+  ["All time", () => ({ from: null, to: null })],
+  [CUSTOM, null],
 ];
 
 export const ENTERPRISE_PRESETS = [
-  ["Today", todayStr, todayStr],
-  ["Yesterday", daysAgo(1), daysAgo(1)],
-  ["Last 7 days", daysAgo(6), todayStr],
-  ["Last 15 days", daysAgo(14), todayStr],
-  ["Last 30 days", daysAgo(29), todayStr],
-  ["Last 90 days", daysAgo(89), todayStr],
-  ["MTD", `${todayStr.slice(0, 7)}-01`, todayStr],
-  ["Prev month", ...monthBoundsPrev()],
-  ["All time", null, null],
+  ["Today", () => ({ from: today(), to: today() })],
+  ["Yesterday", () => ({ from: daysAgo(1), to: daysAgo(1) })],
+  ["Last 7 days", () => ({ from: daysAgo(6), to: today() })],
+  ["Last 15 days", () => ({ from: daysAgo(14), to: today() })],
+  ["Last 30 days", () => ({ from: daysAgo(29), to: today() })],
+  ["Last 90 days", () => ({ from: daysAgo(89), to: today() })],
+  ["MTD", () => ({ from: monthStart(), to: today() })],
+  ["Year to date", () => ({ from: yearStart(), to: today() })],
+  ["Prev month", monthBoundsPrev],
+  ["All time", () => ({ from: null, to: null })],
 ];
+
+/** Resolve a preset by label, now. Unknown or CUSTOM -> null. */
+export function resolvePreset(list, label) {
+  const hit = (list || []).find((p) => p[0] === label);
+  return hit && hit[1] ? hit[1]() : null;
+}
 
 const EMPTY_EXTRA = {
   compareMode: "prev_period",
@@ -57,19 +85,38 @@ const EMPTY_EXTRA = {
 
 /** The filter the RapidMoney pages share, so every page behaves the same. */
 export function useRpmFilter(initial = "Last 30 days") {
-  const preset = PRESETS.find((p) => p[0] === initial) || PRESETS[2];
-  const [range, setRange] = useState({ label: preset[0], from: preset[1], to: preset[2] });
+  const [range, setRange] = useState(() => {
+    const r = resolvePreset(PRESETS, initial) || resolvePreset(PRESETS, "Last 30 days");
+    return { label: initial, ...r };
+  });
   const [lender, setLender] = useState("");
+
+  /* Pick a preset by label and resolve it against today. Custom keeps whatever
+     dates are already set, so switching to it does not blank the page. */
+  const selectPreset = useCallback((label) => {
+    setRange((prev) => {
+      const r = resolvePreset(PRESETS, label);
+      return r ? { label, ...r } : { ...prev, label: CUSTOM };
+    });
+  }, []);
+
+  const setCustomRange = useCallback((from, to) => {
+    setRange({ label: CUSTOM, from: from || null, to: to || null });
+  }, []);
+
   return {
-    range, setRange, lender, setLender,
+    range, setRange, selectPreset, setCustomRange, lender, setLender,
     filter: { dateFrom: range.from, dateTo: range.to, lender },
   };
 }
 
 /** Multi-dimensional Enterprise BI filter state with chip summaries & preset serialization. */
 export function useEnterpriseFilter(initialPreset = "Last 30 days") {
-  const preset = ENTERPRISE_PRESETS.find((p) => p[0] === initialPreset) || ENTERPRISE_PRESETS[4];
-  const [range, setRange] = useState({ label: preset[0], from: preset[1], to: preset[2] });
+  const [range, setRange] = useState(() => ({
+    label: initialPreset,
+    ...(resolvePreset(ENTERPRISE_PRESETS, initialPreset)
+        || resolvePreset(ENTERPRISE_PRESETS, "Last 30 days")),
+  }));
   const [dims, setDims] = useState(EMPTY_EXTRA);
 
   const setDim = useCallback((key, value) => {
@@ -77,9 +124,11 @@ export function useEnterpriseFilter(initialPreset = "Last 30 days") {
   }, []);
 
   const clearAll = useCallback(() => {
-    setRange({ label: preset[0], from: preset[1], to: preset[2] });
+    setRange({ label: initialPreset,
+                ...(resolvePreset(ENTERPRISE_PRESETS, initialPreset)
+                    || resolvePreset(ENTERPRISE_PRESETS, "Last 30 days")) });
     setDims(EMPTY_EXTRA);
-  }, [preset]);
+  }, [initialPreset]);
 
   const applySaved = useCallback((saved = {}) => {
     if (saved.range) setRange(saved.range);

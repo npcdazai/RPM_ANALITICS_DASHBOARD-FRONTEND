@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { biParams } from "./api";
-import { ENTERPRISE_PRESETS, PRESETS } from "./filters";
+import { CUSTOM, ENTERPRISE_PRESETS, PRESETS, resolvePreset, today } from "./filters";
 
 describe("RapidMoney enterprise filter utilities", () => {
   it("defines expected enterprise presets including Today, MTD and All time", () => {
@@ -41,5 +41,36 @@ describe("RapidMoney enterprise filter utilities", () => {
 
   it("returns undefined when no filter keys are set", () => {
     expect(biParams({})).toBeUndefined();
+  });
+});
+
+describe("shared period presets", () => {
+  it("offers the same periods QuickMoney does", () => {
+    expect(PRESETS.map((p) => p[0])).toEqual([
+      "Today", "Yesterday", "Last 7 days", "Last 30 days",
+      "MTD", "Year to date", "All time", CUSTOM,
+    ]);
+  });
+
+  it("resolves against the day it is asked, not the day the module loaded", () => {
+    // The bug this guards: dates baked in at import leave a dashboard open
+    // overnight querying yesterday as if it were today.
+    const t = today();
+    expect(resolvePreset(PRESETS, "Today")).toEqual({ from: t, to: t });
+    expect(resolvePreset(PRESETS, "MTD")).toEqual({ from: `${t.slice(0, 7)}-01`, to: t });
+    expect(resolvePreset(PRESETS, "Year to date")).toEqual({ from: `${t.slice(0, 4)}-01-01`, to: t });
+  });
+
+  it("treats All time as an unbounded range and Custom as having no resolver", () => {
+    expect(resolvePreset(PRESETS, "All time")).toEqual({ from: null, to: null });
+    expect(resolvePreset(PRESETS, CUSTOM)).toBeNull();
+  });
+
+  it("keeps every enterprise preset resolvable", () => {
+    for (const [label, resolve] of ENTERPRISE_PRESETS) {
+      expect(typeof resolve, label).toBe("function");
+      const r = resolve();
+      expect(Object.keys(r).sort(), label).toEqual(["from", "to"]);
+    }
   });
 });

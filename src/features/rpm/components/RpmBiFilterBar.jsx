@@ -175,11 +175,11 @@ export default function RpmBiFilterBar({
         {/* Primary Date + Facet Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {ENTERPRISE_PRESETS.map(([label, from, to]) => (
+            {ENTERPRISE_PRESETS.map(([label, resolve]) => (
               <button
                 key={label}
                 type="button"
-                onClick={() => setRange({ label, from, to })}
+                onClick={() => setRange({ label, ...resolve() })}
                 className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                   range.label === label
                     ? "bg-primary-600 text-white shadow-sm"
