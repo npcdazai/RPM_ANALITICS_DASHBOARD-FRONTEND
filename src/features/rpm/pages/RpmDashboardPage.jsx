@@ -79,7 +79,7 @@ export default function RpmDashboardPage() {
             "ready" state is worth chasing. */}
         <KPICard eyebrow="RFD" label="Ready for Disbursement" value={formatIndian(rfd.queued)}
                  theme="sunset" icon={Clock}
-                 subtitle={[`${fmtCompact(rfd.queued_amount)} queued \u00b7 applied in last 7 days`,
+                 subtitle={[`${fmtCompact(rfd.queued_amount)} queued \u00b7 last ${rfd.window_days ?? 14} days`,
                             rfd.stale ? `${formatIndian(rfd.stale)} stale (90+ days, ${fmtCompact(rfd.stale_amount)})` : null]}
                  badge={rfd.all_queued ? `${formatIndian(rfd.all_queued)} in state overall` : null} />
       </div>
