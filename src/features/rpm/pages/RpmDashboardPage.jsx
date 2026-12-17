@@ -5,6 +5,7 @@ import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
 import { formatIndian, fmtCompact } from "@/lib/format";
+import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -20,25 +21,6 @@ import {
    date control would turn it into a worse copy of the period pages. Every
    figure carries yesterday beside it, because a count alone cannot tell you
    whether the day is going well. */
-
-function Tile({ tone, icon: Icon, title, children }) {
-  return (
-    <div className={`rounded-2xl border p-5 ${tone}`}>
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="w-10 h-10 rounded-xl bg-white/70 flex items-center justify-center shrink-0">
-          <Icon className="w-5 h-5" />
-        </div>
-        <span className="text-sm font-semibold text-gray-600">{title}</span>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-const Big = ({ children }) => (
-  <p className="text-3xl font-bold tracking-tight text-gray-900">{children}</p>
-);
-const Sub = ({ children }) => <p className="text-xs text-gray-500 mt-1">{children}</p>;
 
 export default function RpmDashboardPage() {
   const snap = useRpmTodaySnapshot();
@@ -63,49 +45,38 @@ export default function RpmDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
-        <Tile tone="bg-primary-50/60 border-primary-100" icon={UserPlus} title="Sign ups">
-          <Big>{formatIndian(su.today)}</Big>
-          <p className="text-sm font-semibold text-gray-700 mt-1">Today Sign Ups</p>
-          <Sub>Yesterday: {formatIndian(su.yesterday)}</Sub>
-        </Tile>
+        <KPICard eyebrow="Sign ups" label="Today Sign Ups" value={formatIndian(su.today)}
+                 theme="purple" icon={UserPlus}
+                 subtitle={`Yesterday: ${formatIndian(su.yesterday)}`} />
 
-        <Tile tone="bg-amber-50/70 border-amber-100" icon={IndianRupee} title="Fees">
-          <Big>{formatIndian(fe.today)}</Big>
-          <p className="text-sm font-semibold text-gray-700 mt-1">Today Fees</p>
-          <Sub>Yesterday: {formatIndian(fe.yesterday)}</Sub>
-          <Sub>{fmtCompact(fe.today_amount)} | Yest: {fmtCompact(fe.yesterday_amount)}</Sub>
-        </Tile>
+        <KPICard eyebrow="Fees" label="Today Fees" value={formatIndian(fe.today)}
+                 theme="amber" icon={IndianRupee}
+                 subtitle={[`Yesterday: ${formatIndian(fe.yesterday)}`,
+                            `${fmtCompact(fe.today_amount)} | Yest: ${fmtCompact(fe.yesterday_amount)}`]} />
 
-        <Tile tone="bg-blue-50/70 border-blue-100" icon={Users} title="Fees Split">
-          <Big>{formatIndian(fs.first)} / {formatIndian(fs.repeat)}</Big>
-          <Sub>Total: {fmtCompact(fs.first_amount)} / {fmtCompact(fs.repeat_amount)}</Sub>
-          <p className="text-sm font-semibold text-gray-700 mt-1">First-time / Repeat</p>
-          <Sub>Yesterday: {fmtCompact(fs.yesterday_first_amount)} / {fmtCompact(fs.yesterday_repeat_amount)}</Sub>
-          <Sub><strong>{fs.repeat_share_pct ?? 0}% repeat share</strong></Sub>
-        </Tile>
+        <KPICard eyebrow="Fees Split" label="First-time / Repeat"
+                 value={`${formatIndian(fs.first)} / ${formatIndian(fs.repeat)}`}
+                 theme="light-blue" icon={Users}
+                 meta={`Total: ${fmtCompact(fs.first_amount)} / ${fmtCompact(fs.repeat_amount)}`}
+                 subtitle={`Yesterday: ${fmtCompact(fs.yesterday_first_amount)} / ${fmtCompact(fs.yesterday_repeat_amount)}`}
+                 badge={`${fs.repeat_share_pct ?? 0}% repeat share`} />
 
-        <Tile tone="bg-rose-50/70 border-rose-100" icon={Banknote} title="Disbursement">
-          <Big>{formatIndian(di.today)}</Big>
-          <Sub>Total: {fmtCompact(di.today_amount)}</Sub>
-          <p className="text-sm font-semibold text-gray-700 mt-1">Disbursed today</p>
-          <Sub>Yesterday: {formatIndian(di.yesterday)} | {fmtCompact(di.yesterday_amount)}</Sub>
-        </Tile>
+        <KPICard eyebrow="Disbursement" label="Disbursed today" value={formatIndian(di.today)}
+                 theme="red" icon={Banknote}
+                 meta={`Total: ${fmtCompact(di.today_amount)}`}
+                 subtitle={`Yesterday: ${formatIndian(di.yesterday)} | ${fmtCompact(di.yesterday_amount)}`} />
 
-        <Tile tone="bg-violet-50/70 border-violet-100" icon={RefreshCw} title="Repayments">
-          <Big>{formatIndian(rp.today)}</Big>
-          <p className="text-sm font-semibold text-gray-700 mt-1">Today Repayments</p>
-          <Sub>Yesterday: {formatIndian(rp.yesterday)}</Sub>
-          <Sub>{fmtCompact(rp.today_amount)} | Yest: {fmtCompact(rp.yesterday_amount)}</Sub>
-        </Tile>
+        <KPICard eyebrow="Repayments" label="Today Repayments" value={formatIndian(rp.today)}
+                 theme="navy" icon={RefreshCw}
+                 subtitle={[`Yesterday: ${formatIndian(rp.yesterday)}`,
+                            `${fmtCompact(rp.today_amount)} | Yest: ${fmtCompact(rp.yesterday_amount)}`]} />
 
-        {/* A queue, not a day's flow: the whole backlog, with the recent slice
-            beside it. Showing only the last week hides what is stuck longest. */}
-        <Tile tone="bg-sky-50/70 border-sky-100" icon={Clock} title="RFD">
-          <Big>{formatIndian(rfd.queued)}</Big>
-          <p className="text-sm font-semibold text-gray-700 mt-1">Ready for Disbursement</p>
-          <Sub>{fmtCompact(rfd.queued_amount)} queued</Sub>
-          <Sub>{formatIndian(rfd.recent)} applied in last 7 days</Sub>
-        </Tile>
+        {/* A queue, not a day's flow: the whole backlog, with the recent
+            slice beside it. Showing only the last week hides what is stuck. */}
+        <KPICard eyebrow="RFD" label="Ready for Disbursement" value={formatIndian(rfd.queued)}
+                 theme="sunset" icon={Clock}
+                 subtitle={[`${fmtCompact(rfd.queued_amount)} queued`,
+                            `${formatIndian(rfd.recent)} applied in last 7 days`]} />
       </div>
 
       <ChartCard title="Today's Breakdown" subtitle="All = Web + App, where the platform is recorded">

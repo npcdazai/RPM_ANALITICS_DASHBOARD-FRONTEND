@@ -9,6 +9,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
+import KPICard from "@/components/common/KPICard";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 
 const fmtVal = (v, fmt) => {
@@ -48,19 +49,15 @@ function DeltaPill({ cur, prev, fmt = "int", lowerBetter = false }) {
   );
 }
 
-function PeriodCard({ label, value, sub, cur, prev, fmt = "int", icon: Icon }) {
+/* The period cards now render through the shared KPICard, so they match every
+   other KPI in the dashboard instead of being a second, slightly different
+   card. The period comparison keeps its own DeltaPill, passed as children --
+   that is the one thing KPICard has no concept of. */
+function PeriodCard({ label, value, sub, cur, prev, fmt = "int", icon: Icon, theme = "blue" }) {
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">{label}</p>
-          <p className="text-xl font-bold text-gray-900 mt-1 truncate">{value}</p>
-          {sub && <p className="text-xs text-gray-500 mt-1">{sub}</p>}
-        </div>
-        {Icon && <Icon className="w-5 h-5 text-gray-300 flex-shrink-0" />}
-      </div>
+    <KPICard label={label} value={value} subtitle={sub} icon={Icon} theme={theme}>
       <DeltaPill cur={cur} prev={prev} fmt={fmt} />
-    </div>
+    </KPICard>
   );
 }
 
@@ -167,6 +164,7 @@ export default function RpmPeriodView({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8 gap-4">
         <PeriodCard
           label="Sign Ups"
+          theme="purple"
           value={formatIndian(k.signups)}
           sub={lender
             ? "all lenders \u00b7 a sign-up has no lender yet"
@@ -177,6 +175,7 @@ export default function RpmPeriodView({
         />
         <PeriodCard
           label="Sign Up → AF"
+          theme="light-blue"
           value={k.signup_to_af_pct != null ? `${k.signup_to_af_pct}%` : "—"}
           sub={`${k.signup_to_disb_pct ?? 0}% reach disbursal${hasPrev && k.signup_to_af_prev != null ? ` \u00b7 prior ${k.signup_to_af_prev}%` : ""}`}
           cur={k.signup_to_af_pct}
@@ -185,6 +184,7 @@ export default function RpmPeriodView({
         />
         <PeriodCard
           label="Journeys Started"
+          theme="blue"
           value={formatIndian(k.started)}
           sub={`${formatIndian(k.avg_started_day)} / day${hasPrev && k.started_prev != null ? ` · prior ${formatIndian(k.started_prev)}` : ""}`}
           cur={k.started}
@@ -193,6 +193,7 @@ export default function RpmPeriodView({
         />
         <PeriodCard
           label="AF Payments"
+          theme="amber"
           value={formatIndian(k.af_paid)}
           sub={`${fmtCompact(k.af_amount)}${hasPrev && k.af_prev != null ? ` · prior ${formatIndian(k.af_prev)}` : ""}`}
           cur={k.af_paid}
@@ -201,6 +202,7 @@ export default function RpmPeriodView({
         />
         <PeriodCard
           label="Disbursals"
+          theme="navy"
           value={formatIndian(k.disbursed)}
           sub={hasPrev && k.disbursed_prev != null ? `prior ${formatIndian(k.disbursed_prev)}` : "completed disbursals"}
           cur={k.disbursed}
@@ -209,6 +211,7 @@ export default function RpmPeriodView({
         />
         <PeriodCard
           label="Disbursed ₹"
+          theme="sunset"
           value={fmtCompact(k.gross_amount)}
           sub={`ATS ${k.avg_ticket ? formatCurrency(k.avg_ticket) : "—"} (fresh ${k.ats_fresh ? formatCurrency(k.ats_fresh) : "—"} | repeat ${k.ats_repeat ? formatCurrency(k.ats_repeat) : "—"})`}
           cur={k.gross_amount}
@@ -217,6 +220,7 @@ export default function RpmPeriodView({
         />
         <PeriodCard
           label="Collections ₹"
+          theme="green"
           value={fmtCompact(k.collected)}
           sub={hasPrev && k.collected_prev != null ? `prior ${fmtCompact(k.collected_prev)}` : "repayment report"}
           cur={k.collected}
@@ -225,6 +229,7 @@ export default function RpmPeriodView({
         />
         <PeriodCard
           label="AF → Disbursal %"
+          theme="brown"
           value={k.af_to_disb_pct != null ? `${k.af_to_disb_pct.toFixed(1)}%` : "—"}
           sub="same-period ratio"
           cur={k.af_to_disb_pct}
