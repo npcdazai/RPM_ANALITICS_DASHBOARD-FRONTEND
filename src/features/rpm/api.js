@@ -437,3 +437,14 @@ export async function downloadRpmBiExport({ format = "csv", dataset = "applicati
  */
 export const useRpmLenderLimits = (f) =>
   useApiQuery("/rpm/lending/limits", { params: dateParams(f) });
+
+/* Channel partners. Dates only — a partner is not a lender, and filtering the
+   league by lender would answer a different question. */
+export const useRpmPartnerSummary = (f) =>
+  useApiQuery("/rpm/partners/summary", { params: dateParams(f) });
+
+export const useRpmPartnerDaily = (f) =>
+  useApiQuery("/rpm/partners/daily", { params: dateParams(f) });
+
+export const useRpmPartnerPayouts = (f, limit = 40) =>
+  useApiQuery("/rpm/partners/payouts", { params: { ...(dateParams(f) || {}), limit } });

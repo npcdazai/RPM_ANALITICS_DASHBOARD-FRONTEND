@@ -60,7 +60,7 @@ describe("route config", () => {
       ["Overview", ["Overview", "Executive overview"]],
       ["Performance", ["Target vs Actual performance", "Daily \u00b7 DoD / WoW",
         "Monthly \u00b7 MoM", "Quarterly \u00b7 QoQ", "Yearly \u00b7 YoY"]],
-      ["Acquisition", ["Channels", "Campaigns"]],
+      ["Acquisition", ["Channels", "Campaigns", "Channel partners"]],
       ["Journey", ["Funnel", "Conversion funnel", "KYC & verification",
         "Assessment fees", "Rejections", "Customers",
         "Cohorts & retention", "In-funnel now"]],

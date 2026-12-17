@@ -14,6 +14,7 @@ import {
   Database,
   Layers,
   Gauge,
+  Handshake,
   Megaphone,
   PieChart,
   Receipt,
@@ -66,6 +67,7 @@ const RpmLeadExplorerPage = page(() => import("@/features/rpm/pages/RpmLeadExplo
 const RpmChannelsPage = page(() => import("@/features/rpm/pages/RpmChannelsPage"));
 const RpmCampaignsPage = page(() => import("@/features/rpm/pages/RpmCampaignsPage"));
 const RpmLenderLimitsPage = page(() => import("@/features/rpm/pages/RpmLenderLimitsPage"));
+const RpmPartnersPage = page(() => import("@/features/rpm/pages/RpmPartnersPage"));
 const RpmFunnelPage = page(() => import("@/features/rpm/pages/RpmFunnelPage"));
 const RpmConversionPage = page(() => import("@/features/rpm/pages/RpmConversionPage"));
 const RpmAssessmentFeesPage = page(() => import("@/features/rpm/pages/RpmAssessmentFeesPage"));
@@ -372,6 +374,13 @@ const RPM_CAMPAIGNS = {
   ...gate(["dash.overview"]), Component: RpmCampaignsPage,
 };
 
+/* Channel partners sit in Acquisition: a partner is a route into the product,
+   alongside the channels and campaigns it arrives through. */
+const RPM_PARTNERS = {
+  path: "/rapidmoney/partners", label: "Channel partners", icon: Handshake,
+  ...gate(["dash.overview"]), Component: RpmPartnersPage,
+};
+
 const RPM_LIMITS = {
   path: "/rapidmoney/lender-limits", label: "Lender limits", icon: Gauge,
   ...gate(["dash.overview"]), Component: RpmLenderLimitsPage,
@@ -539,7 +548,7 @@ export const NAV_SECTIONS = [
   { label: "Overview",    items: [RPM_OVERVIEW, RPM_EXECUTIVE] },
   { label: "Performance", items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY,
                                   RPM_QUARTERLY, RPM_YEARLY] },
-  { label: "Acquisition", items: [RPM_CHANNELS, RPM_CAMPAIGNS] },
+  { label: "Acquisition", items: [RPM_CHANNELS, RPM_CAMPAIGNS, RPM_PARTNERS] },
   { label: "Journey",     items: [RPM_FUNNEL, RPM_CONVERSION, RPM_KYC, RPM_FEES,
                                   RPM_REJECTIONS, RPM_CUSTOMERS, RPM_COHORTS,
                                   RPM_INFUNNEL] },
