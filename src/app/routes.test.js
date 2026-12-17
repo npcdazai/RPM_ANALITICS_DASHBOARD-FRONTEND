@@ -57,7 +57,7 @@ describe("route config", () => {
     // Grouped to mirror QuickMoney's nine sections, so the two dashboards read
     // the same way. The pages behind them are RapidMoney's own.
     expect(NAV_SECTIONS.map((s) => [s.label, s.items.map((i) => i.label)])).toEqual([
-      ["Overview", ["Overview"]],
+      ["Overview", ["Dashboard", "Overview"]],
       ["Performance", ["Target vs Actual performance", "Daily \u00b7 DoD / WoW",
         "Monthly \u00b7 MoM", "Quarterly \u00b7 QoQ", "Yearly \u00b7 YoY"]],
       ["Acquisition", ["Channels", "Campaigns", "Channel partners"]],

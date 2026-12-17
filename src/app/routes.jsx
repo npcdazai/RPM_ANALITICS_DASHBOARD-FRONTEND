@@ -55,6 +55,7 @@ const TabbedPageLazy = page(() => import("@/components/TabbedPage"));
 
 const FunnelPage = page(() => import("@/features/analytics/pages/FunnelPage"));
 const RpmOverviewPage = page(() => import("@/features/rpm/pages/RpmOverviewPage"));
+const RpmDashboardPage = page(() => import("@/features/rpm/pages/RpmDashboardPage"));
 const RpmKycPage = page(() => import("@/features/rpm/pages/RpmKycPage"));
 const RpmRejectionsPage = page(() => import("@/features/rpm/pages/RpmRejectionsPage"));
 const RpmSourcesPage = page(() => import("@/features/rpm/pages/RpmSourcesPage"));
@@ -313,6 +314,14 @@ const ADMIN_ITEMS = [
  * old compatibility shim -- the Overview there takes ~42 s and renders
  * empty -- so the sidebar offers only these.
  */
+/* The live day, kept apart from Overview on purpose: Overview answers "how is
+   the period going", this answers "is today normal". Mixing them gives a page
+   with two notions of when. */
+const RPM_DASHBOARD = {
+  path: "/rapidmoney/dashboard", label: "Dashboard", icon: LayoutDashboard,
+  ...gate(["dash.overview"]), Component: RpmDashboardPage,
+};
+
 const RPM_OVERVIEW = {
   path: "/", end: true, label: "Overview", icon: Activity,
   ...gate(["dash.overview"]), Component: RpmOverviewPage,
@@ -537,7 +546,7 @@ export const NAV_SECTIONS = [
   // Mirrors QuickMoney's nine sections so anyone moving between the two
   // dashboards finds the same thing in the same place. Only the grouping is
   // shared -- every page below reads RapidMoney's own schema.
-  { label: "Overview",    items: [RPM_OVERVIEW] },
+  { label: "Overview",    items: [RPM_DASHBOARD, RPM_OVERVIEW] },
   { label: "Performance", items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY,
                                   RPM_QUARTERLY, RPM_YEARLY] },
   { label: "Acquisition", items: [RPM_CHANNELS, RPM_CAMPAIGNS, RPM_PARTNERS] },

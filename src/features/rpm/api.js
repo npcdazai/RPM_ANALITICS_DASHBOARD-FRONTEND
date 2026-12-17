@@ -441,3 +441,9 @@ export const useRpmPartnerDaily = (f) =>
 
 export const useRpmPartnerPayouts = (f, limit = 40) =>
   useApiQuery("/rpm/partners/payouts", { params: { ...(dateParams(f) || {}), limit } });
+
+/* The live "today" dashboard. Polls, because the page's whole claim is that
+   it is current; REFRESH.live is the shared fast cadence. */
+export const useRpmTodaySnapshot = () => useApiQuery("/rpm/today/snapshot");
+export const useRpmTodayBreakdown = () => useApiQuery("/rpm/today/breakdown");
+export const useRpmTodayHourly = () => useApiQuery("/rpm/today/hourly");
