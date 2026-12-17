@@ -26,16 +26,17 @@ export const useRpmOverview = (f) =>
   useApiQuery("/rpm/overview", { params: channelParams(f) });
 
 export const useRpmStatusBreakdown = (f) =>
-  useApiQuery("/rpm/status-breakdown", { params: params(f) });
+  useApiQuery("/rpm/status-breakdown", { params: channelParams(f) });
 
 /** Lender comparison: deliberately NOT lender-filtered — it is the comparison. */
 export const useRpmLenderPerformance = (f) =>
   useApiQuery("/rpm/lenders/performance", {
-    params: params({ dateFrom: f?.dateFrom, dateTo: f?.dateTo }),
+    // Dates + channel, but never lender: this table IS the lender comparison.
+    params: channelParams({ dateFrom: f?.dateFrom, dateTo: f?.dateTo, channel: f?.channel }),
   });
 
 export const useRpmDailyTrend = (f) =>
-  useApiQuery("/rpm/trends/daily", { params: params(f) });
+  useApiQuery("/rpm/trends/daily", { params: channelParams(f) });
 
 export const useRpmKycFunnel = (f) =>
   useApiQuery("/rpm/kyc/funnel", { params: params(f) });
