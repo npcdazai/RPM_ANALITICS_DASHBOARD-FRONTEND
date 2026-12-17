@@ -26,7 +26,7 @@ const STATUS_BADGE = {
 };
 
 export default function RpmApiMonitoringPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("7d");
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("Last 7 days");
   const filtersQ = useRpmFilters();
   const q = useRpmApiMonitoring(filter);
 

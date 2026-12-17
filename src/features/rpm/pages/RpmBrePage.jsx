@@ -19,7 +19,7 @@ import { RpmFilterBar } from "@/features/rpm/FilterBar";
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
 export default function RpmBrePage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("90d");
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("Last 30 days");
   const filtersQ = useRpmFilters();
   const [tab, setTab] = useState("decisions");
 

@@ -83,10 +83,16 @@ const EMPTY_EXTRA = {
 };
 
 /** The filter the RapidMoney pages share, so every page behaves the same. */
-export function useRpmFilter(initial = "Last 30 days") {
+export const DEFAULT_PRESET = "Today";
+
+export function useRpmFilter(initial = DEFAULT_PRESET) {
+  /* An unknown label falls back label AND dates together. Returning the
+     unknown label with fallback dates is worse than either: the bar lights no
+     button while showing a range nobody asked for. */
   const resolve = () => {
-    const r = resolvePreset(PRESETS, initial) || resolvePreset(PRESETS, "Last 30 days");
-    return { label: initial, ...r };
+    const r = resolvePreset(PRESETS, initial);
+    return r ? { label: initial, ...r }
+             : { label: DEFAULT_PRESET, ...resolvePreset(PRESETS, DEFAULT_PRESET) };
   };
   const [range, setRange] = useState(resolve);
   const [lender, setLender] = useState("");
@@ -119,7 +125,7 @@ export function useRpmFilter(initial = "Last 30 days") {
 }
 
 /** Multi-dimensional Enterprise BI filter state with chip summaries & preset serialization. */
-export function useEnterpriseFilter(initialPreset = "Last 30 days") {
+export function useEnterpriseFilter(initialPreset = DEFAULT_PRESET) {
   const [range, setRange] = useState(() => ({
     label: initialPreset,
     ...(resolvePreset(ENTERPRISE_PRESETS, initialPreset)

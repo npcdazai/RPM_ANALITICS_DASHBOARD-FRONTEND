@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { biParams } from "./api";
-import { CUSTOM, ENTERPRISE_PRESETS, PRESETS, resolvePreset, today } from "./filters";
+import { CUSTOM, DEFAULT_PRESET, ENTERPRISE_PRESETS, PRESETS, resolvePreset, today } from "./filters";
 
 describe("RapidMoney enterprise filter utilities", () => {
   it("defines expected enterprise presets including Today, MTD and All time", () => {
@@ -75,5 +75,19 @@ describe("shared period presets", () => {
       const r = resolve();
       expect(Object.keys(r).sort(), label).toEqual(["from", "to"]);
     }
+  });
+});
+
+describe("default period", () => {
+  it("defaults every page to Today", () => {
+    expect(DEFAULT_PRESET).toBe("Today");
+    const t = today();
+    expect(resolvePreset(PRESETS, DEFAULT_PRESET)).toEqual({ from: t, to: t });
+  });
+
+  it("names a preset that actually exists", () => {
+    // Guards the bug this replaced: pages asked for "7d" and "90d", which
+    // match nothing, so they showed 30 days with no preset button lit.
+    expect(PRESETS.map((p) => p[0])).toContain(DEFAULT_PRESET);
   });
 });
