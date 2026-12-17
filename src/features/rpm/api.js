@@ -23,7 +23,7 @@ const params = ({ dateFrom, dateTo, lender } = {}) => {
 export const useRpmFilters = () => useApiQuery("/rpm/filters");
 
 export const useRpmOverview = (f) =>
-  useApiQuery("/rpm/overview", { params: params(f) });
+  useApiQuery("/rpm/overview", { params: channelParams(f) });
 
 export const useRpmStatusBreakdown = (f) =>
   useApiQuery("/rpm/status-breakdown", { params: params(f) });
@@ -58,6 +58,16 @@ export const useRpmRejectionTrend = (f) =>
 /* Attribution is not lender-filtered: a source brings in a visitor long before
    a lender is involved, so narrowing by lender would judge sources on a slice
    of their own work. These take dates only. */
+/* Channel is NOT part of the shared `params`: most endpoints do not accept
+   it, and sending it everywhere would let a page show a channel control whose
+   value never reaches a query that uses it. Hooks whose endpoint honours
+   channel opt in through `channelParams`. */
+export const channelParams = (f) => {
+  const p = params(f) || {};
+  if (f?.channel) p.channel = f.channel;
+  return Object.keys(p).length ? p : undefined;
+};
+
 const dateParams = (f) => params({ dateFrom: f?.dateFrom, dateTo: f?.dateTo });
 
 export const useRpmSourceTotals = (f) =>
@@ -455,3 +465,9 @@ export const useRpmRepeatFunnel = (f) =>
 
 export const useRpmRepeatGap = (f) =>
   useApiQuery("/rpm/funnel/repeat-gap", { params: dateParams(f) });
+
+
+/* Acquisition channels for the filter dropdown. Scoped to channels that
+   actually produced loans, so every option matches something. */
+export const useRpmChannels = (f) =>
+  useApiQuery("/rpm/channels", { params: dateParams(f) });

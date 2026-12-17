@@ -15,7 +15,7 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, STATUS_COLOUR, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmOverview, useRpmStatusBreakdown,
+  useRpmFilters, useRpmChannels, useRpmOverview, useRpmStatusBreakdown,
   useRpmLenderPerformance, useRpmDailyTrend,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
@@ -24,9 +24,10 @@ import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 export default function RpmOverviewPage() {
   const { range, setRange, selectPreset, setCustomRange, reset,
-          lender, setLender, filter } = useRpmFilter();
+          lender, setLender, channel, setChannel, filter } = useRpmFilter();
 
   const filters = useRpmFilters();
+  const channelList = useRpmChannels(filter);
   const overview = useRpmOverview(filter);
   const statuses = useRpmStatusBreakdown(filter);
   const lenders = useRpmLenderPerformance(filter);
@@ -53,6 +54,8 @@ export default function RpmOverviewPage() {
         range={range} setRange={setRange} selectPreset={selectPreset}
         setCustomRange={setCustomRange} reset={reset}
         lender={lender} setLender={setLender} lenders={filters.data?.lenders || []}
+        channel={channel} setChannel={setChannel}
+        channels={channelList.data || []} showChannel
       />
 
       {/* Headline funnel: sign-ups -> applications -> approved -> disbursed,

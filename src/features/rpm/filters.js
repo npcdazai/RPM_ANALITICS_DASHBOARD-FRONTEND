@@ -96,6 +96,7 @@ export function useRpmFilter(initial = DEFAULT_PRESET) {
   };
   const [range, setRange] = useState(resolve);
   const [lender, setLender] = useState("");
+  const [channel, setChannel] = useState("");
 
   /* Pick a preset by label and resolve it against today. */
   const selectPreset = useCallback((label) => {
@@ -115,12 +116,14 @@ export function useRpmFilter(initial = DEFAULT_PRESET) {
   const reset = useCallback(() => {
     setRange(resolve());
     setLender("");
+    setChannel("");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial]);
 
   return {
-    range, setRange, selectPreset, setCustomRange, reset, lender, setLender,
-    filter: { dateFrom: range.from, dateTo: range.to, lender },
+    range, setRange, selectPreset, setCustomRange, reset,
+    lender, setLender, channel, setChannel,
+    filter: { dateFrom: range.from, dateTo: range.to, lender, channel },
   };
 }
 

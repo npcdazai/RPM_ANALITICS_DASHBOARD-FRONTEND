@@ -12,6 +12,7 @@ import { CUSTOM, PRESETS, today } from "@/features/rpm/filters";
 export function RpmFilterBar({
   range, setRange, selectPreset, setCustomRange, reset,
   lender, setLender, lenders = [], showLender = true,
+  channel, setChannel, channels = [], showChannel = false,
 }) {
   // Older callers passed only setRange; keep them working.
   const pick = selectPreset || ((label) => {
@@ -66,6 +67,23 @@ export function RpmFilterBar({
         >
           <option value="">All lenders</option>
           {lenders.map((l) => <option key={l} value={l}>{l}</option>)}
+        </select>
+      )}
+
+      {/* Opt-in per page. A channel control on a page whose endpoints ignore
+          it is worse than no control: it looks like it filtered and did not. */}
+      {showChannel && (
+        <select
+          value={channel || ""}
+          onChange={(e) => setChannel(e.target.value)}
+          className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
+        >
+          <option value="">All channels</option>
+          {channels.map((c) => (
+            <option key={c.channel} value={c.channel}>
+              {c.channel}{c.loans != null ? ` (${c.loans.toLocaleString("en-IN")})` : ""}
+            </option>
+          ))}
         </select>
       )}
 
