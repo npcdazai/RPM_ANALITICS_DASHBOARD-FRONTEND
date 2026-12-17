@@ -54,32 +54,24 @@ describe("route config", () => {
   });
 
   it("builds the approved sidebar", () => {
+    // Grouped to mirror QuickMoney's nine sections, so the two dashboards read
+    // the same way. The pages behind them are RapidMoney's own.
     expect(NAV_SECTIONS.map((s) => [s.label, s.items.map((i) => i.label)])).toEqual([
-      ["RapidMoney", [
-        "Executive overview", "RapidMoney analytics", "KYC & verification",
-        "Source & campaign", "Disbursal overview", "Repayments",
-        "Lender performance",
-      ]],
-      ["Performance", [
-        "Target vs Actual performance", "Daily · DoD / WoW", "Monthly · MoM",
-        "Quarterly · QoQ", "Yearly · YoY",
-      ]],
-      ["Journey", [
-        "Funnel", "Conversion funnel", "Assessment fees",
-        "Rejection analysis", "Customer analytics", "Cohorts & retention", "In-funnel now",
-      ]],
-      ["Collections", [
-        "Collections MIS", "Collections", "NPA", "Collection allocation",
-      ]],
-      ["Money", [
-        "Revenue & expenses", "Forecast & planning",
-      ]],
-      ["Records", [
-        "Lead explorer", "Database & quality", "Standards", "Commercial rules",
-      ]],
-      ["Admin / Ops", [
-        "API monitoring", "BRE", "Users", "Roles", "Permission matrix", "Audit Log",
-      ]],
+      ["Overview", ["RapidMoney analytics", "Executive overview"]],
+      ["Performance", ["Target vs Actual performance", "Daily \u00b7 DoD / WoW",
+        "Monthly \u00b7 MoM", "Quarterly \u00b7 QoQ", "Yearly \u00b7 YoY"]],
+      ["Acquisition", ["Source & campaign"]],
+      ["Journey", ["Funnel", "Conversion funnel", "KYC & verification",
+        "Assessment fees", "Rejection analysis", "Customer analytics",
+        "Cohorts & retention", "In-funnel now"]],
+      ["Lending", ["Disbursal overview", "Lender performance"]],
+      ["Collections", ["Collections MIS", "Collections", "Repayments", "NPA",
+        "Collection allocation"]],
+      ["Money", ["Revenue & expenses", "Forecast & planning"]],
+      ["Records", ["Lead explorer", "Database & quality", "Standards",
+        "Commercial rules"]],
+      ["Admin / Ops", ["API monitoring", "BRE", "Users", "Roles",
+        "Permission matrix", "Audit Log"]],
     ]);
   });
 

@@ -511,15 +511,19 @@ function buildSection(group) {
  * Lending · Collections · Money · Records · Admin / Ops.
  */
 export const NAV_SECTIONS = [
-  { label: "RapidMoney",  items: [RPM_EXECUTIVE, RPM_OVERVIEW, RPM_KYC,
-                                  RPM_SOURCES, RPM_DISBURSALS, RPM_REPAYMENTS,
-                                  RPM_LENDERS] },
+  // Mirrors QuickMoney's nine sections so anyone moving between the two
+  // dashboards finds the same thing in the same place. Only the grouping is
+  // shared -- every page below reads RapidMoney's own schema.
+  { label: "Overview",    items: [RPM_OVERVIEW, RPM_EXECUTIVE] },
   { label: "Performance", items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY,
                                   RPM_QUARTERLY, RPM_YEARLY] },
-  { label: "Journey",     items: [RPM_FUNNEL, RPM_CONVERSION, RPM_FEES,
-                                  RPM_REJECTIONS, RPM_CUSTOMERS, RPM_COHORTS, RPM_INFUNNEL] },
-  { label: "Collections", items: [RPM_COLLECTIONS_MIS, RPM_COLLECTIONS, RPM_NPA,
-                                  RPM_ALLOC] },
+  { label: "Acquisition", items: [RPM_SOURCES] },
+  { label: "Journey",     items: [RPM_FUNNEL, RPM_CONVERSION, RPM_KYC, RPM_FEES,
+                                  RPM_REJECTIONS, RPM_CUSTOMERS, RPM_COHORTS,
+                                  RPM_INFUNNEL] },
+  { label: "Lending",     items: [RPM_DISBURSALS, RPM_LENDERS] },
+  { label: "Collections", items: [RPM_COLLECTIONS_MIS, RPM_COLLECTIONS,
+                                  RPM_REPAYMENTS, RPM_NPA, RPM_ALLOC] },
   { label: "Money",       items: [RPM_ECONOMICS, RPM_FORECAST] },
   { label: "Records",     items: [RPM_LEADS, RPM_DB_HEALTH, RPM_STANDARDS, RPM_RULES] },
   { label: "Admin / Ops", items: [RPM_API_MONITORING, RPM_BRE, ...RPM_ADMIN_ITEMS] },
