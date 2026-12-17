@@ -13,6 +13,7 @@ import {
   Coins,
   Database,
   Layers,
+  Gauge,
   Megaphone,
   PieChart,
   Receipt,
@@ -62,6 +63,9 @@ const RpmExecutivePage = page(() => import("@/features/rpm/pages/RpmExecutivePag
 const RpmDisbursalsPage = page(() => import("@/features/rpm/pages/RpmDisbursalsPage"));
 const RpmCustomersPage = page(() => import("@/features/rpm/pages/RpmCustomersPage"));
 const RpmLeadExplorerPage = page(() => import("@/features/rpm/pages/RpmLeadExplorerPage"));
+const RpmChannelsPage = page(() => import("@/features/rpm/pages/RpmChannelsPage"));
+const RpmCampaignsPage = page(() => import("@/features/rpm/pages/RpmCampaignsPage"));
+const RpmLenderLimitsPage = page(() => import("@/features/rpm/pages/RpmLenderLimitsPage"));
 const RpmFunnelPage = page(() => import("@/features/rpm/pages/RpmFunnelPage"));
 const RpmConversionPage = page(() => import("@/features/rpm/pages/RpmConversionPage"));
 const RpmAssessmentFeesPage = page(() => import("@/features/rpm/pages/RpmAssessmentFeesPage"));
@@ -355,6 +359,24 @@ const RPM_CUSTOMERS = {
 
 /* Last in the section, like Records is for QuickMoney: the aggregate pages
    tell you something is off, this one lets you go and look at the rows. */
+/* Channels and Campaigns are split out as QuickMoney has them: a channel is a
+   standing route into the product, a campaign is switched on and off. The
+   combined Channels & campaigns page stays routed for anyone with the link. */
+const RPM_CHANNELS = {
+  path: "/rapidmoney/channels", label: "Channels", icon: Megaphone,
+  ...gate(["dash.overview"]), Component: RpmChannelsPage,
+};
+
+const RPM_CAMPAIGNS = {
+  path: "/rapidmoney/campaigns", label: "Campaigns", icon: Target,
+  ...gate(["dash.overview"]), Component: RpmCampaignsPage,
+};
+
+const RPM_LIMITS = {
+  path: "/rapidmoney/lender-limits", label: "Lender limits", icon: Gauge,
+  ...gate(["dash.overview"]), Component: RpmLenderLimitsPage,
+};
+
 const RPM_LEADS = {
   path: "/rapidmoney/leads", label: "Lead explorer", icon: Search,
   ...gate(["dash.overview"]), Component: RpmLeadExplorerPage,
@@ -517,11 +539,11 @@ export const NAV_SECTIONS = [
   { label: "Overview",    items: [RPM_OVERVIEW, RPM_EXECUTIVE] },
   { label: "Performance", items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY,
                                   RPM_QUARTERLY, RPM_YEARLY] },
-  { label: "Acquisition", items: [RPM_SOURCES] },
+  { label: "Acquisition", items: [RPM_CHANNELS, RPM_CAMPAIGNS] },
   { label: "Journey",     items: [RPM_FUNNEL, RPM_CONVERSION, RPM_KYC, RPM_FEES,
                                   RPM_REJECTIONS, RPM_CUSTOMERS, RPM_COHORTS,
                                   RPM_INFUNNEL] },
-  { label: "Lending",     items: [RPM_DISBURSALS, RPM_LENDERS] },
+  { label: "Lending",     items: [RPM_DISBURSALS, RPM_LENDERS, RPM_LIMITS] },
   { label: "Collections", items: [RPM_COLLECTIONS_MIS, RPM_COLLECTIONS,
                                   RPM_REPAYMENTS, RPM_NPA, RPM_ALLOC] },
   { label: "Money",       items: [RPM_ECONOMICS, RPM_FORECAST] },
@@ -537,6 +559,10 @@ export const LEGACY_SECTIONS = INTEL_GROUPS.map(buildSection).filter((s) => s.it
  * Routed but deliberately absent from the sidebar (reachable by URL only).
  */
 export const UNLISTED_ROUTES = [
+  // The combined Channels & campaigns page, superseded in the sidebar by the
+  // two split pages but kept routed: links to it still work.
+  RPM_SOURCES,
+
   // KPI explorer: Overview cards -> KPI detail -> drill-down (filters in the URL).
   {
     path: "/kpi/:kpi",

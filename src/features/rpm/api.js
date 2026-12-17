@@ -430,3 +430,10 @@ export async function downloadRpmBiExport({ format = "csv", dataset = "applicati
   const m = /filename="?([^";]+)"?/i.exec(res.headers?.["content-disposition"] || "");
   triggerBlobDownload(res.data, m ? m[1] : `rapidmoney_${dataset}.${format}`);
 }
+
+/**
+ * Lender limits — configured ceilings against money actually disbursed.
+ * Not lender-filtered: the page is the comparison across lenders.
+ */
+export const useRpmLenderLimits = (f) =>
+  useApiQuery("/rpm/lending/limits", { params: dateParams(f) });
