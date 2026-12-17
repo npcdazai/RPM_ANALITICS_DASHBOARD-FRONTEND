@@ -60,7 +60,6 @@ const RpmRejectionsPage = page(() => import("@/features/rpm/pages/RpmRejectionsP
 const RpmSourcesPage = page(() => import("@/features/rpm/pages/RpmSourcesPage"));
 const RpmRepaymentsPage = page(() => import("@/features/rpm/pages/RpmRepaymentsPage"));
 const RpmLendersPage = page(() => import("@/features/rpm/pages/RpmLendersPage"));
-const RpmExecutivePage = page(() => import("@/features/rpm/pages/RpmExecutivePage"));
 const RpmDisbursalsPage = page(() => import("@/features/rpm/pages/RpmDisbursalsPage"));
 const RpmCustomersPage = page(() => import("@/features/rpm/pages/RpmCustomersPage"));
 const RpmLeadExplorerPage = page(() => import("@/features/rpm/pages/RpmLeadExplorerPage"));
@@ -342,13 +341,6 @@ const RPM_LENDERS = {
   ...gate(["dash.overview"]), Component: RpmLendersPage,
 };
 
-/* The executive view leads the sidebar: it is the one page that says
-   whether the business moved, and every other page explains a part of it. */
-const RPM_EXECUTIVE = {
-  path: "/rapidmoney/executive", label: "Executive overview", icon: LayoutDashboard,
-  ...gate(["dash.overview"]), Component: RpmExecutivePage,
-};
-
 const RPM_DISBURSALS = {
   path: "/rapidmoney/disbursals", label: "Disbursals", icon: Banknote,
   ...gate(["dash.overview"]), Component: RpmDisbursalsPage,
@@ -545,7 +537,7 @@ export const NAV_SECTIONS = [
   // Mirrors QuickMoney's nine sections so anyone moving between the two
   // dashboards finds the same thing in the same place. Only the grouping is
   // shared -- every page below reads RapidMoney's own schema.
-  { label: "Overview",    items: [RPM_OVERVIEW, RPM_EXECUTIVE] },
+  { label: "Overview",    items: [RPM_OVERVIEW] },
   { label: "Performance", items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY,
                                   RPM_QUARTERLY, RPM_YEARLY] },
   { label: "Acquisition", items: [RPM_CHANNELS, RPM_CAMPAIGNS, RPM_PARTNERS] },

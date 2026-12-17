@@ -95,12 +95,7 @@ export const useRpmLenderScorecard = (f) =>
 export const useRpmLenderTrend = (f) =>
   useApiQuery("/rpm/lenders/trend", { params: dateParams(f) });
 
-export const useRpmExecutiveSummary = (f) =>
-  useApiQuery("/rpm/executive/summary", { params: params(f) });
 
-/** The book is a position — lender only, no dates. */
-export const useRpmExecutiveBook = (f) =>
-  useApiQuery("/rpm/executive/book", { params: f?.lender ? { lender: f.lender } : undefined });
 
 export const useRpmDisbursalSummary = (f) =>
   useApiQuery("/rpm/disbursals/summary", { params: params(f) });
@@ -375,8 +370,6 @@ export async function deleteRpmBiPreset(id) {
   return res.data;
 }
 
-export const useRpmBiExecutive = (f) =>
-  useApiQuery("/rpm/bi/executive", { params: biParams(f) });
 
 export const useRpmBiStageInspector = (step, f, enabled = true) =>
   useApiQuery("/rpm/bi/funnel/stage-inspector", {
