@@ -93,7 +93,8 @@ export default function RpmFunnelPage() {
           value={formatIndian(s.started)}
           theme="blue"
           icon={Activity}
-          subtitle={`${formatIndian(s.in_progress)} still in progress`}
+          subtitle={[`${formatIndian(s.in_progress)} still in progress`,
+                     "includes returning users, so it can exceed sign-ups"]}
         />
         <KPICard
           label="Completed"

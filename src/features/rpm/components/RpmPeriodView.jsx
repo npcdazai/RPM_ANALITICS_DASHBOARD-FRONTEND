@@ -186,7 +186,11 @@ export default function RpmPeriodView({
           label="Journeys Started"
           theme="blue"
           value={formatIndian(k.started)}
-          sub={`${formatIndian(k.avg_started_day)} / day${hasPrev && k.started_prev != null ? ` · prior ${formatIndian(k.started_prev)}` : ""}`}
+          /* Exceeds sign-ups when people who registered earlier come back and
+             begin a fresh application -- 374 of them on the day this was
+             questioned. Both numbers are right; only the labels were silent. */
+          sub={[`${formatIndian(k.avg_started_day)} / day${hasPrev && k.started_prev != null ? ` \u00b7 prior ${formatIndian(k.started_prev)}` : ""}`,
+                "includes returning users, so it can exceed sign-ups"]}
           cur={k.started}
           prev={k.started_prev}
           icon={Activity}
