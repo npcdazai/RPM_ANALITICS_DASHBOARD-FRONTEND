@@ -46,10 +46,13 @@ describe("RapidMoney enterprise filter utilities", () => {
 
 describe("shared period presets", () => {
   it("offers the same periods QuickMoney does", () => {
+    // No Custom button: From/To are always on screen, so typing a date IS
+    // the custom case and a button for it would do nothing.
     expect(PRESETS.map((p) => p[0])).toEqual([
       "Today", "Yesterday", "Last 7 days", "Last 30 days",
-      "MTD", "Year to date", "All time", CUSTOM,
+      "MTD", "Year to date", "All time",
     ]);
+    expect(PRESETS.map((p) => p[0])).not.toContain(CUSTOM);
   });
 
   it("resolves against the day it is asked, not the day the module loaded", () => {

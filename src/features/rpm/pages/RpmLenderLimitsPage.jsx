@@ -27,7 +27,7 @@ const bar = (pct) => {
 };
 
 export default function RpmLenderLimitsPage() {
-  const { range, setRange, selectPreset, setCustomRange, filter } = useRpmFilter();
+  const { range, setRange, reset, selectPreset, setCustomRange, filter } = useRpmFilter();
   const q = useRpmLenderLimits(filter);
 
   if (q.isPending && !q.data) return <LoadingSpinner />;
@@ -46,7 +46,7 @@ export default function RpmLenderLimitsPage() {
       </div>
 
       {/* Lender is deliberately absent: this page is the comparison. */}
-      <RpmFilterBar range={range} setRange={setRange} selectPreset={selectPreset}
+      <RpmFilterBar reset={reset} range={range} setRange={setRange} selectPreset={selectPreset}
                     setCustomRange={setCustomRange} lender="" setLender={() => {}} lenders={[]} />
 
       {!anyConfigured && (

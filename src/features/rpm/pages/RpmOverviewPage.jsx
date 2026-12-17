@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Banknote, CheckCircle, TrendingUp, Users, UserPlus, XCircle, Hourglass, PieChart as PieIcon, Activity,
 } from "lucide-react";
@@ -19,23 +18,13 @@ import {
   useRpmFilters, useRpmOverview, useRpmStatusBreakdown,
   useRpmLenderPerformance, useRpmDailyTrend,
 } from "@/features/rpm/api";
+import { useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
-const toDateStr = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const todayStr = toDateStr(new Date());
-const daysAgo = (n) => toDateStr(new Date(Date.now() - n * 864e5));
-
-const PRESETS = [
-  ["All time", null, null],
-  ["Last 7 days", daysAgo(6), todayStr],
-  ["Last 30 days", daysAgo(29), todayStr],
-  ["MTD", `${todayStr.slice(0, 7)}-01`, todayStr],
-];
 
 export default function RpmOverviewPage() {
-  const [range, setRange] = useState({ label: "Last 30 days", from: daysAgo(29), to: todayStr });
-  const [lender, setLender] = useState("");
-  const filter = { dateFrom: range.from, dateTo: range.to, lender };
+  const { range, setRange, selectPreset, setCustomRange, reset,
+          lender, setLender, filter } = useRpmFilter();
 
   const filters = useRpmFilters();
   const overview = useRpmOverview(filter);
@@ -58,32 +47,13 @@ export default function RpmOverviewPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={overview.lastUpdated} onRefresh={overview.refetch} />
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={lender}
-            onChange={(e) => setLender(e.target.value)}
-            className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
-          >
-            <option value="">All lenders</option>
-            {(filters.data?.lenders || []).map((l) => (
-              <option key={l} value={l}>{l}</option>
-            ))}
-          </select>
-          {PRESETS.map(([label, from, to]) => (
-            <button
-              key={label}
-              onClick={() => setRange({ label, from, to })}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                range.label === label
-                  ? "bg-primary-600 text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
+
+      <RpmFilterBar
+        range={range} setRange={setRange} selectPreset={selectPreset}
+        setCustomRange={setCustomRange} reset={reset}
+        lender={lender} setLender={setLender} lenders={filters.data?.lenders || []}
+      />
 
       {/* Headline funnel: sign-ups -> applications -> approved -> disbursed,
           then the book. Sign-ups are the real top -- roughly seven people

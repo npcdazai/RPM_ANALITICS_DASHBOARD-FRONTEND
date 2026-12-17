@@ -26,7 +26,7 @@ const STATUS_BADGE = {
 };
 
 export default function RpmApiMonitoringPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter("7d");
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("7d");
   const filtersQ = useRpmFilters();
   const q = useRpmApiMonitoring(filter);
 
@@ -52,7 +52,7 @@ export default function RpmApiMonitoringPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar
+      <RpmFilterBar reset={reset}
         range={range}
         setRange={setRange}
         lender={lender}

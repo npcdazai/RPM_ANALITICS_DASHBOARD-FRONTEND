@@ -17,7 +17,7 @@ import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 export default function RpmConversionPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const conv = useRpmJourneyConversion(filter);
 
@@ -46,7 +46,7 @@ export default function RpmConversionPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={conv.lastUpdated} onRefresh={conv.refetch} />
-        <RpmFilterBar
+        <RpmFilterBar reset={reset}
           range={range} setRange={setRange}
           lender={lender} setLender={setLender}
           lenders={filters.data?.lenders || []}

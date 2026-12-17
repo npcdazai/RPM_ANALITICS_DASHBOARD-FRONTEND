@@ -20,7 +20,7 @@ import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 export default function RpmAssessmentFeesPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const sum = useRpmAfSummary(filter);
   const byLender = useRpmAfByLender(filter);
@@ -50,7 +50,7 @@ export default function RpmAssessmentFeesPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={sum.lastUpdated} onRefresh={sum.refetch} />
-        <RpmFilterBar
+        <RpmFilterBar reset={reset}
           range={range} setRange={setRange}
           lender={lender} setLender={setLender}
           lenders={filters.data?.lenders || []}

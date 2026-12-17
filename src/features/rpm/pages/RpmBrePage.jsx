@@ -19,7 +19,7 @@ import { RpmFilterBar } from "@/features/rpm/FilterBar";
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
 export default function RpmBrePage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter("90d");
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("90d");
   const filtersQ = useRpmFilters();
   const [tab, setTab] = useState("decisions");
 
@@ -42,7 +42,7 @@ export default function RpmBrePage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar
+      <RpmFilterBar reset={reset}
         range={range}
         setRange={setRange}
         lender={lender}

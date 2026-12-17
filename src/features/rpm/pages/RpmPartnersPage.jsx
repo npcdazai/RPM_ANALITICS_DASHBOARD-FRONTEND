@@ -30,7 +30,7 @@ const conversionTone = (pct) => {
 };
 
 export default function RpmPartnersPage() {
-  const { range, setRange, selectPreset, setCustomRange, filter } = useRpmFilter();
+  const { range, setRange, reset, selectPreset, setCustomRange, filter } = useRpmFilter();
   const summary = useRpmPartnerSummary(filter);
   const daily = useRpmPartnerDaily(filter);
   const payouts = useRpmPartnerPayouts(filter);
@@ -57,7 +57,7 @@ export default function RpmPartnersPage() {
 
       {/* No lender control: a partner is not a lender, and filtering the
           league by one would answer a different question. */}
-      <RpmFilterBar range={range} setRange={setRange} selectPreset={selectPreset}
+      <RpmFilterBar reset={reset} range={range} setRange={setRange} selectPreset={selectPreset}
                     setCustomRange={setCustomRange} lender="" setLender={() => {}} lenders={[]} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

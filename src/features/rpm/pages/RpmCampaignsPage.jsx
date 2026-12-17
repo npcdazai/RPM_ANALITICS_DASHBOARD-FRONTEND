@@ -21,7 +21,7 @@ import { RpmFilterBar } from "@/features/rpm/FilterBar";
    against its own cost and conversion rather than buried under the standing
    channels it happens to run through. */
 export default function RpmCampaignsPage() {
-  const { range, setRange, selectPreset, setCustomRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, selectPreset, setCustomRange, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const campaigns = useRpmCampaignPerformance(filter);
 
@@ -46,7 +46,7 @@ export default function RpmCampaignsPage() {
         <LiveBadge />
       </div>
 
-      <RpmFilterBar
+      <RpmFilterBar reset={reset}
         range={range} setRange={setRange} selectPreset={selectPreset} setCustomRange={setCustomRange}
         lender={lender} setLender={setLender} lenders={filters.data?.lenders || []}
       />

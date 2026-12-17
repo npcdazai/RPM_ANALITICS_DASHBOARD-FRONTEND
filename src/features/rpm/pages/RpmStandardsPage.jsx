@@ -20,7 +20,7 @@ export default function RpmStandardsPage() {
   const canEdit = hasPermission(user, "dash.standards.edit");
   const qc = useQueryClient();
 
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filtersQ = useRpmFilters();
   const q = useRpmStandards(filter);
 
@@ -81,7 +81,7 @@ export default function RpmStandardsPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar
+      <RpmFilterBar reset={reset}
         range={range}
         setRange={setRange}
         lender={lender}

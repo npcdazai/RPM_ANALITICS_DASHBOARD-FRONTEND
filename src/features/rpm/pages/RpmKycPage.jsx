@@ -23,7 +23,7 @@ const STAGE_ICON = {
 };
 
 export default function RpmKycPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const kyc = useRpmKycFunnel(filter);
 
@@ -43,7 +43,7 @@ export default function RpmKycPage() {
       <h1 className="page-title">KYC &amp; Verification</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={kyc.lastUpdated} onRefresh={kyc.refetch} />
-        <RpmFilterBar range={range} setRange={setRange} lender={lender} setLender={setLender}
+        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
                       lenders={filters.data?.lenders || []} />
       </div>
 

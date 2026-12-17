@@ -22,7 +22,7 @@ import { RpmFilterBar } from "@/features/rpm/FilterBar";
    a channel is a standing route into the product, a campaign is something you
    switch on and off, and mixing them buries the second in the first. */
 export default function RpmChannelsPage() {
-  const { range, setRange, selectPreset, setCustomRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, selectPreset, setCustomRange, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const totals = useRpmSourceTotals(filter);
   const sources = useRpmSourcePerformance(filter);
@@ -45,7 +45,7 @@ export default function RpmChannelsPage() {
         <LiveBadge />
       </div>
 
-      <RpmFilterBar
+      <RpmFilterBar reset={reset}
         range={range} setRange={setRange} selectPreset={selectPreset} setCustomRange={setCustomRange}
         lender={lender} setLender={setLender} lenders={filters.data?.lenders || []}
       />

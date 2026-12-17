@@ -15,7 +15,8 @@ import {
   useRpmSourceTotals, useRpmSourcePerformance,
   useRpmCampaignPerformance, useRpmMediumPerformance,
 } from "@/features/rpm/api";
-import { useRpmFilter, PRESETS } from "@/features/rpm/filters";
+import { useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 /** A table that works for a source, a campaign or a medium — same columns. */
 function AttributionTable({ rows, dimKey, dimLabel, empty }) {
@@ -53,7 +54,7 @@ function AttributionTable({ rows, dimKey, dimLabel, empty }) {
 }
 
 export default function RpmSourcesPage() {
-  const { range, setRange, filter } = useRpmFilter();
+  const { range, setRange, selectPreset, setCustomRange, reset, filter } = useRpmFilter();
   const totals = useRpmSourceTotals(filter);
   const sources = useRpmSourcePerformance(filter);
   const campaigns = useRpmCampaignPerformance(filter);
@@ -79,22 +80,13 @@ export default function RpmSourcesPage() {
       <h1 className="page-title">Source &amp; Campaign</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={sources.lastUpdated} onRefresh={sources.refetch} />
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map(([label, from, to]) => (
-            <button
-              key={label}
-              onClick={() => setRange({ label, from, to })}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                range.label === label
-                  ? "bg-primary-600 text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
+
+      <RpmFilterBar
+        range={range} setRange={setRange} selectPreset={selectPreset}
+        setCustomRange={setCustomRange} reset={reset}
+        lender="" setLender={() => {}} lenders={[]} showLender={false}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Visitors" value={formatIndian(t.users)} theme="blue" icon={Users}

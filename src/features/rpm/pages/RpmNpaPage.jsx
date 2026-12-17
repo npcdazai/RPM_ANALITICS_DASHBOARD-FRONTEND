@@ -29,7 +29,7 @@ const ALLOC_BADGE = {
 };
 
 export default function RpmNpaPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filtersQ = useRpmFilters();
   const [npaDays, setNpaDays] = useState(90);
   const [grain, setGrain] = useState("monthly");
@@ -87,7 +87,7 @@ export default function RpmNpaPage() {
 
       {/* Filters + Threshold / Grain Controls */}
       <div className="space-y-2.5">
-        <RpmFilterBar
+        <RpmFilterBar reset={reset}
           range={range}
           setRange={setRange}
           lender={lender}

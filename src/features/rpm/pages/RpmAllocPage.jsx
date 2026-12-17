@@ -34,7 +34,7 @@ export default function RpmAllocPage() {
   const qc = useQueryClient();
   const fileRef = useRef(null);
 
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filtersQ = useRpmFilters();
   const [grain, setGrain] = useState("monthly");
   const [busy, setBusy] = useState(false);
@@ -123,7 +123,7 @@ export default function RpmAllocPage() {
       </div>
 
       <div className="space-y-2.5">
-        <RpmFilterBar
+        <RpmFilterBar reset={reset}
           range={range}
           setRange={setRange}
           lender={lender}

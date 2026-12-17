@@ -22,7 +22,7 @@ const fmtHours = (h) => (h == null ? "—" : `${Number(h).toFixed(1)} h`);
 
 export default function RpmFunnelPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const funnel = useRpmJourneyFunnel(filter);
   const [selectedStep, setSelectedStep] = useState(searchParams.get("step") || "assessment_fee_payment");
@@ -73,7 +73,7 @@ export default function RpmFunnelPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={funnel.lastUpdated} onRefresh={funnel.refetch} />
-        <RpmFilterBar
+        <RpmFilterBar reset={reset}
           range={range} setRange={setRange}
           lender={lender} setLender={setLender}
           lenders={filters.data?.lenders || []}

@@ -20,7 +20,7 @@ import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 export default function RpmDisbursalsPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const sum = useRpmDisbursalSummary(filter);
   const bands = useRpmDisbursalTicketBands(filter);
@@ -41,7 +41,7 @@ export default function RpmDisbursalsPage() {
       <h1 className="page-title">Disbursal Overview</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={sum.lastUpdated} onRefresh={sum.refetch} />
-        <RpmFilterBar range={range} setRange={setRange} lender={lender} setLender={setLender}
+        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
                       lenders={filters.data?.lenders || []} />
       </div>
 

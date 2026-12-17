@@ -27,7 +27,7 @@ const BUCKET_COLOUR = {
 };
 
 export default function RpmRepaymentsPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const ov = useRpmRepaymentOverview(filter);
   const ageing = useRpmRepaymentAgeing(filter);
@@ -50,7 +50,7 @@ export default function RpmRepaymentsPage() {
       <h1 className="page-title">Repayments &amp; Collections</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={ov.lastUpdated} onRefresh={ov.refetch} />
-        <RpmFilterBar range={range} setRange={setRange} lender={lender} setLender={setLender}
+        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
                       lenders={filters.data?.lenders || []} />
       </div>
 

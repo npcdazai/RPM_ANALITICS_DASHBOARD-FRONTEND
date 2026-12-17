@@ -23,7 +23,7 @@ import { RpmFilterBar } from "@/features/rpm/FilterBar";
 const BAND_COLOUR = ["#D3E8A8", "#A8D96C", "#7DC400", "#4FA413", "#258A20"];
 
 export default function RpmCustomersPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const sum = useRpmCustomerSummary(filter);
   const bands = useRpmCustomerRepeatBands(filter);
@@ -46,7 +46,7 @@ export default function RpmCustomersPage() {
       <h1 className="page-title">Customer Analytics</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={sum.lastUpdated} onRefresh={sum.refetch} />
-        <RpmFilterBar range={range} setRange={setRange} lender={lender} setLender={setLender}
+        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
                       lenders={filters.data?.lenders || []} />
       </div>
 

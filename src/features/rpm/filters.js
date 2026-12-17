@@ -37,7 +37,6 @@ export const PRESETS = [
   ["MTD", () => ({ from: monthStart(), to: today() })],
   ["Year to date", () => ({ from: yearStart(), to: today() })],
   ["All time", () => ({ from: null, to: null })],
-  [CUSTOM, null],
 ];
 
 export const ENTERPRISE_PRESETS = [
@@ -85,14 +84,14 @@ const EMPTY_EXTRA = {
 
 /** The filter the RapidMoney pages share, so every page behaves the same. */
 export function useRpmFilter(initial = "Last 30 days") {
-  const [range, setRange] = useState(() => {
+  const resolve = () => {
     const r = resolvePreset(PRESETS, initial) || resolvePreset(PRESETS, "Last 30 days");
     return { label: initial, ...r };
-  });
+  };
+  const [range, setRange] = useState(resolve);
   const [lender, setLender] = useState("");
 
-  /* Pick a preset by label and resolve it against today. Custom keeps whatever
-     dates are already set, so switching to it does not blank the page. */
+  /* Pick a preset by label and resolve it against today. */
   const selectPreset = useCallback((label) => {
     setRange((prev) => {
       const r = resolvePreset(PRESETS, label);
@@ -100,12 +99,21 @@ export function useRpmFilter(initial = "Last 30 days") {
     });
   }, []);
 
+  /* Typing a date is the custom case -- the label follows the dates rather
+     than the other way round, so the chosen preset never contradicts the
+     inputs sitting next to it. */
   const setCustomRange = useCallback((from, to) => {
     setRange({ label: CUSTOM, from: from || null, to: to || null });
   }, []);
 
+  const reset = useCallback(() => {
+    setRange(resolve());
+    setLender("");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
+
   return {
-    range, setRange, selectPreset, setCustomRange, lender, setLender,
+    range, setRange, selectPreset, setCustomRange, reset, lender, setLender,
     filter: { dateFrom: range.from, dateTo: range.to, lender },
   };
 }

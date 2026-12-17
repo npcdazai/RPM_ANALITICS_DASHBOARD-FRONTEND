@@ -28,7 +28,7 @@ const BUCKET_PRESETS = [
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
 export default function RpmCollectionsPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filtersQ = useRpmFilters();
   const [asOf, setAsOf] = useState("now");
   const [buckets, setBuckets] = useState(BUCKET_PRESETS[0][0]);
@@ -69,7 +69,7 @@ export default function RpmCollectionsPage() {
 
       {/* Filters + Servicing Controls */}
       <div className="space-y-2.5">
-        <RpmFilterBar
+        <RpmFilterBar reset={reset}
           range={range}
           setRange={setRange}
           lender={lender}

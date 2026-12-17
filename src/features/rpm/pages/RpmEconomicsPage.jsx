@@ -32,7 +32,7 @@ export default function RpmEconomicsPage() {
   const canEdit = hasPermission(user, "dash.expenses.edit");
   const qc = useQueryClient();
 
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filtersQ = useRpmFilters();
   const q = useRpmEconomics(filter);
 
@@ -92,7 +92,7 @@ export default function RpmEconomicsPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar
+      <RpmFilterBar reset={reset}
         range={range}
         setRange={setRange}
         lender={lender}

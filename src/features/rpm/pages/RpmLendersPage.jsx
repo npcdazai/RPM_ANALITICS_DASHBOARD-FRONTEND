@@ -13,7 +13,8 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import { useRpmBiLenderCompare, useRpmLenderScorecard, useRpmLenderTrend } from "@/features/rpm/api";
-import { useRpmFilter, PRESETS } from "@/features/rpm/filters";
+import { useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 /* Stacked lender colours: the brand ramp, darkest for the biggest book. */
 const LENDER_COLOUR = ["#258A20", "#7DC400", "#A8D96C", "#D3E8A8"];
@@ -26,7 +27,7 @@ function Rate({ value, warnAbove, suffix = "%" }) {
 }
 
 export default function RpmLendersPage() {
-  const { range, setRange, filter } = useRpmFilter();
+  const { range, setRange, selectPreset, setCustomRange, reset, filter } = useRpmFilter();
   const [selectedLenders, setSelectedLenders] = useState([]);
   const score = useRpmLenderScorecard(filter);
   const trend = useRpmLenderTrend(filter);
@@ -69,22 +70,13 @@ export default function RpmLendersPage() {
       <h1 className="page-title">Lender Performance</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={score.lastUpdated} onRefresh={score.refetch} />
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map(([label, from, to]) => (
-            <button
-              key={label}
-              onClick={() => setRange({ label, from, to })}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                range.label === label
-                  ? "bg-primary-600 text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
+
+      <RpmFilterBar
+        range={range} setRange={setRange} selectPreset={selectPreset}
+        setCustomRange={setCustomRange} reset={reset}
+        lender="" setLender={() => {}} lenders={[]} showLender={false}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Lenders" value={rows.length} theme="blue" icon={Building2}

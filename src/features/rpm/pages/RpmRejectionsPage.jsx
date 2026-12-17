@@ -19,7 +19,7 @@ import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 export default function RpmRejectionsPage() {
-  const { range, setRange, lender, setLender, filter } = useRpmFilter();
+  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
   const filters = useRpmFilters();
   const ov = useRpmRejectionOverview(filter);
   const reasons = useRpmRejectionReasons(filter);
@@ -39,7 +39,7 @@ export default function RpmRejectionsPage() {
       <h1 className="page-title">Rejection Analysis</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={ov.lastUpdated} onRefresh={ov.refetch} />
-        <RpmFilterBar range={range} setRange={setRange} lender={lender} setLender={setLender}
+        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
                       lenders={filters.data?.lenders || []} />
       </div>
 
