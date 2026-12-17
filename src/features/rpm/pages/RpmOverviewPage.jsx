@@ -54,7 +54,7 @@ export default function RpmOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="page-title">RapidMoney Analytics</h1>
+      <h1 className="page-title">Overview</h1>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={overview.lastUpdated} onRefresh={overview.refetch} />

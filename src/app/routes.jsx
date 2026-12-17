@@ -309,7 +309,7 @@ const ADMIN_ITEMS = [
  * empty -- so the sidebar offers only these.
  */
 const RPM_OVERVIEW = {
-  path: "/", end: true, label: "RapidMoney analytics", icon: Activity,
+  path: "/", end: true, label: "Overview", icon: Activity,
   ...gate(["dash.overview"]), Component: RpmOverviewPage,
 };
 const RPM_KYC = {
@@ -317,12 +317,12 @@ const RPM_KYC = {
   ...gate(["dash.overview"]), Component: RpmKycPage,
 };
 const RPM_REJECTIONS = {
-  path: "/rapidmoney/rejections", label: "Rejection analysis", icon: Ban,
+  path: "/rapidmoney/rejections", label: "Rejections", icon: Ban,
   ...gate(["dash.overview"]), Component: RpmRejectionsPage,
 };
 
 const RPM_SOURCES = {
-  path: "/rapidmoney/sources", label: "Source & campaign", icon: Megaphone,
+  path: "/rapidmoney/sources", label: "Channels & campaigns", icon: Megaphone,
   ...gate(["dash.overview"]), Component: RpmSourcesPage,
 };
 
@@ -332,7 +332,7 @@ const RPM_REPAYMENTS = {
 };
 
 const RPM_LENDERS = {
-  path: "/rapidmoney/lenders", label: "Lender performance", icon: Building2,
+  path: "/rapidmoney/lenders", label: "Lenders", icon: Building2,
   ...gate(["dash.overview"]), Component: RpmLendersPage,
 };
 
@@ -344,12 +344,12 @@ const RPM_EXECUTIVE = {
 };
 
 const RPM_DISBURSALS = {
-  path: "/rapidmoney/disbursals", label: "Disbursal overview", icon: Banknote,
+  path: "/rapidmoney/disbursals", label: "Disbursals", icon: Banknote,
   ...gate(["dash.overview"]), Component: RpmDisbursalsPage,
 };
 
 const RPM_CUSTOMERS = {
-  path: "/rapidmoney/customers", label: "Customer analytics", icon: Users,
+  path: "/rapidmoney/customers", label: "Customers", icon: Users,
   ...gate(["dash.overview"]), Component: RpmCustomersPage,
 };
 
