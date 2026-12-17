@@ -122,7 +122,7 @@ export default function RpmSourcesPage() {
                      formatter={(v, n) => [n.includes("%") ? `${v}%` : formatIndian(v), n]} />
             <Legend />
             <Bar yAxisId="l" dataKey="users" name="Visitors" fill={RPM.applications} />
-            <Bar yAxisId="l" dataKey="disbursed" name="Disbursed" radius={[4, 4, 0, 0]}>
+            <Bar yAxisId="l" dataKey="disbursed" name="Disbursals" radius={[4, 4, 0, 0]}>
               {chartRows.map((r) => (
                 <Cell key={r.source} fill={r.source === best?.source ? RPM.brand : RPM.disbursals} />
               ))}

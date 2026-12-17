@@ -77,7 +77,7 @@ export default function DisbursementsPage() {
         {/* Sign-ups is platform-wide: a sign-up carries no lender, so this
             card and the conversion do not narrow with the lender filter. */}
         <KPICard
-          label="Sign-ups"
+          label="Sign Ups"
           value={data.signups == null ? "—" : formatIndian(data.signups)}
           subtitle={data.signup_to_disbursed_pct == null
             ? "all sign-ups"

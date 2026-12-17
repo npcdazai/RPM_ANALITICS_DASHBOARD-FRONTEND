@@ -100,7 +100,7 @@ export default function RpmOverviewPage() {
                  subtitle={`${d.approval_pct ?? 0}% of applications`} />
         <KPICard label="Rejected" value={formatIndian(d.rejected)} theme="red" icon={XCircle}
                  subtitle={`${d.rejection_pct ?? 0}% of applications`} />
-        <KPICard label="Disbursed" value={formatIndian(d.disbursed)} theme="navy" icon={Banknote}
+        <KPICard label="Disbursals" value={formatIndian(d.disbursed)} theme="navy" icon={Banknote}
                  subtitle={`${d.disbursal_pct ?? 0}% of applications · ${d.signup_to_disbursal_pct ?? 0}% of sign-ups`} />
         <KPICard label="Disbursed Amount" value={fmtCompact(d.gross_amount)} theme="sunset" icon={TrendingUp}
                  subtitle={`avg ${formatCurrency(d.avg_ticket)}`} />

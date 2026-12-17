@@ -76,7 +76,7 @@ export default function RpmConversionPage() {
           subtitle={`${approved.pct_of_started ?? 0}% of started · ${approved.pct_of_previous ?? 0}% of loan app`}
         />
         <KPICard
-          label="Disbursed"
+          label="Disbursals"
           value={formatIndian(disbursed.count)}
           theme="green"
           icon={Banknote}
@@ -160,7 +160,7 @@ export default function RpmConversionPage() {
             />
             <Legend />
             <Bar yAxisId="l" dataKey="started" name="Started" fill={RPM.applications} />
-            <Bar yAxisId="l" dataKey="disbursed" name="Disbursed" fill={RPM.disbursals} />
+            <Bar yAxisId="l" dataKey="disbursed" name="Disbursals" fill={RPM.disbursals} />
             <Line
               yAxisId="r"
               type="monotone"

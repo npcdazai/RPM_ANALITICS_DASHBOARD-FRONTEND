@@ -149,7 +149,7 @@ export default function RpmLendersPage() {
                        labelFormatter={short} />
               <Legend />
               <Bar dataKey="applications" name="Applications" fill={RPM.applications} />
-              <Bar dataKey="disbursed" name="Disbursed" fill={RPM.disbursals} radius={[4, 4, 0, 0]}>
+              <Bar dataKey="disbursed" name="Disbursals" fill={RPM.disbursals} radius={[4, 4, 0, 0]}>
                 <LabelList dataKey="disbursal_pct" position="top" formatter={(v) => `${v}%`}
                            style={{ fontSize: 11 }} />
               </Bar>
