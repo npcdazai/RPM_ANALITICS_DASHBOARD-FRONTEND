@@ -472,3 +472,7 @@ export const useRpmRepeatGap = (f) =>
    actually produced loans, so every option matches something. */
 export const useRpmChannels = (f) =>
   useApiQuery("/rpm/channels", { params: dateParams(f) });
+
+/* Sequential drop-off from the assessment fee to disbursement. */
+export const useRpmSequentialFunnel = (f) =>
+  useApiQuery("/rpm/funnel/sequential", { params: dateParams(f) });
