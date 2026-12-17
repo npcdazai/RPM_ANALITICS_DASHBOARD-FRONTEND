@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Minus, Activity, IndianRupee, Banknote, Wallet, Percent, TrendingUp, Building2, Megaphone } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus, Activity, IndianRupee, Banknote, Wallet, Percent, TrendingUp, Building2, Megaphone, UserPlus } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
@@ -161,8 +161,28 @@ export default function RpmPeriodView({
         </div>
       )}
 
-      {/* 6 Headline KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
+      {/* Headline KPI Cards. Sign Ups leads: it is the top of the funnel, and
+          every rate below is only legible once you know how many people the
+          day actually brought in. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8 gap-4">
+        <PeriodCard
+          label="Sign Ups"
+          value={formatIndian(k.signups)}
+          sub={lender
+            ? "all lenders \u00b7 a sign-up has no lender yet"
+            : `${formatIndian(k.avg_signups_day)} / day${hasPrev && k.signups_prev != null ? ` \u00b7 prior ${formatIndian(k.signups_prev)}` : ""}`}
+          cur={k.signups}
+          prev={k.signups_prev}
+          icon={UserPlus}
+        />
+        <PeriodCard
+          label="Sign Up → AF"
+          value={k.signup_to_af_pct != null ? `${k.signup_to_af_pct}%` : "—"}
+          sub={`${k.signup_to_disb_pct ?? 0}% reach disbursal${hasPrev && k.signup_to_af_prev != null ? ` \u00b7 prior ${k.signup_to_af_prev}%` : ""}`}
+          cur={k.signup_to_af_pct}
+          prev={k.signup_to_af_prev}
+          icon={Percent}
+        />
         <PeriodCard
           label="Journeys Started"
           value={formatIndian(k.started)}
