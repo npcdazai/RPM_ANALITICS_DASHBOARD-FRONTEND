@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  Banknote, CheckCircle, TrendingUp, Users, XCircle, Hourglass, PieChart as PieIcon, Activity,
+  Banknote, CheckCircle, TrendingUp, Users, UserPlus, XCircle, Hourglass, PieChart as PieIcon, Activity,
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -85,8 +85,15 @@ export default function RpmOverviewPage() {
         </div>
       </div>
 
-      {/* Headline funnel. Applications -> approved -> disbursed, then the book. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
+      {/* Headline funnel: sign-ups -> applications -> approved -> disbursed,
+          then the book. Sign-ups are the real top -- roughly seven people
+          register for every one who reaches a lender -- so the two counts are
+          shown side by side and never conflated. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7 gap-4">
+        <KPICard label="Sign Ups" value={formatIndian(d.signups)} theme="purple" icon={UserPlus}
+                 subtitle={d.signups_all_lenders && lender
+                   ? "all lenders \u00b7 a sign-up has no lender yet"
+                   : `${d.application_rate_pct ?? 0}% went on to apply`} />
         <KPICard label="Applications" value={formatIndian(d.applications)} theme="blue" icon={Activity}
                  subtitle={`${formatIndian(d.customers)} customers`} />
         <KPICard label="Approved" value={formatIndian(d.approved)} theme="light-blue" icon={CheckCircle}
@@ -94,7 +101,7 @@ export default function RpmOverviewPage() {
         <KPICard label="Rejected" value={formatIndian(d.rejected)} theme="red" icon={XCircle}
                  subtitle={`${d.rejection_pct ?? 0}% of applications`} />
         <KPICard label="Disbursed" value={formatIndian(d.disbursed)} theme="navy" icon={Banknote}
-                 subtitle={`${d.disbursal_pct ?? 0}% · ${formatIndian(d.borrowers)} borrowers`} />
+                 subtitle={`${d.disbursal_pct ?? 0}% of applications · ${d.signup_to_disbursal_pct ?? 0}% of sign-ups`} />
         <KPICard label="Disbursed Amount" value={fmtCompact(d.gross_amount)} theme="sunset" icon={TrendingUp}
                  subtitle={`avg ${formatCurrency(d.avg_ticket)}`} />
         <KPICard label="In Pipeline" value={formatIndian(d.in_pipeline)} theme="amber" icon={Hourglass}
