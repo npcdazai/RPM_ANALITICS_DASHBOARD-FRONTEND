@@ -71,12 +71,17 @@ export default function RpmDashboardPage() {
                  subtitle={[`Yesterday: ${formatIndian(rp.yesterday)}`,
                             `${fmtCompact(rp.today_amount)} | Yest: ${fmtCompact(rp.yesterday_amount)}`]} />
 
-        {/* A queue, not a day's flow: the whole backlog, with the recent
-            slice beside it. Showing only the last week hides what is stuck. */}
+        {/* Ready for disbursement is the ACTIONABLE queue -- applied within
+            seven days and still ready. More than half of everything sitting
+            in that state is 90+ days old and will not disburse; headlining it
+            would read as crores about to leave the door. The stale tail is
+            shown underneath rather than hidden, because a backlog frozen in a
+            "ready" state is worth chasing. */}
         <KPICard eyebrow="RFD" label="Ready for Disbursement" value={formatIndian(rfd.queued)}
                  theme="sunset" icon={Clock}
-                 subtitle={[`${fmtCompact(rfd.queued_amount)} queued`,
-                            `${formatIndian(rfd.recent)} applied in last 7 days`]} />
+                 subtitle={[`${fmtCompact(rfd.queued_amount)} queued \u00b7 applied in last 7 days`,
+                            rfd.stale ? `${formatIndian(rfd.stale)} stale (90+ days, ${fmtCompact(rfd.stale_amount)})` : null]}
+                 badge={rfd.all_queued ? `${formatIndian(rfd.all_queued)} in state overall` : null} />
       </div>
 
       <ChartCard title="Today's Breakdown" subtitle="All = Web + App, where the platform is recorded">
