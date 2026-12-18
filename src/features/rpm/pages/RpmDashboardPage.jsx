@@ -91,6 +91,7 @@ export default function RpmDashboardPage() {
               <tr className="text-left text-gray-500 border-b border-gray-200">
                 <th className="py-2 pr-4 font-medium">METRIC</th>
                 <th className="py-2 pr-4 font-medium text-right">ALL</th>
+                <th className="py-2 pr-4 font-medium text-right">AMOUNT</th>
                 <th className="py-2 pr-4 font-medium text-right text-blue-600">WEB</th>
                 <th className="py-2 pr-4 font-medium text-right text-primary-600">APP</th>
                 <th className="py-2 pr-4 font-medium text-right">APP %</th>
@@ -101,6 +102,14 @@ export default function RpmDashboardPage() {
                 <tr key={r.metric} className="border-b border-gray-100">
                   <td className="py-2 pr-4 font-medium text-gray-800">{r.metric}</td>
                   <td className="py-2 pr-4 text-right font-semibold">{formatIndian(r.all)}</td>
+                  {/* A count of disbursals without the rupees answers half
+                      the question; net is shown where it differs from gross. */}
+                  <td className="py-2 pr-4 text-right">
+                    {r.amount != null ? fmtCompact(r.amount) : <span className="text-gray-300">—</span>}
+                    {r.net != null && r.net !== r.amount && (
+                      <span className="block text-[11px] text-gray-500">net {fmtCompact(r.net)}</span>
+                    )}
+                  </td>
                   {/* A metric with no platform column says so, rather than
                       filing everything under web and reading as "the app
                       brings in nobody". */}
