@@ -1,3 +1,5 @@
+import { useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 import { useState } from "react";
 import {
   Activity, BarChart3, CheckCircle2, IndianRupee, Receipt, Sliders, Users,
@@ -15,11 +17,11 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmFilters, useRpmForecast } from "@/features/rpm/api";
+import { useRpmForecast } from "@/features/rpm/api";
 
 export default function RpmForecastPage() {
-  const filtersQ = useRpmFilters();
-  const [lender, setLender] = useState("");
+  const rpmF = useRpmFilter();
+  const { lender } = rpmF;
   const [horizon, setHorizon] = useState(14);
   const [supplyAdj, setSupplyAdj] = useState(0);
   const [priceAdj, setPriceAdj] = useState(0);
@@ -53,6 +55,8 @@ export default function RpmForecastPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
+      <RpmFilterBar f={rpmF} dates="The forecast runs forward from today; pick the horizon below." endpoints={["/rpm/money/forecast"]} />
+
       {/* Simulation Controls */}
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center gap-5 text-xs">
         <div className="flex items-center gap-1.5">
@@ -65,14 +69,7 @@ export default function RpmForecastPage() {
           ))}
         </div>
 
-        <label className="flex items-center gap-2 font-medium text-gray-600">
-          Lender:
-          <select value={lender} onChange={(e) => setLender(e.target.value)}
-            className="border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-semibold bg-white">
-            <option value="">All lenders</option>
-            {(filtersQ.data?.lenders || []).map((ln) => <option key={ln} value={ln}>{ln}</option>)}
-          </select>
-        </label>
+
 
         <label className="flex items-center gap-2 font-medium text-gray-600">
           <Sliders className="w-3.5 h-3.5 text-primary-600" />
@@ -89,15 +86,15 @@ export default function RpmForecastPage() {
       {/* Headline Projected KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <KPICard label={`Expected leads (${horizon}d)`} value={formatIndian(s.leads)} theme="blue" icon={Users}
-          sub={`Active pipeline: ${formatIndian(a.pipeline_pre_af)} pre-AF · ${formatIndian(a.pipeline_post_af)} post-AF`} />
+          subtitle={`Active pipeline: ${formatIndian(a.pipeline_pre_af)} pre-AF · ${formatIndian(a.pipeline_post_af)} post-AF`} />
         <KPICard label="Expected AF payments" value={formatIndian(s.af_total)} theme="teal" icon={Receipt}
-          sub={`Includes ${formatIndian(s.af_from_pipeline)} from unpaid pipeline (${a.learned_af_rate_pct}% lag conv.)`} />
+          subtitle={`Includes ${formatIndian(s.af_from_pipeline)} from unpaid pipeline (${a.learned_af_rate_pct}% lag conv.)`} />
         <KPICard label="Expected AF net ₹" value={fmtCompact(s.af_net_amt)} theme="green" icon={IndianRupee}
-          sub={`Avg gross AF ₹${a.avg_af_gross} (ex-GST)`} />
+          subtitle={`Avg gross AF ₹${a.avg_af_gross} (ex-GST)`} />
         <KPICard label="Expected disbursals" value={formatIndian(s.disbursed)} theme="green" icon={CheckCircle2}
-          sub={`Principal ${fmtCompact(s.principal)} (Avg ₹${formatIndian(Math.round(a.avg_ticket || 0))})`} />
+          subtitle={`Principal ${fmtCompact(s.principal)} (Avg ₹${formatIndian(Math.round(a.avg_ticket || 0))})`} />
         <KPICard label="Expected contribution" value={fmtCompact(s.contribution)} theme="amber" icon={BarChart3}
-          sub={`Commission ${fmtCompact(s.commission_net)} − Partner AF ${fmtCompact(s.partner_share)}`} />
+          subtitle={`Commission ${fmtCompact(s.commission_net)} − Partner AF ${fmtCompact(s.partner_share)}`} />
       </div>
 
       {/* Charts */}

@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useRpmFilters, useRpmPerfDaily } from "@/features/rpm/api";
+import { useRpmPerfDaily } from "@/features/rpm/api";
+import { useRpmFilter } from "@/features/rpm/filters";
 import RpmPeriodView, { SegControl, boxCls, inputCls } from "@/features/rpm/components/RpmPeriodView";
 
 export default function RpmDailyPage() {
-  const [lender, setLender] = useState("");
+  const rpmF = useRpmFilter();
+  const { lender, channel } = rpmF;
   const [day, setDay] = useState("");
   const [cmp, setCmp] = useState("dod");
   const [bestBy, setBestBy] = useState("disbursed");
@@ -11,7 +13,6 @@ export default function RpmDailyPage() {
   const [follow, setFollow] = useState("7");
   const [completeOnly, setCompleteOnly] = useState(true);
 
-  const filters = useRpmFilters();
   const query = useRpmPerfDaily({
     day: day || undefined,
     cmp,
@@ -20,6 +21,7 @@ export default function RpmDailyPage() {
     follow,
     complete_only: completeOnly,
     lender,
+    channel,
   });
 
   const shownDay = day || query.data?.day || "";
@@ -30,8 +32,8 @@ export default function RpmDailyPage() {
       question="What changed versus yesterday or the same weekday last week?"
       query={query}
       lender={lender}
-      setLender={setLender}
-      lenders={filters.data?.lenders || []}
+      rpmF={rpmF}
+      endpoints={["/rpm/performance/daily"]}
       completeOnly={completeOnly}
       setCompleteOnly={setCompleteOnly}
       historyTitle={`Last ${hist} days`}

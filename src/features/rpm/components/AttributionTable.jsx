@@ -1,39 +1,33 @@
-import { formatIndian, fmtCompact } from "@/lib/format";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 /* One table shape serves a source, a campaign or a medium: the attribution
    endpoints all return the same columns, so Channels and Campaigns share this
-   rather than keeping two copies that drift apart. */
-export function AttributionTable({ rows = [], dimKey, dimLabel, empty }) {
-  if (!rows.length) return <div className="text-sm text-gray-500 px-1 py-3">{empty}</div>;
+   rather than keeping two copies that drift apart. Rendered on the shared
+   classification table: Total row, % recomputed from the summed counts,
+   sortable, Excel download. */
+function attributionColumns(dimKey, dimLabel) {
+  return [
+    { key: dimKey, label: dimLabel, fmt: "text" },
+    { key: "users", label: "Users", fmt: "int" },
+    { key: "applications", label: "Applications", fmt: "int", pctOf: "users", pctLabel: "User → App" },
+    { key: "disbursed", label: "Disbursals", fmt: "int", pctOf: "applications", pctLabel: "App → Disb" },
+    { key: "amount", label: "Amount", fmt: "lakh" },
+  ];
+}
+
+export function AttributionTable({ rows = [], dimKey, dimLabel, empty, title, subtitle, query }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-gray-500 border-b border-gray-200">
-            <th className="py-2 pr-4 font-medium">{dimLabel}</th>
-            <th className="py-2 pr-4 font-medium text-right">Users</th>
-            <th className="py-2 pr-4 font-medium text-right">Applications</th>
-            <th className="py-2 pr-4 font-medium text-right">User → App</th>
-            <th className="py-2 pr-4 font-medium text-right">Disbursals</th>
-            <th className="py-2 pr-4 font-medium text-right">App → Disb</th>
-            <th className="py-2 pr-4 font-medium text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r[dimKey]} className="border-b border-gray-100">
-              <td className="py-2 pr-4 max-w-[220px] truncate" title={r[dimKey]}>{r[dimKey]}</td>
-              <td className="py-2 pr-4 text-right">{formatIndian(r.users)}</td>
-              <td className="py-2 pr-4 text-right">{formatIndian(r.applications)}</td>
-              <td className="py-2 pr-4 text-right">{r.user_to_application_pct ?? 0}%</td>
-              <td className="py-2 pr-4 text-right">{formatIndian(r.disbursed)}</td>
-              <td className="py-2 pr-4 text-right">{r.application_to_disbursal_pct ?? 0}%</td>
-              <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ClassTable
+      title={title}
+      subtitle={subtitle}
+      columns={attributionColumns(dimKey, dimLabel)}
+      rows={rows}
+      rowKey={(r) => r[dimKey]}
+      empty={empty}
+      loading={query?.isPending}
+      error={query?.error}
+      chart={{ x: dimKey, series: ["users", "applications", "disbursed"] }}
+    />
   );
 }
 

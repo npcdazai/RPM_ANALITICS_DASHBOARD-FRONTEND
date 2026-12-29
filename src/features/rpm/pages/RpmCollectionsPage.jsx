@@ -16,9 +16,10 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmFilters, useRpmCollServicing } from "@/features/rpm/api";
+import { useRpmCollServicing } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 const BUCKET_PRESETS = [
   ["1-30,31-60,61-90,90+", "Standard (30/60/90+)"],
@@ -28,8 +29,8 @@ const BUCKET_PRESETS = [
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
 export default function RpmCollectionsPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filtersQ = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const [asOf, setAsOf] = useState("now");
   const [buckets, setBuckets] = useState(BUCKET_PRESETS[0][0]);
   const [npaDays, setNpaDays] = useState(90);
@@ -69,13 +70,9 @@ export default function RpmCollectionsPage() {
 
       {/* Filters + Servicing Controls */}
       <div className="space-y-2.5">
-        <RpmFilterBar reset={reset}
-          range={range}
-          setRange={setRange}
-          lender={lender}
-          setLender={setLender}
-          lenders={filtersQ.data?.lenders || []}
-        />
+        {/* No Channel Partner control: collections servicing does not take a partner yet. */}
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/collections/servicing"]} />
         <div className="bg-white border border-gray-200 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center gap-4 text-xs">
           <div className="flex items-center gap-1.5">
             <span className="text-gray-500 font-medium">Book snapshot as of:</span>
@@ -127,28 +124,28 @@ export default function RpmCollectionsPage() {
           value={fmtCompact(k.due_amt)}
           theme="blue"
           icon={IndianRupee}
-          sub={`${formatIndian(k.due_count)} loans due · Mandate active ${fmtPct(k.mandate_active_pct)}`}
+          subtitle={`${formatIndian(k.due_count)} loans due · Mandate active ${fmtPct(k.mandate_active_pct)}`}
         />
         <KPICard
           label="Collected on due cohort"
           value={fmtCompact(k.collected_on_due)}
           theme="green"
           icon={HandCoins}
-          sub={`${fmtPct(k.recovery_rate_pct)} recovered · Unpaid ${fmtCompact(k.unpaid_on_due)}`}
+          subtitle={`${fmtPct(k.recovery_rate_pct)} recovered · Unpaid ${fmtCompact(k.unpaid_on_due)}`}
         />
         <KPICard
           label="Cash received (by pay date)"
           value={fmtCompact(k.cash_collected_in_window)}
           theme="teal"
           icon={CheckCircle2}
-          sub={`Full ${fmtCompact(k.full_payments_amt)} · Part ${fmtCompact(k.part_payments_amt)}`}
+          subtitle={`Full ${fmtCompact(k.full_payments_amt)} · Part ${fmtCompact(k.part_payments_amt)}`}
         />
         <KPICard
           label="Collection target"
           value={tgt.target_amt != null ? fmtCompact(tgt.target_amt) : "Not set"}
           theme={tgt.achievement_pct != null && tgt.achievement_pct >= 100 ? "green" : "amber"}
           icon={Target}
-          sub={tgt.target_amt != null
+          subtitle={tgt.target_amt != null
             ? `${fmtPct(tgt.achievement_pct)} achieved (${fmtCompact(tgt.actual_cash_amt)} cash)`
             : "Set targets on Target vs Actual page"}
         />
@@ -157,7 +154,7 @@ export default function RpmCollectionsPage() {
           value={fmtCompact(k.open_overdue_amt)}
           theme="red"
           icon={AlertTriangle}
-          sub={`${formatIndian(k.open_overdue_count)} loans · ${d.npa_days}+ DPD NPA: ${fmtCompact(k.npa_amt)} (${formatIndian(k.npa_count)})`}
+          subtitle={`${formatIndian(k.open_overdue_count)} loans · ${d.npa_days}+ DPD NPA: ${fmtCompact(k.npa_amt)} (${formatIndian(k.npa_count)})`}
         />
       </div>
 
@@ -178,33 +175,16 @@ export default function RpmCollectionsPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm overflow-x-auto">
-          <h3 className="text-sm font-bold text-gray-800 mb-3">DPD bucket breakdown</h3>
-          <table className="w-full text-xs text-right border-collapse">
-            <thead>
-              <tr className="border-b border-gray-200 text-[11px] uppercase text-gray-500">
-                <th className="py-2 px-2 text-left">Bucket</th>
-                <th className="py-2 px-2">Loans</th>
-                <th className="py-2 px-2">Principal</th>
-                <th className="py-2 px-2">Unpaid EMI</th>
-                <th className="py-2 px-2">Outstanding</th>
-                <th className="py-2 px-2">Share</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ageing.map((b) => (
-                <tr key={b.bucket} className="border-b border-gray-100 hover:bg-gray-50">
-                  <td className="py-2 px-2 text-left font-medium">{b.bucket}</td>
-                  <td className="py-2 px-2">{formatIndian(b.count)}</td>
-                  <td className="py-2 px-2">{formatCurrency(b.principal)}</td>
-                  <td className="py-2 px-2">{formatCurrency(b.emi_unpaid)}</td>
-                  <td className="py-2 px-2 font-semibold">{formatCurrency(b.outstanding_amt)}</td>
-                  <td className="py-2 px-2">{fmtPct(b.share_pct)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ClassTable title="DPD bucket breakdown"
+          columns={[
+            { key: "bucket", label: "Bucket", fmt: "text" },
+            { key: "count", label: "Loans", fmt: "int" },
+            { key: "principal", label: "Principal", fmt: "amt" },
+            { key: "emi_unpaid", label: "Unpaid EMI", fmt: "amt" },
+            { key: "outstanding_amt", label: "Outstanding", fmt: "amt" },
+            { key: "share_pct", label: "Share", fmt: "pct", total: "sum" },
+          ]}
+          rows={ageing} rowKey={(b) => b.bucket} loading={q.isPending} error={q.error} />
       </div>
 
       {/* Repayments by Payment Date & Modes */}
@@ -275,41 +255,23 @@ export default function RpmCollectionsPage() {
         </ResponsiveContainer>
       </ChartCard>
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm overflow-x-auto">
-        <SectionHeader icon={ShieldCheck} title="Lender servicing summary" />
-        <table className="w-full text-xs text-right border-collapse mt-2">
-          <thead>
-            <tr className="border-b border-gray-200 text-[11px] uppercase text-gray-500">
-              <th className="py-2 px-3 text-left">Lender</th>
-              <th className="py-2 px-2">Due Loans</th>
-              <th className="py-2 px-2">EMI Due</th>
-              <th className="py-2 px-2">Collected</th>
-              <th className="py-2 px-2">Recovery %</th>
-              <th className="py-2 px-2">Unpaid EMI</th>
-              <th className="py-2 px-2">Open Overdue</th>
-              <th className="py-2 px-2">Open Outst.</th>
-              <th className="py-2 px-2">{d.npa_days}+ NPA</th>
-              <th className="py-2 px-2">Mandate %</th>
-            </tr>
-          </thead>
-          <tbody>
-            {byLender.map((l) => (
-              <tr key={l.lender} className="border-b border-gray-100 hover:bg-gray-50">
-                <td className="py-2 px-3 text-left font-semibold">{l.lender}</td>
-                <td className="py-2 px-2">{formatIndian(l.due_loans)}</td>
-                <td className="py-2 px-2">{formatCurrency(l.emi_due)}</td>
-                <td className="py-2 px-2 text-primary-700 font-semibold">{formatCurrency(l.collected)}</td>
-                <td className="py-2 px-2">{fmtPct(l.recovery_pct)}</td>
-                <td className="py-2 px-2 text-red-700">{formatCurrency(l.unpaid_emi)}</td>
-                <td className="py-2 px-2">{formatIndian(l.open_overdue_count)}</td>
-                <td className="py-2 px-2">{formatCurrency(l.open_outstanding)}</td>
-                <td className="py-2 px-2 text-red-700 font-semibold">{formatCurrency(l.npa_amt)} ({formatIndian(l.npa_count)})</td>
-                <td className="py-2 px-2">{fmtPct(l.mandate_active_pct)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SectionHeader icon={ShieldCheck} title="Lender servicing summary" />
+      <ClassTable title="By lender"
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text" },
+          { key: "due_loans", label: "Due Loans", fmt: "int", group: "Due in range" },
+          { key: "emi_due", label: "EMI Due", fmt: "amt", group: "Due in range" },
+          { key: "collected", label: "Collected", fmt: "amt", group: "Due in range" },
+          { key: "recovery_pct", label: "Recovery %", fmt: "pct", group: "Due in range", ratio: ["collected", "emi_due"] },
+          { key: "unpaid_emi", label: "Unpaid EMI", fmt: "amt", group: "Due in range" },
+          { key: "open_overdue_count", label: "Open Overdue", fmt: "int", group: "Open book" },
+          { key: "open_outstanding", label: "Open Outst.", fmt: "amt", group: "Open book" },
+          { key: "npa_amt", label: `${d.npa_days}+ NPA`, fmt: "amt", group: "Open book",
+            render: (l) => <span className="text-red-700 font-semibold">{formatCurrency(l.npa_amt)} ({formatIndian(l.npa_count)})</span> },
+          { key: "npa_count", label: "NPA loans", fmt: "int", group: "Open book" },
+          { key: "mandate_active_pct", label: "Mandate %", fmt: "pct", group: "Open book", total: "none" },
+        ]}
+        rows={byLender} rowKey={(l) => l.lender} loading={q.isPending} error={q.error} />
     </div>
   );
 }

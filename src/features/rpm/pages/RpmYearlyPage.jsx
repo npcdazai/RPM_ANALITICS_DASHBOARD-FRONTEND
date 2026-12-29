@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { useRpmFilters, useRpmPerfYearly } from "@/features/rpm/api";
+import { useRpmPerfYearly } from "@/features/rpm/api";
+import { useRpmFilter } from "@/features/rpm/filters";
 import RpmPeriodView, { SegControl, boxCls, inputCls } from "@/features/rpm/components/RpmPeriodView";
 
 export default function RpmYearlyPage() {
   const curY = new Date().getFullYear();
-  const [lender, setLender] = useState("");
+  const rpmF = useRpmFilter();
+  const { lender, channel } = rpmF;
   const [yearType, setYearType] = useState("fy");
   const [year, setYear] = useState("");
   const [mode, setMode] = useState("ytd");
   const [completeOnly, setCompleteOnly] = useState(true);
 
-  const filters = useRpmFilters();
   const query = useRpmPerfYearly({
     year_type: yearType,
     year: year || undefined,
     mode,
     complete_only: completeOnly,
     lender,
+    channel,
   });
 
   return (
@@ -25,8 +27,8 @@ export default function RpmYearlyPage() {
       question="How is the year (calendar or April–March) going?"
       query={query}
       lender={lender}
-      setLender={setLender}
-      lenders={filters.data?.lenders || []}
+      rpmF={rpmF}
+      endpoints={["/rpm/performance/yearly"]}
       completeOnly={completeOnly}
       setCompleteOnly={setCompleteOnly}
       historyTitle="Months in selected year"

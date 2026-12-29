@@ -2,7 +2,7 @@ import { Megaphone, Users, Target, TrendingUp } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell,
 } from "recharts";
-import { formatIndian, fmtCompact } from "@/lib/format";
+import { formatIndian } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -17,44 +17,11 @@ import {
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
-
-/** A table that works for a source, a campaign or a medium — same columns. */
-function AttributionTable({ rows, dimKey, dimLabel, empty }) {
-  if (!rows.length) return <div className="text-sm text-gray-500 px-1 py-3">{empty}</div>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-gray-500 border-b border-gray-200">
-            <th className="py-2 pr-4 font-medium">{dimLabel}</th>
-            <th className="py-2 pr-4 font-medium text-right">Users</th>
-            <th className="py-2 pr-4 font-medium text-right">Applications</th>
-            <th className="py-2 pr-4 font-medium text-right">User → App</th>
-            <th className="py-2 pr-4 font-medium text-right">Disbursed</th>
-            <th className="py-2 pr-4 font-medium text-right">App → Disb</th>
-            <th className="py-2 pr-4 font-medium text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r[dimKey]} className="border-b border-gray-100">
-              <td className="py-2 pr-4 max-w-[220px] truncate" title={r[dimKey]}>{r[dimKey]}</td>
-              <td className="py-2 pr-4 text-right">{formatIndian(r.users)}</td>
-              <td className="py-2 pr-4 text-right">{formatIndian(r.applications)}</td>
-              <td className="py-2 pr-4 text-right">{r.user_to_application_pct ?? 0}%</td>
-              <td className="py-2 pr-4 text-right">{formatIndian(r.disbursed)}</td>
-              <td className="py-2 pr-4 text-right">{r.application_to_disbursal_pct ?? 0}%</td>
-              <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+import { AttributionTable } from "@/features/rpm/components/AttributionTable";
 
 export default function RpmSourcesPage() {
-  const { range, setRange, selectPreset, setCustomRange, reset, filter } = useRpmFilter();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const totals = useRpmSourceTotals(filter);
   const sources = useRpmSourcePerformance(filter);
   const campaigns = useRpmCampaignPerformance(filter);
@@ -82,11 +49,9 @@ export default function RpmSourcesPage() {
         <LiveBadge lastUpdated={sources.lastUpdated} onRefresh={sources.refetch} />
       </div>
 
-      <RpmFilterBar
-        range={range} setRange={setRange} selectPreset={selectPreset}
-        setCustomRange={setCustomRange} reset={reset}
-        lender="" setLender={() => {}} lenders={[]} showLender={false}
-      />
+      <RpmFilterBar f={rpmF}
+
+        endpoints={["/rpm/campaigns/performance", "/rpm/sources/medium", "/rpm/sources/performance", "/rpm/sources/totals"]} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Visitors" value={formatIndian(t.users)} theme="blue" icon={Users}
@@ -125,20 +90,17 @@ export default function RpmSourcesPage() {
       </ChartCard>
 
       <SectionHeader icon={Megaphone} title="Detail" />
-      <ChartCard title="By source" subtitle={`${srcRows.length} shown, busiest first`}>
-        <AttributionTable rows={srcRows} dimKey="source" dimLabel="Source"
+      <AttributionTable title="By source" subtitle={`${srcRows.length} shown, busiest first`}
+          rows={srcRows} dimKey="source" dimLabel="Source"
                           empty="No attributed traffic in this range." />
-      </ChartCard>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <ChartCard title="By campaign" subtitle="utm_campaign">
-          <AttributionTable rows={campaigns.data || []} dimKey="campaign" dimLabel="Campaign"
+        <AttributionTable title="By campaign" subtitle="utm_campaign"
+          rows={campaigns.data || []} dimKey="campaign" dimLabel="Campaign"
                             empty="No campaign tags in this range." />
-        </ChartCard>
-        <ChartCard title="By medium" subtitle="utm_medium">
-          <AttributionTable rows={mediums.data || []} dimKey="medium" dimLabel="Medium"
+        <AttributionTable title="By medium" subtitle="utm_medium"
+          rows={mediums.data || []} dimKey="medium" dimLabel="Medium"
                             empty="No medium tags in this range." />
-        </ChartCard>
       </div>
 
       <ChartCard title="How this is counted" subtitle="">

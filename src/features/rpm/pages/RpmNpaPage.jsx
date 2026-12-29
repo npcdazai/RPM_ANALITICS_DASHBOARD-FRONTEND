@@ -16,9 +16,10 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmFilters, useRpmCollNpa, useRpmCollNpaAccounts } from "@/features/rpm/api";
+import { useRpmCollNpa, useRpmCollNpaAccounts } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
@@ -29,8 +30,8 @@ const ALLOC_BADGE = {
 };
 
 export default function RpmNpaPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filtersQ = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const [npaDays, setNpaDays] = useState(90);
   const [grain, setGrain] = useState("monthly");
   const [statusFilter, setStatusFilter] = useState("open");
@@ -87,13 +88,9 @@ export default function RpmNpaPage() {
 
       {/* Filters + Threshold / Grain Controls */}
       <div className="space-y-2.5">
-        <RpmFilterBar reset={reset}
-          range={range}
-          setRange={setRange}
-          lender={lender}
-          setLender={setLender}
-          lenders={filtersQ.data?.lenders || []}
-        />
+        {/* No Channel Partner control: NPA services do not take a partner yet. */}
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/collections/npa", "/rpm/collections/npa/accounts"]} />
         <div className="bg-white border border-gray-200 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center gap-4 text-xs">
           <div className="flex items-center gap-1.5">
             <span className="text-gray-500 font-medium">NPA threshold:</span>
@@ -129,41 +126,49 @@ export default function RpmNpaPage() {
       </div>
 
       {/* Headline KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
         <KPICard
           label={`Current NPA stock (${npaDays}+ DPD)`}
           value={fmtCompact(s.current_npa_outstanding)}
           theme="red"
           icon={AlertOctagon}
-          sub={`${formatIndian(s.current_npa_loans)} loans · ${fmtPct(s.npa_share_of_open_book_pct)} of open book (${fmtCompact(s.open_book_outstanding)})`}
+          subtitle={`${formatIndian(s.current_npa_loans)} loans · ${fmtPct(s.npa_share_of_open_book_pct)} of open book (${fmtCompact(s.open_book_outstanding)})`}
         />
         <KPICard
           label="NPA principal vs unpaid EMI"
           value={fmtCompact(s.current_npa_principal)}
           theme="amber"
           icon={Landmark}
-          sub={`Unpaid EMI ${fmtCompact(s.current_npa_emi_unpaid)} + ${fmtCompact(s.current_npa_charges)} charges`}
+          subtitle={`Unpaid EMI ${fmtCompact(s.current_npa_emi_unpaid)} + ${fmtCompact(s.current_npa_charges)} charges`}
         />
         <KPICard
           label="New NPA in period"
           value={fmtCompact(s.new_npa_in_window_emi)}
           theme="red"
           icon={AlertTriangle}
-          sub={`${formatIndian(s.new_npa_in_window_loans)} loans crossed ${npaDays} DPD in window`}
+          subtitle={`${formatIndian(s.new_npa_in_window_loans)} loans crossed ${npaDays} DPD in window`}
         />
         <KPICard
           label="Recovered after NPA"
           value={fmtCompact(s.recovery_in_window_amt)}
           theme="green"
           icon={HandCoins}
-          sub={`In window · All-time post-NPA recovery ${fmtCompact(s.total_npa_recovered_amt)} (${formatIndian(s.ever_npa_loans)} ever-NPA)`}
+          subtitle={`In window · All-time post-NPA recovery ${fmtCompact(s.total_npa_recovered_amt)} (${formatIndian(s.ever_npa_loans)} ever-NPA)`}
         />
         <KPICard
           label="Turning NPA next 30d"
           value={fmtCompact(s.turning_npa_30d_amt)}
           theme="blue"
           icon={ShieldAlert}
-          sub={`${formatIndian(s.turning_npa_30d_loans)} loans (${npaDays - 30}–${npaDays - 1} DPD) · ${formatIndian(s.turning_npa_7d_loans)} in 7d (${fmtCompact(s.turning_npa_7d_amt)})`}
+          subtitle={`${formatIndian(s.turning_npa_30d_loans)} loans (${npaDays - 30}–${npaDays - 1} DPD)`}
+        />
+        {/* Gap batch 6: the 7-day slice on its own card -- the ones still worth a call this week. */}
+        <KPICard
+          label="Turning NPA within 7 days"
+          value={fmtCompact(s.turning_npa_7d_amt)}
+          theme="orange"
+          icon={AlertTriangle}
+          subtitle={`${formatIndian(s.turning_npa_7d_loans)} loans at ${npaDays - 7}–${npaDays - 1} DPD`}
         />
       </div>
 
@@ -201,39 +206,27 @@ export default function RpmNpaPage() {
       </div>
 
       {/* By Lender Table */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm overflow-x-auto">
-        <SectionHeader icon={TrendingUp} title={`NPA exposure & recovery by lender (${npaDays}+ DPD)`} />
-        <table className="w-full text-xs text-right border-collapse mt-2">
-          <thead>
-            <tr className="border-b border-gray-200 text-[11px] uppercase text-gray-500">
-              <th className="py-2 px-3 text-left">Lender</th>
-              <th className="py-2 px-2">Current NPA Loans</th>
-              <th className="py-2 px-2">Ever NPA Loans</th>
-              <th className="py-2 px-2">Principal at Risk</th>
-              <th className="py-2 px-2">Unpaid EMI</th>
-              <th className="py-2 px-2">Accrued Charges</th>
-              <th className="py-2 px-2">Total Outstanding</th>
-              <th className="py-2 px-2">Recovered Post-NPA</th>
-              <th className="py-2 px-2">Recovery %</th>
-            </tr>
-          </thead>
-          <tbody>
-            {byLender.map((l) => (
-              <tr key={l.lender} className="border-b border-gray-100 hover:bg-gray-50">
-                <td className="py-2 px-3 text-left font-semibold">{l.lender}</td>
-                <td className="py-2 px-2">{formatIndian(l.npa_loans)}</td>
-                <td className="py-2 px-2 text-gray-500">{formatIndian(l.ever_npa_loans)}</td>
-                <td className="py-2 px-2">{formatCurrency(l.principal)}</td>
-                <td className="py-2 px-2">{formatCurrency(l.emi_unpaid)}</td>
-                <td className="py-2 px-2 text-gray-500">{formatCurrency(l.charges)}</td>
-                <td className="py-2 px-2 text-red-700 font-bold">{formatCurrency(l.outstanding_amt)}</td>
-                <td className="py-2 px-2 text-emerald-700 font-semibold">{formatCurrency(l.recovered_total)}</td>
-                <td className="py-2 px-2">{fmtPct(l.recovery_rate_pct)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SectionHeader icon={TrendingUp} title={`NPA exposure & recovery by lender (${npaDays}+ DPD)`} />
+      <ClassTable title="By lender"
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text" },
+          { key: "npa_loans", label: "Current NPA Loans", fmt: "int", group: "Loans" },
+          { key: "ever_npa_loans", label: "Ever NPA Loans", fmt: "int", group: "Loans" },
+          { key: "principal", label: "Principal at Risk", fmt: "amt", group: "Exposure" },
+          { key: "emi_unpaid", label: "Unpaid EMI", fmt: "amt", group: "Exposure" },
+          { key: "charges", label: "Accrued Charges", fmt: "amt", group: "Exposure" },
+          { key: "outstanding_amt", label: "Total Outstanding", fmt: "amt", group: "Exposure",
+            share: true, shareLabel: "% of NPA",
+            render: (l) => <span className="text-red-700 font-bold">{formatCurrency(l.outstanding_amt)}</span> },
+          { key: "recovered_total", label: "Recovered Post-NPA", fmt: "amt", group: "Recovery" },
+          { key: "recovery_rate_pct", label: "Recovery %", fmt: "pct", group: "Recovery",
+            total: (rows) => {
+              const rec = rows.reduce((a, r) => a + (Number(r.recovered_total) || 0), 0);
+              const due = rows.reduce((a, r) => a + (Number(r.emi_unpaid) || 0), 0) + rec;
+              return due ? (100 * rec) / due : null;
+            } },
+        ]}
+        rows={byLender} rowKey={(l) => l.lender} loading={npaQ.isPending} error={npaQ.error} />
 
       {/* Zero-PII NPA Accounts Table */}
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm space-y-3 overflow-x-auto">

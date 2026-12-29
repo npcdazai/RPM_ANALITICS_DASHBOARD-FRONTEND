@@ -69,6 +69,32 @@
   to { background-position: -150% 0; }
 }
 
+/* New figures loading after a filter / tab change (components/FilterLoadingBanner.jsx).
+   The banner pins to the top of the content; the page's cards, tables and charts
+   dim so the old numbers read as stale. Filter bars ([data-filter-bar]) keep full
+   strength, and nothing loses pointer events, so the filter can be changed again. */
+.filter-loading-banner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 1rem 0;
+  padding: 0.6rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid #fdba74;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.rpm-loading :is(.card, .kpi-card, table, .recharts-responsive-container):not(:is(.card, .kpi-card, [data-filter-bar]) *):not([data-filter-bar]) {
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
 /* Global request indicator (components/GlobalFetchIndicator.jsx). */
 .global-fetch {
   position: sticky;     /* stays at the top of the scrolling content area */

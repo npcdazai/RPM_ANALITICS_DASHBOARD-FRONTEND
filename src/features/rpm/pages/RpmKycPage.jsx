@@ -13,9 +13,11 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmFilters, useRpmKycFunnel } from "@/features/rpm/api";
+import {
+  useRpmKycFunnel } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 const STAGE_ICON = {
   "KYC started": Users, "Credit checked": CreditCard, "Selfie uploaded": ScanFace,
@@ -23,8 +25,8 @@ const STAGE_ICON = {
 };
 
 export default function RpmKycPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const kyc = useRpmKycFunnel(filter);
 
   if (kyc.isPending) return <LoadingSpinner />;
@@ -43,8 +45,8 @@ export default function RpmKycPage() {
       <h1 className="page-title">KYC &amp; Verification</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={kyc.lastUpdated} onRefresh={kyc.refetch} />
-        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
-                      lenders={filters.data?.lenders || []} />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/kyc/funnel"]} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -80,36 +82,20 @@ export default function RpmKycPage() {
         </ResponsiveContainer>
       </ChartCard>
 
-      <ChartCard title="Stage detail" subtitle={weakest ? `Weakest stage: ${weakest.stage} (${weakest.pct}%)` : ""}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Stage</th>
-                <th className="py-2 pr-4 font-medium text-right">Records</th>
-                <th className="py-2 pr-4 font-medium text-right">% of KYC started</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stages.map((s) => {
-                const Icon = STAGE_ICON[s.stage] || CheckCircle;
-                const weak = s.stage === weakest?.stage;
-                return (
-                  <tr key={s.stage} className={`border-b border-gray-100 ${weak ? "bg-red-50" : ""}`}>
-                    <td className="py-2 pr-4 flex items-center gap-2">
-                      <Icon className="w-4 h-4 text-gray-400" />{s.stage}
-                    </td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(s.n)}</td>
-                    <td className={`py-2 pr-4 text-right ${weak ? "font-semibold text-red-700" : ""}`}>
-                      {s.pct ?? 0}%
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+      <ClassTable title="Stage detail" subtitle={weakest ? `Weakest stage: ${weakest.stage} (${weakest.pct}%)` : ""}
+        totalRow={false}
+        columns={[
+          { key: "stage", label: "Stage", fmt: "text", render: (s) => {
+            const Icon = STAGE_ICON[s.stage] || CheckCircle;
+            return <span className="flex items-center gap-2"><Icon className="w-4 h-4 text-gray-400" />{s.stage}</span>;
+          } },
+          { key: "n", label: "Records", fmt: "int" },
+          { key: "pct", label: "% of KYC started", fmt: "pct", render: (s) => (
+            <span className={s.stage === weakest?.stage ? "font-semibold text-red-700" : ""}>{s.pct ?? 0}%</span>
+          ) },
+        ]}
+        rows={stages} rowKey={(s) => s.stage}
+        chart={{ x: "stage", series: ["n"] }} />
     </div>
   );
 }

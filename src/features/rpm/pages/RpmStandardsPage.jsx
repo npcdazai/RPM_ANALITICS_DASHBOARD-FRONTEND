@@ -8,7 +8,7 @@ import KPICard from "@/components/common/KPICard";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
-import { useRpmFilters, useRpmStandards, saveRpmStandards } from "@/features/rpm/api";
+import { useRpmStandards, saveRpmStandards } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
@@ -20,9 +20,9 @@ export default function RpmStandardsPage() {
   const canEdit = hasPermission(user, "dash.standards.edit");
   const qc = useQueryClient();
 
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filtersQ = useRpmFilters();
-  const q = useRpmStandards(filter);
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
+  const q = useRpmStandards({ date_from: filter.dateFrom || undefined, date_to: filter.dateTo || undefined, lender: filter.lender || undefined });
 
   const [drafts, setDrafts] = useState({});
   const [note, setNote] = useState("");
@@ -81,16 +81,12 @@ export default function RpmStandardsPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar reset={reset}
-        range={range}
-        setRange={setRange}
-        lender={lender}
-        setLender={setLender}
-        lenders={filtersQ.data?.lenders || []}
-      />
+      {/* No Channel Partner control: record standards are configuration, not sourced business. */}
+      <RpmFilterBar f={rpmF}
+        endpoints={["/rpm/records/standards"]} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KPICard label="Ratios tracked" value={s.total ?? rows.length} theme="blue" icon={SlidersHorizontal} sub={`Rules version v${d.rules_version || 1}`} />
+        <KPICard label="Ratios tracked" value={s.total ?? rows.length} theme="blue" icon={SlidersHorizontal} subtitle={`Rules version v${d.rules_version || 1}`} />
         <KPICard label="Meeting standard" value={s.met ?? 0} theme="green" icon={CheckCircle2} sub="On or ahead of benchmark" />
         <KPICard label="Below standard" value={s.short ?? 0} theme={(s.short || 0) > 0 ? "red" : "green"} icon={XCircle} sub="Needs operational attention" />
       </div>

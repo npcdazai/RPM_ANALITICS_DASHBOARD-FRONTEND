@@ -15,23 +15,28 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, STATUS_COLOUR, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmChannels, useRpmOverview, useRpmStatusBreakdown,
+  useRpmOverview, useRpmStatusBreakdown,
   useRpmLenderPerformance, useRpmDailyTrend,
+  useRpmAfDaily, useRpmAfByLender, useRpmExecutiveSummary,
 } from "@/features/rpm/api";
+import { deltaBadge } from "@/features/rpm/lib/livePace";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 
 export default function RpmOverviewPage() {
-  const { range, setRange, selectPreset, setCustomRange, reset,
-          lender, setLender, channel, setChannel, filter } = useRpmFilter();
+  const rpmF = useRpmFilter();
+  const { lender, filter } = rpmF;
 
-  const filters = useRpmFilters();
-  const channelList = useRpmChannels(filter);
   const overview = useRpmOverview(filter);
   const statuses = useRpmStatusBreakdown(filter);
   const lenders = useRpmLenderPerformance(filter);
   const trend = useRpmDailyTrend(filter);
+  // Gap batch 3 (round 2): prior-period change badges, AF line, AF by lender.
+  const exec = useRpmExecutiveSummary(filter);
+  const afDaily = useRpmAfDaily(filter);
+  const afLender = useRpmAfByLender(filter);
 
   if (overview.isPending) return <LoadingSpinner />;
   if (overview.isError && !overview.data)
@@ -39,24 +44,32 @@ export default function RpmOverviewPage() {
 
   const d = overview.data || {};
   const statusRows = statuses.data || [];
-  const lenderRows = (lenders.data || []).filter((r) => r.applications > 0);
-  const trendRows = trend.data || [];
+  const afByLender = Object.fromEntries((afLender.data || []).map((r) => [r.lender, r]));
+  const lenderRows = (lenders.data || []).filter((r) => r.applications > 0).map((r) => ({
+    ...r, af_paid: afByLender[r.lender]?.payments ?? null, af_amount: afByLender[r.lender]?.amount ?? null,
+  }));
+  const afByDay = Object.fromEntries((afDaily.data || []).map((r) => [r.day, r.payments]));
+  const trendRows = (trend.data || []).map((r) => ({ ...r, af_paid: afByDay[r.day] ?? 0 }));
+  const dl = exec.data?.delta || {};
+  const prev = exec.data?.previous_range;
+  const vs = prev ? `vs ${prev.from} to ${prev.to}` : "vs prior";
+  const badge = (key) => deltaBadge(dl[key], vs) || undefined;
 
   return (
     <div className="space-y-6">
-      <h1 className="page-title">Overview</h1>
+      <div>
+        <h1 className="page-title">By lender</h1>
+        <p className="text-sm text-gray-500 mt-1">The period at a glance with the comparison across lenders; the lender filter narrows everything but the lender table.</p>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={overview.lastUpdated} onRefresh={overview.refetch} />
       </div>
 
-      <RpmFilterBar
-        range={range} setRange={setRange} selectPreset={selectPreset}
-        setCustomRange={setCustomRange} reset={reset}
-        lender={lender} setLender={setLender} lenders={filters.data?.lenders || []}
-        channel={channel} setChannel={setChannel}
-        channels={channelList.data || []} showChannel
-      />
+      <RpmFilterBar f={rpmF}
+
+        endpoints={["/rpm/trends/daily", "/rpm/lenders/performance", "/rpm/overview", "/rpm/status-breakdown",
+          "/rpm/executive/summary", "/rpm/af/daily", "/rpm/af/by-lender"]} />
 
       {/* Headline funnel: sign-ups -> applications -> approved -> disbursed,
           then the book. Sign-ups are the real top -- roughly seven people
@@ -66,17 +79,18 @@ export default function RpmOverviewPage() {
         <KPICard label="Sign Ups" value={formatIndian(d.signups)} theme="purple" icon={UserPlus}
                  subtitle={d.signups_all_lenders && lender
                    ? "all lenders \u00b7 a sign-up has no lender yet"
-                   : `${d.application_rate_pct ?? 0}% went on to apply`} />
+                   : `${d.application_rate_pct ?? 0}% went on to apply${d.signups_as_of ? ` \u00b7 as of ${d.signups_as_of}` : ""}`} />
         <KPICard label="Applications" value={formatIndian(d.applications)} theme="blue" icon={Activity}
-                 subtitle={`${formatIndian(d.customers)} customers`} />
+                 subtitle={`${formatIndian(d.customers)} customers`} badge={badge("applications")} />
         <KPICard label="Approved" value={formatIndian(d.approved)} theme="light-blue" icon={CheckCircle}
-                 subtitle={`${d.approval_pct ?? 0}% of applications`} />
+                 subtitle={`${d.approval_pct ?? 0}% of applications`} badge={badge("approval_pct")} />
         <KPICard label="Rejected" value={formatIndian(d.rejected)} theme="red" icon={XCircle}
-                 subtitle={`${d.rejection_pct ?? 0}% of applications`} />
+                 subtitle={`${d.rejection_pct ?? 0}% of applications`} badge={badge("rejection_pct")} />
         <KPICard label="Disbursals" value={formatIndian(d.disbursed)} theme="navy" icon={Banknote}
-                 subtitle={`${d.disbursal_pct ?? 0}% of applications · ${d.signup_to_disbursal_pct ?? 0}% of sign-ups`} />
+                 subtitle={`${d.disbursal_pct ?? 0}% of applications · ${d.signup_to_disbursal_pct ?? 0}% of sign-ups`}
+                 badge={badge("disbursed")} />
         <KPICard label="Disbursed Amount" value={fmtCompact(d.gross_amount)} theme="sunset" icon={TrendingUp}
-                 subtitle={`avg ${formatCurrency(d.avg_ticket)}`} />
+                 subtitle={`avg ${formatCurrency(d.avg_ticket)}`} badge={badge("gross_amount")} />
         <KPICard label="In Pipeline" value={formatIndian(d.in_pipeline)} theme="amber" icon={Hourglass}
                  subtitle="approved, awaiting disbursal" />
       </div>
@@ -91,7 +105,8 @@ export default function RpmOverviewPage() {
       </div>
 
       <SectionHeader icon={Activity} title="Daily Trend" />
-      <ChartCard title="Applications & Disbursals" subtitle={`${trendRows.length} days`}>
+      <ChartCard title="Applications, AF paid & Disbursals"
+        subtitle={`${trendRows.length} days · each on its own event date (application, fee payment, disbursal)`}>
         <ResponsiveContainer width="100%" height={340}>
           <ComposedChart data={trendRows} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
             <CartesianGrid {...GRID} />
@@ -103,6 +118,7 @@ export default function RpmOverviewPage() {
             <Legend />
             <Bar yAxisId="l" dataKey="applications" name="Applications" fill={RPM.applications} />
             <Bar yAxisId="l" dataKey="disbursals" name="Disbursals" fill={RPM.disbursals} />
+            <Line yAxisId="l" type="monotone" dataKey="af_paid" name="AF paid" stroke={RPM.applications} strokeDasharray="4 3" dot={false} />
             <Line yAxisId="r" type="monotone" dataKey="amount" name="Amount" stroke={RPM.amount} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
@@ -125,63 +141,29 @@ export default function RpmOverviewPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="Status Detail" subtitle="Applications vs distinct customers">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Status</th>
-                  <th className="py-2 pr-4 font-medium text-right">Applications</th>
-                  <th className="py-2 pr-4 font-medium text-right">Customers</th>
-                  <th className="py-2 pr-4 font-medium text-right">%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {statusRows.map((r) => (
-                  <tr key={r.status} className="border-b border-gray-100">
-                    <td className="py-2 pr-4 capitalize">{r.status.replace(/_/g, " ")}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.applications)}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.customers)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="Status Detail" subtitle="Applications vs distinct customers"
+          columns={[
+            { key: "status", label: "Status", fmt: "text", render: (r) => <span className="capitalize">{r.status.replace(/_/g, " ")}</span> },
+            { key: "applications", label: "Applications", fmt: "int", share: true, shareLabel: "%" },
+            { key: "customers", label: "Customers", fmt: "int", total: "none", hint: "Distinct customers; not summed (one customer can sit in two statuses)" },
+          ]}
+          rows={statusRows} rowKey={(r) => r.status} loading={statuses.isPending} error={statuses.error} />
       </div>
 
       <SectionHeader icon={Users} title="Lender Performance" />
-      <ChartCard title="By Lender" subtitle="Not affected by the lender filter — this is the comparison">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Lender</th>
-                <th className="py-2 pr-4 font-medium text-right">Applications</th>
-                <th className="py-2 pr-4 font-medium text-right">Disbursed</th>
-                <th className="py-2 pr-4 font-medium text-right">Disbursal %</th>
-                <th className="py-2 pr-4 font-medium text-right">Rejected</th>
-                <th className="py-2 pr-4 font-medium text-right">Rejection %</th>
-                <th className="py-2 pr-4 font-medium text-right">Outstanding</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lenderRows.map((r) => (
-                <tr key={r.lender} className="border-b border-gray-100">
-                  <td className="py-2 pr-4">{r.lender}</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.applications)}</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.disbursed)}</td>
-                  <td className="py-2 pr-4 text-right">{r.disbursal_pct ?? 0}%</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.rejected)}</td>
-                  <td className="py-2 pr-4 text-right">{r.rejection_pct ?? 0}%</td>
-                  <td className="py-2 pr-4 text-right">{fmtCompact(r.outstanding)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+      <ClassTable title="By Lender" subtitle="Not affected by the lender filter — this is the comparison"
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text" },
+          { key: "applications", label: "Applications", fmt: "int" },
+          { key: "disbursed", label: "Disbursed", fmt: "int", pctOf: "applications", pctLabel: "Disbursal %" },
+          { key: "rejected", label: "Rejected", fmt: "int", pctOf: "applications", pctLabel: "Rejection %" },
+          { key: "af_paid", label: "AF paid", fmt: "int", group: "Assessment fee" },
+          { key: "af_amount", label: "AF ₹", fmt: "amt", group: "Assessment fee" },
+          { key: "outstanding", label: "Outstanding", fmt: "lakh" },
+        ]}
+        note="AF paid = fees paid in the window on their payment date, by the lender on the fee report."
+        rows={lenderRows} rowKey={(r) => r.lender} loading={lenders.isPending} error={lenders.error}
+        chart={{ x: "lender", series: ["applications", "disbursed", "rejected"] }} />
     </div>
   );
 }

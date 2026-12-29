@@ -1,9 +1,14 @@
 import { Suspense, useMemo, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { hasAnyPermission, hasModule, hasPermission, hasRole, useAuth } from "@/features/auth/AuthContext";
 import LiveSync from "@/features/auth/LiveSync";
+import { setExportAccess } from "@/lib/exportAccess";
 import GlobalFetchIndicator from "./GlobalFetchIndicator";
+import FilterLoadingBanner from "./FilterLoadingBanner";
+import useNewKeyLoading from "@/hooks/useNewKeyLoading";
 import { NAV_SECTIONS } from "@/app/routes";
+import { subTabLinks } from "@/lib/tabs";
+import { withSharedFilters } from "@/features/rpm/filters";
 import LoadingSpinner from "./LoadingSpinner";
 import RouteErrorBoundary from "./RouteErrorBoundary";
 import { Menu, X, UserPlus, ChevronRight, LogOut } from "lucide-react";
@@ -40,10 +45,39 @@ function visibleSections(sections, user) {
     .filter((section) => section.items.length > 0);
 }
 
+function SubTabs({ item, user, pathname, search, onPick }) {
+  if (!item.tabs) return null;
+  const links = subTabLinks(item, (p) => hasPermission(user, p), pathname, search);
+  if (!links.length) return null;
+  return (
+    <div className="ml-6 mt-0.5 mb-1 border-l border-white/10 pl-2 space-y-0.5">
+      {links.map((l) => (
+        <Link
+          key={l.key}
+          to={l.to}
+          onClick={onPick}
+          onMouseEnter={() => l.tab.Component?.preload?.()}
+          data-testid={`side-tab-${item.path}-${l.key}`}
+          aria-current={l.active ? "page" : undefined}
+          className={`block px-3 py-1.5 rounded-lg text-[13px] transition-colors ${
+            l.active ? "bg-white/10 text-white font-semibold" : "text-primary-200/60 hover:bg-white/5 hover:text-white"
+          }`}
+        >
+          {l.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export default function Layout() {
   const { user, logout } = useAuth();
+  // Before the page renders, so its download buttons follow the permission.
+  setExportAccess(hasPermission(user, "dash.export"));
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Filter / tab change: banner + dimmed figures while new keys load.
+  const newLoad = useNewKeyLoading();
   // Presentational only — controls the off-canvas drawer below the lg breakpoint.
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -108,9 +142,10 @@ export default function Layout() {
                 {section.label}
               </p>
               {section.items.map((item) => (
+                <div key={item.path}>
                 <NavLink
                   key={item.path}
-                  to={item.path}
+                  to={withSharedFilters(item.path, search)}
                   end={item.end}
                   onMouseEnter={() => item.Component.preload?.()}
                   onFocus={() => item.Component.preload?.()}
@@ -144,6 +179,10 @@ export default function Layout() {
                     </>
                   )}
                 </NavLink>
+                {/* Sub-pages always listed, so the whole dashboard is visible
+                    from the side panel (no tab strip on the page). */}
+                <SubTabs item={item} user={user} pathname={pathname} search={search} onPick={closeSidebar} />
+                </div>
               ))}
               {section.label !== "Affiliate Portal" && <div className="my-3 border-t border-white/8" />}
             </div>
@@ -209,7 +248,9 @@ export default function Layout() {
 
         <main className="flex-1 overflow-auto min-h-0">
           <GlobalFetchIndicator />
-          <div className="p-4 sm:p-6 lg:p-6 xl:p-8 max-w-[1600px] w-full ">
+          <FilterLoadingBanner active={newLoad.active} slow={newLoad.slow} />
+          <div className={`p-4 sm:p-6 lg:p-6 xl:p-8 max-w-[1600px] w-full ${newLoad.active ? "rpm-loading" : ""}`}
+               aria-busy={newLoad.active || undefined}>
             <RouteErrorBoundary resetKey={pathname}>
               <Suspense fallback={<LoadingSpinner />}>
                 <Outlet />

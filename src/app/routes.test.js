@@ -54,25 +54,46 @@ describe("route config", () => {
   });
 
   it("builds the approved sidebar", () => {
-    // Grouped to mirror QuickMoney's nine sections, so the two dashboards read
-    // the same way. The pages behind them are RapidMoney's own.
+    // 24-Dec-2026: flow order, same as the QuickMoney redesign. The pages
+    // behind it are RapidMoney's own.
     expect(NAV_SECTIONS.map((s) => [s.label, s.items.map((i) => i.label)])).toEqual([
-      ["Overview", ["Dashboard", "Overview"]],
-      ["Performance", ["Target vs Actual performance", "Daily \u00b7 DoD / WoW",
-        "Monthly \u00b7 MoM", "Quarterly \u00b7 QoQ", "Yearly \u00b7 YoY"]],
-      ["Acquisition", ["Channels", "Campaigns", "Channel partners"]],
-      ["Journey", ["Funnel", "Conversion funnel", "KYC & verification",
-        "Assessment fees", "Rejections", "Customers",
-        "Cohorts & retention", "In-funnel now"]],
-      ["Lending", ["Disbursals", "Lenders", "Lender limits"]],
-      ["Collections", ["Collections MIS", "Collections", "Repayments", "NPA",
-        "Collection allocation"]],
-      ["Money", ["Revenue & expenses", "Forecast & planning"]],
-      ["Records", ["Lead explorer", "Database & quality", "Standards",
-        "Commercial rules"]],
-      ["Admin / Ops", ["API monitoring", "BRE", "Users", "Roles",
-        "Permission matrix", "Audit Log"]],
+      ["Overview", ["Overview"]],
+      ["Performance", ["Target vs actual", "Daily", "Monthly", "Quarterly", "Yearly"]],
+      ["Acquire", ["Channels", "Campaigns", "Channel partners"]],
+      ["Convert", ["Funnel", "Pipeline now", "BRE funnel (CRIF + Credeau)", "Conversion funnel", "KYC", "Assessment fees", "Rejections"]],
+      ["Lend", ["Disbursals", "Lenders", "Lender limits"]],
+      ["Collect", ["Collections MIS", "Collections", "Repayments", "NPA", "Collection allocation"]],
+      ["Customers", ["Customers"]],
+      ["Earn", ["Economics", "Forecast"]],
+      ["Records & ops", ["Alerts and checks", "Lead explorer", "Database & quality", "Standards", "Commercial rules",
+        "API monitoring", "BRE", "Users", "Roles", "Permission matrix", "Audit Log"]],
     ]);
+  });
+
+  it("redirects the RapidMoney pages that became tabs (24-Dec-2026)", () => {
+    const routed = Object.fromEntries(APP_ROUTES.map((r) => [r.path, r]));
+    const olds = {
+      "/rapidmoney/dashboard": ["/", "live"],
+      "/rapidmoney/in-funnel": ["/rapidmoney/pipeline", null],
+      "/rapidmoney/cohorts": ["/rapidmoney/customers", "cohorts"],
+      "/rapidmoney/repeat-customers": ["/rapidmoney/customers", "repeat"],
+    };
+    for (const [old, [path, tab]] of Object.entries(olds)) {
+      const r = REDIRECTS.find((x) => x.from === old);
+      expect(r, old).toBeDefined();
+      const [p, q = ""] = r.to.split("?");
+      expect(p, old).toBe(path);
+      expect(routed[p], old).toBeDefined();
+      const t = new URLSearchParams(q).get("tab");
+      expect(t, old).toBe(tab);
+      if (t) expect(routed[p].tabs.map((x) => x.key), old).toContain(t);
+    }
+  });
+
+  it("opens Overview on the overview tab and keeps the live day as a tab", () => {
+    const home = APP_ROUTES.find((r) => r.path === "/");
+    expect(home.end).toBe(true);
+    expect(home.tabs.map((t) => t.key)).toEqual(["overview", "live", "by-lender", "region"]);
   });
 
   it("routes every RapidMoney page under /rapidmoney and reaches it", () => {

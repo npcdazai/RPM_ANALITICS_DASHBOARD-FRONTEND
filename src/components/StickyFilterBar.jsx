@@ -58,6 +58,7 @@ export default function StickyFilterBar({ children, className = "", zIndex = "z-
       {/* Pin detector — must sit immediately before the sticky element. */}
       <div ref={sentinel} aria-hidden="true" className="h-px -mb-px" />
       <div
+        data-filter-bar=""
         data-stuck={stuck || undefined}
         style={{ top: "var(--qm-sticky-offset, 0px)" }}
         className={[

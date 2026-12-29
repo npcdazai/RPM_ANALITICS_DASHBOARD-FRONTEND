@@ -1,4 +1,4 @@
-import { IndianRupee, Receipt, TrendingUp, Users, Building2, Repeat, CreditCard } from "lucide-react";
+import { IndianRupee, Receipt, TrendingUp, Users, Building2, Repeat, CreditCard, Handshake, PiggyBank } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, Cell, LabelList,
@@ -13,20 +13,32 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmAfSummary, useRpmAfByLender,
-  useRpmAfDaily, useRpmAfByPlatform, useRpmAfRepeatBands,
+  useRpmAfSummary, useRpmAfByLender,
+  useRpmAfDaily, useRpmAfByPlatform, useRpmAfRepeatBands, useRpmEconomics,
 } from "@/features/rpm/api";
+import { daysBefore, isoToday } from "@/features/rpm/lib/dates";
+import { hasAnyPermission, useAuth } from "@/features/auth/AuthContext";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 export default function RpmAssessmentFeesPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const { user } = useAuth();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const sum = useRpmAfSummary(filter);
   const byLender = useRpmAfByLender(filter);
   const daily = useRpmAfDaily(filter);
   const plat = useRpmAfByPlatform(filter);
   const repeat = useRpmAfRepeatBands(filter);
+  /* Partner share / retained and the price mix come from Economics (the AF
+     endpoints carry neither). Economics is lender- but not channel-filtered. */
+  const econ = useRpmEconomics({ date_from: filter.dateFrom || undefined, date_to: filter.dateTo || undefined,
+    lender: filter.lender || undefined }, { enabled: hasAnyPermission(user, ["dash.economics", "dash.forecast", "dash.fees", "dash.af"]) });
+  // Today vs yesterday: the same daily endpoint over the last two days.
+  const today = isoToday();
+  const yday = daysBefore(today, 1);
+  const tvy = useRpmAfDaily({ dateFrom: yday, dateTo: today, lender: filter.lender, channel: filter.channel });
 
   if (sum.isPending) return <LoadingSpinner />;
   if (sum.isError && !sum.data)
@@ -38,6 +50,17 @@ export default function RpmAssessmentFeesPage() {
   const platformRows = plat.data?.platforms || [];
   const sourcingRows = plat.data?.sourcing || [];
   const repeatRows = repeat.data || [];
+  const es = econ.data?.summary || null;
+  const aw = econ.data?.af_window || null;
+  const partnerShare = aw?.partner_share ?? es?.partner_payouts;
+  const retained = es && partnerShare != null && es.af_net_revenue != null ? es.af_net_revenue - partnerShare : null;
+  const tiers = econ.data?.af_price_tiers || [];
+  const tvyRows = (() => {
+    const by = Object.fromEntries((tvy.data || []).map((r) => [String(r.day).slice(0, 10), r]));
+    return [["Today", today], ["Yesterday", yday]].map(([label, day]) => ({
+      label, day, payments: by[day]?.payments ?? 0, amount: by[day]?.amount ?? 0,
+    }));
+  })();
 
   return (
     <div className="space-y-6">
@@ -50,14 +73,11 @@ export default function RpmAssessmentFeesPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={sum.lastUpdated} onRefresh={sum.refetch} />
-        <RpmFilterBar reset={reset}
-          range={range} setRange={setRange}
-          lender={lender} setLender={setLender}
-          lenders={filters.data?.lenders || []}
-        />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/af/by-lender", "/rpm/af/by-platform", "/rpm/af/daily", "/rpm/af/repeat-bands", "/rpm/af/summary"]} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="kpi-grid kpi-grid--thirds">
         <KPICard
           label="Fee Collected"
           value={fmtCompact(s.total_amount)}
@@ -86,6 +106,49 @@ export default function RpmAssessmentFeesPage() {
           icon={Users}
           subtitle="unique customer_id"
         />
+        {es && partnerShare != null && (
+          <KPICard
+            label="Partner AF share"
+            value={fmtCompact(partnerShare)}
+            theme="orange"
+            icon={Handshake}
+            subtitle={`owed to channel partners${aw?.windows_days?.length ? ` · AF paid within ${aw.windows_days.join("/")} days of the lead` : ""} · not channel-filtered`}
+          />
+        )}
+        {retained != null && (
+          <KPICard
+            label="AF retained (net of GST)"
+            value={fmtCompact(retained)}
+            theme="green"
+            icon={PiggyBank}
+            subtitle={`AF net revenue ${fmtCompact(es.af_net_revenue)} − partner share · not channel-filtered`}
+          />
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ClassTable title="Today vs yesterday" subtitle="Fees collected, same filters"
+          totalRow={false}
+          columns={[
+            { key: "label", label: "Day", fmt: "text" },
+            { key: "day", label: "Date", fmt: "text" },
+            { key: "payments", label: "Payments", fmt: "int" },
+            { key: "amount", label: "Amount", fmt: "amt" },
+          ]}
+          rows={tvy.isPending ? null : tvyRows} loading={tvy.isPending} error={tvy.error}
+          rowKey={(r) => r.label}
+          note={tvyRows[1].payments ? `Today is ${((100 * tvyRows[0].payments) / tvyRows[1].payments).toFixed(0)}% of yesterday's payments so far.` : undefined}
+          filename="rpm_af_today_vs_yesterday.xlsx" />
+        {tiers.length > 0 && (
+          <ClassTable title="Amount mix" subtitle="Payments by the fee price paid (from Economics; not channel-filtered)"
+            columns={[
+              { key: "price", label: "Price", fmt: "amt", total: "none" },
+              { key: "count", label: "Payments", fmt: "int", share: true },
+              { key: "value", label: "Amount", fmt: "amt", share: true },
+            ]}
+            rows={tiers.map((t) => ({ ...t, value: (t.price || 0) * (t.count || 0) }))}
+            rowKey={(r) => String(r.price)} filename="rpm_af_amount_mix.xlsx" />
+        )}
       </div>
 
       <SectionHeader icon={TrendingUp} title="Daily Collections" />
@@ -109,40 +172,16 @@ export default function RpmAssessmentFeesPage() {
 
       <SectionHeader icon={Building2} title="Lender & Repeat Breakdown" />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <ChartCard
-          title="By lender"
-          subtitle="Not affected by the lender filter — comparison of collected fees"
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Lender</th>
-                  <th className="py-2 pr-4 font-medium text-right">Payments</th>
-                  <th className="py-2 pr-4 font-medium text-right">Amount</th>
-                  <th className="py-2 pr-4 font-medium text-right">Avg fee</th>
-                  <th className="py-2 pr-4 font-medium text-right">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lenderRows.map((r) => (
-                  <tr key={r.lender} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.lender}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.payments)}</td>
-                    <td className="py-2 pr-4 text-right font-semibold">{fmtCompact(r.amount)}</td>
-                    <td className="py-2 pr-4 text-right">{formatCurrency(r.avg_fee)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-                {!lenderRows.length && (
-                  <tr>
-                    <td colSpan={5} className="py-3 text-gray-500">No payments in this window.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="By lender" subtitle="Not affected by the lender filter — comparison of collected fees"
+          columns={[
+            { key: "lender", label: "Lender", fmt: "text" },
+            { key: "payments", label: "Payments", fmt: "int" },
+            { key: "amount", label: "Amount", fmt: "lakh" },
+            { key: "avg_fee", label: "Avg fee", fmt: "amt", total: (_r, t) => (t.payments ? t.amount / t.payments : null) },
+            { key: "pct", label: "Share", fmt: "pct", total: "sum" },
+          ]}
+          rows={lenderRows} rowKey={(r) => r.lender} loading={byLender.isPending} error={byLender.error}
+          empty="No payments in this window." chart={{ x: "lender", series: ["payments"] }} />
 
         <ChartCard
           title="By repeat count"
@@ -165,94 +204,41 @@ export default function RpmAssessmentFeesPage() {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-          <div className="overflow-x-auto mt-3">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-1.5 pr-3 font-medium">Repeat count</th>
-                  <th className="py-1.5 pr-3 font-medium text-right">Payments</th>
-                  <th className="py-1.5 pr-3 font-medium text-right">Amount</th>
-                  <th className="py-1.5 pr-3 font-medium text-right">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {repeatRows.map((r) => (
-                  <tr key={r.band} className="border-b border-gray-100">
-                    <td className="py-1.5 pr-3 font-medium">{r.band}</td>
-                    <td className="py-1.5 pr-3 text-right">{formatIndian(r.payments)}</td>
-                    <td className="py-1.5 pr-3 text-right">{fmtCompact(r.amount)}</td>
-                    <td className="py-1.5 pr-3 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-3">
+            <ClassTable
+              columns={[
+                { key: "band", label: "Repeat count", fmt: "text" },
+                { key: "payments", label: "Payments", fmt: "int" },
+                { key: "amount", label: "Amount", fmt: "lakh" },
+                { key: "pct", label: "Share", fmt: "pct", total: "sum" },
+              ]}
+              rows={repeatRows} rowKey={(r) => r.band} loading={repeat.isPending} error={repeat.error} />
           </div>
         </ChartCard>
       </div>
 
       <SectionHeader icon={CreditCard} title="Channel & Payment Method" />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <ChartCard title="By payment platform & method" subtitle="payment_platform · payment_method">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Platform</th>
-                  <th className="py-2 pr-4 font-medium">Method</th>
-                  <th className="py-2 pr-4 font-medium text-right">Payments</th>
-                  <th className="py-2 pr-4 font-medium text-right">Amount</th>
-                  <th className="py-2 pr-4 font-medium text-right">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {platformRows.map((r) => (
-                  <tr key={`${r.platform}|${r.method}`} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.platform}</td>
-                    <td className="py-2 pr-4 text-gray-600">{r.method}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.payments)}</td>
-                    <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-                {!platformRows.length && (
-                  <tr>
-                    <td colSpan={5} className="py-3 text-gray-500">No payments in this window.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="By payment platform & method" subtitle="payment_platform · payment_method"
+          columns={[
+            { key: "platform", label: "Platform", fmt: "text" },
+            { key: "method", label: "Method", fmt: "text" },
+            { key: "payments", label: "Payments", fmt: "int" },
+            { key: "amount", label: "Amount", fmt: "lakh" },
+            { key: "pct", label: "Share", fmt: "pct", total: "sum" },
+          ]}
+          rows={platformRows} rowKey={(r) => `${r.platform}|${r.method}`} loading={plat.isPending} error={plat.error}
+          empty="No payments in this window." />
 
-        <ChartCard title="By sourcing" subtitle="Top 25 sourcing values from the AF report">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Sourcing</th>
-                  <th className="py-2 pr-4 font-medium text-right">Payments</th>
-                  <th className="py-2 pr-4 font-medium text-right">Amount</th>
-                  <th className="py-2 pr-4 font-medium text-right">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sourcingRows.map((r) => (
-                  <tr key={r.sourcing} className="border-b border-gray-100">
-                    <td className="py-2 pr-4 max-w-[200px] truncate" title={r.sourcing}>{r.sourcing}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.payments)}</td>
-                    <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-                {!sourcingRows.length && (
-                  <tr>
-                    <td colSpan={4} className="py-3 text-gray-500">No payments in this window.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="By sourcing" subtitle="Top 25 sourcing values from the AF report"
+          columns={[
+            { key: "sourcing", label: "Sourcing", fmt: "text" },
+            { key: "payments", label: "Payments", fmt: "int" },
+            { key: "amount", label: "Amount", fmt: "lakh" },
+            { key: "pct", label: "Share", fmt: "pct", total: "sum" },
+          ]}
+          rows={sourcingRows} rowKey={(r) => r.sourcing} loading={plat.isPending} error={plat.error}
+          empty="No payments in this window." />
       </div>
 
       <ChartCard title="How this is counted" subtitle="">

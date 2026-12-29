@@ -39,8 +39,8 @@ export default function LoginPage() {
           {/* White lockup on the dark gradient; it includes the wordmark.
               Padding-trimmed copy of image.png — see Layout.jsx. */}
           <img
-            src="/logo-wordmark.png"
-            alt="QuickMoney"
+            src="/rapidmoney-logo.png"
+            alt="RapidMoney"
             className="inline-block h-16 w-auto mb-3"
           />
           <p className="text-primary-300/60 text-sm mt-1">Analytics Dashboard</p>

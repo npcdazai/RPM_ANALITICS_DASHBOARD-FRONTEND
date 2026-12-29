@@ -122,6 +122,9 @@ export default function RpmBiFilterBar({
   showCompare = true,
   sticky = true,
   rightExtra = null,
+  // true: the shared RpmFilterBar above owns dates and Lender, so this panel
+  // hides its own date presets/inputs and its Lenders slice (round 2).
+  sharedFilter = false,
 }) {
   const qc = useQueryClient();
   const metaQ = useRpmBiMeta();
@@ -175,6 +178,7 @@ export default function RpmBiFilterBar({
         {/* Primary Date + Facet Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
+            {!sharedFilter && (<>
             {ENTERPRISE_PRESETS.map(([label, resolve]) => (
               <button
                 key={label}
@@ -210,6 +214,8 @@ export default function RpmBiFilterBar({
                 className="text-xs font-semibold text-gray-700 bg-transparent outline-none cursor-pointer"
               />
             </div>
+
+            </>)}
 
             {showCompare && (
               <select
@@ -311,12 +317,14 @@ export default function RpmBiFilterBar({
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 uppercase mr-1">
             <Filter className="w-3 h-3" /> Slice
           </span>
-          <MultiSelectPopover
-            label="Lenders"
-            options={meta.lenders || []}
-            selected={dims.lenders}
-            onChange={(v) => setDim("lenders", v)}
-          />
+          {!sharedFilter && (
+            <MultiSelectPopover
+              label="Lenders"
+              options={meta.lenders || []}
+              selected={dims.lenders}
+              onChange={(v) => setDim("lenders", v)}
+            />
+          )}
           <MultiSelectPopover
             label="Stage"
             options={meta.steps || []}

@@ -14,6 +14,7 @@ import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import { useRpmPartnerSummary, useRpmPartnerDaily, useRpmPartnerPayouts } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 /* Channel partners: who sources business, and what it is worth.
 
@@ -30,7 +31,8 @@ const conversionTone = (pct) => {
 };
 
 export default function RpmPartnersPage() {
-  const { range, setRange, reset, selectPreset, setCustomRange, filter } = useRpmFilter();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const summary = useRpmPartnerSummary(filter);
   const daily = useRpmPartnerDaily(filter);
   const payouts = useRpmPartnerPayouts(filter);
@@ -44,6 +46,8 @@ export default function RpmPartnersPage() {
   const p = payouts.data || {};
   const rows = p.rows || [];
   const dayRows = daily.data || [];
+  // 24-Dec backend: payout only on AF paid within the rule's window of the lead.
+  const hasWindow = rows.some((r) => r.window_days != null) || p.total_payout_without_window != null;
   const best = [...rows].filter((r) => r.af_payments >= 50)
     .sort((a, b) => (b.af_to_disbursal_pct || 0) - (a.af_to_disbursal_pct || 0))[0];
 
@@ -57,8 +61,8 @@ export default function RpmPartnersPage() {
 
       {/* No lender control: a partner is not a lender, and filtering the
           league by one would answer a different question. */}
-      <RpmFilterBar reset={reset} range={range} setRange={setRange} selectPreset={selectPreset}
-                    setCustomRange={setCustomRange} lender="" setLender={() => {}} lenders={[]} />
+      <RpmFilterBar f={rpmF}
+        endpoints={["/rpm/partners/daily", "/rpm/partners/payouts", "/rpm/partners/summary"]} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Active Partners" value={formatIndian(s.partners)} theme="purple" icon={Handshake}
@@ -70,6 +74,16 @@ export default function RpmPartnersPage() {
         <KPICard label="Payout Due" value={fmtCompact(p.total_payout)} theme="green" icon={Wallet}
                  subtitle={p.payout_days ? `settled in ${p.payout_days} days` : "estimate from rules"} />
       </div>
+
+      {hasWindow && p.total_payout_without_window != null && (
+        <p className="rounded-xl border border-primary-100 bg-primary-50/60 px-4 py-2.5 text-xs text-primary-900">
+          Payout counts only fees paid within each rule&apos;s window of the lead
+          {p.windows_days?.length ? ` (${p.windows_days.join(" / ")} days)` : ""}:{" "}
+          <strong>{fmtCompact(p.total_payout)}</strong> due, against{" "}
+          <strong>{fmtCompact(p.total_payout_without_window)}</strong> without the window
+          ({fmtCompact((p.total_payout_without_window || 0) - (p.total_payout || 0))} less).
+        </p>
+      )}
 
       {p.unset_count > 0 && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
@@ -101,53 +115,30 @@ export default function RpmPartnersPage() {
       </ChartCard>
 
       <SectionHeader icon={Wallet} title="League" />
-      <ChartCard title="By partner"
-                 subtitle={`${rows.length} partners · ordered by fees brought in`}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Partner</th>
-                <th className="py-2 pr-4 font-medium text-right">AF paid</th>
-                <th className="py-2 pr-4 font-medium text-right">AF amount</th>
-                <th className="py-2 pr-4 font-medium text-right">Customers</th>
-                <th className="py-2 pr-4 font-medium text-right">Disbursals</th>
-                <th className="py-2 pr-4 font-medium text-right">AF → disbursal</th>
-                <th className="py-2 pr-4 font-medium text-right">Disbursed</th>
-                <th className="py-2 pr-4 font-medium text-right">Share</th>
-                <th className="py-2 pr-4 font-medium text-right">Payout</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr><td colSpan={9} className="py-8 text-center text-gray-400">
-                  No partner-sourced fees in this range.
-                </td></tr>
-              )}
-              {rows.map((r) => (
-                <tr key={r.partner} className="border-b border-gray-100 hover:bg-primary-50/40">
-                  <td className="py-2 pr-4 max-w-[200px] truncate" title={r.partner}>{r.partner}</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.af_payments)}</td>
-                  <td className="py-2 pr-4 text-right">{fmtCompact(r.af_amount)}</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.customers)}</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.disbursed)}</td>
-                  <td className={`py-2 pr-4 text-right ${conversionTone(r.af_to_disbursal_pct)}`}>
-                    {r.af_to_disbursal_pct ?? 0}%
-                  </td>
-                  <td className="py-2 pr-4 text-right">{fmtCompact(r.disb_amount)}</td>
-                  <td className="py-2 pr-4 text-right text-gray-500">
-                    {r.share_pct != null ? `${r.share_pct}%` : "—"}
-                  </td>
-                  <td className="py-2 pr-4 text-right font-medium">
-                    {r.payout != null ? fmtCompact(r.payout)
-                      : <span className="text-amber-600 text-xs">not set</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+      <ClassTable title="By partner" subtitle={`${rows.length} partners · ordered by fees brought in`}
+        columns={[
+          { key: "partner", label: "Partner", fmt: "text" },
+          { key: "af_payments", label: "AF paid", fmt: "int", group: "Fees" },
+          { key: "af_amount", label: "AF amount", fmt: "lakh", group: "Fees" },
+          { key: "customers", label: "Customers", fmt: "int", group: "Loans" },
+          { key: "repeat_pct", label: "Repeat %", fmt: "pct", group: "Loans", total: "none" },
+          { key: "rejected", label: "Rejected", fmt: "int", group: "Loans" },
+          { key: "disbursed", label: "Disbursals", fmt: "int", group: "Loans" },
+          { key: "af_to_disbursal_pct", label: "AF → disbursal", fmt: "pct", group: "Loans", total: "none",
+            render: (r) => <span className={conversionTone(r.af_to_disbursal_pct)}>{r.af_to_disbursal_pct ?? 0}%</span> },
+          { key: "disb_amount", label: "Disbursed", fmt: "lakh", group: "Loans" },
+          { key: "avg_ticket", label: "ATS", fmt: "amt", group: "Loans", total: "none" },
+          { key: "share_pct", label: "Share", fmt: "pct", group: "Payout", total: "none" },
+          ...(hasWindow ? [
+            { key: "window_days", label: "Window (days)", fmt: "int", group: "Payout", total: "none" },
+            { key: "af_amount_in_window", label: "AF in window", fmt: "lakh", group: "Payout" },
+            { key: "payout_without_window", label: "Payout w/o window", fmt: "lakh", group: "Payout" },
+          ] : []),
+          { key: "payout", label: "Payout", fmt: "lakh", group: "Payout",
+            render: (r) => (r.payout != null ? fmtCompact(r.payout) : <span className="text-amber-600 text-xs">not set</span>) },
+        ]}
+        rows={rows} rowKey={(r) => r.partner} loading={summary.isPending} error={summary.error}
+        empty="No partner-sourced fees in this range." />
 
       <ChartCard title="How this is counted" subtitle="">
         <p className="text-xs text-gray-500 leading-relaxed">

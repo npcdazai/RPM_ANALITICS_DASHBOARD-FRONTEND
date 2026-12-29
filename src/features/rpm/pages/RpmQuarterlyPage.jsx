@@ -1,23 +1,25 @@
 import { useMemo, useState } from "react";
 import { buildFyQuarters } from "@/features/intel/lib/quarters";
-import { useRpmFilters, useRpmPerfQuarterly } from "@/features/rpm/api";
+import { useRpmPerfQuarterly } from "@/features/rpm/api";
+import { useRpmFilter } from "@/features/rpm/filters";
 import RpmPeriodView, { SegControl, boxCls, inputCls } from "@/features/rpm/components/RpmPeriodView";
 
 export default function RpmQuarterlyPage() {
   const quarters = useMemo(() => buildFyQuarters(), []);
-  const [lender, setLender] = useState("");
+  const rpmF = useRpmFilter();
+  const { lender, channel } = rpmF;
   const [quarter, setQuarter] = useState(quarters[0]?.value || "");
   const [mode, setMode] = useState("matched");
   const [follow, setFollow] = useState("7");
   const [completeOnly, setCompleteOnly] = useState(true);
 
-  const filters = useRpmFilters();
   const query = useRpmPerfQuarterly({
     quarter,
     mode,
     follow,
     complete_only: completeOnly,
     lender,
+    channel,
   });
 
   return (
@@ -26,8 +28,8 @@ export default function RpmQuarterlyPage() {
       question="How does this quarter compare with the previous quarter?"
       query={query}
       lender={lender}
-      setLender={setLender}
-      lenders={filters.data?.lenders || []}
+      rpmF={rpmF}
+      endpoints={["/rpm/performance/quarterly"]}
       completeOnly={completeOnly}
       setCompleteOnly={setCompleteOnly}
       historyTitle="Quarterly trend"

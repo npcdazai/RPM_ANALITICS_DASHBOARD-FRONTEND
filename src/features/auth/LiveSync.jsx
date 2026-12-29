@@ -48,7 +48,11 @@ export default function LiveSync() {
         // Other queries refetch now, except ones loaded in the last few
         // seconds (no second download right after a page loads): those
         // refresh once they are FRESH_MS old. See lib/liveRefresh.js.
-        const queries = queryClient.getQueryCache().findAll({ predicate: (q) => q.queryKey[0] !== "paged" });
+        // Reference data (meta.reference: lender / channel lists, filter
+        // support) is not live data: it refreshes on its own 10-min clock.
+        const queries = queryClient.getQueryCache().findAll({
+          predicate: (q) => q.queryKey[0] !== "paged" && !q.meta?.reference,
+        });
         const { refetchNow, later, waitMs } = planRefresh(queries);
         refetch(refetchNow);
         if (later.length) {

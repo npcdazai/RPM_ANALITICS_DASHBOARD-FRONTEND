@@ -1,3 +1,5 @@
+import { useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -57,7 +59,8 @@ export default function RpmTargetPage() {
   const fileRef = useRef(null);
 
   const [month, setMonth] = useState(thisMonth);
-  const [lender, setLender] = useState("");
+  const rpmF = useRpmFilter();
+  const { lender } = rpmF;
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
 
@@ -149,14 +152,7 @@ export default function RpmTargetPage() {
             onChange={(e) => setMonth(e.target.value)}
           />
         </div>
-        <select
-          value={lender}
-          onChange={(e) => setLender(e.target.value)}
-          className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
-        >
-          <option value="">All lenders</option>
-          {lenders.map((l) => <option key={l} value={l}>{l}</option>)}
-        </select>
+        <RpmFilterBar f={rpmF} dates="Target vs actual reads the month picked on the left." endpoints={["/rpm/performance/target"]} />
       </div>
 
       {d.target_default && (

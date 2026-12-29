@@ -22,7 +22,7 @@ function Shell({ title, subtitle, children }) {
     <div className="min-h-screen bg-gradient-to-br from-primary-700 via-primary-800 to-primary-950 flex items-center justify-center p-4">
       <div className="relative w-full max-w-md">
         <div className="text-center mb-8">
-          <img src="/logo-wordmark.png" alt="QuickMoney" className="inline-block h-16 w-auto mb-3" />
+          <img src="/rapidmoney-logo.png" alt="RapidMoney" className="inline-block h-16 w-auto mb-3" />
           <p className="text-primary-300/60 text-sm mt-1">Analytics Dashboard</p>
         </div>
         <div className="bg-white rounded-2xl shadow-2xl p-8">

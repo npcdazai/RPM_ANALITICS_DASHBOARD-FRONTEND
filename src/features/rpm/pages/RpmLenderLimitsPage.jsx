@@ -9,6 +9,7 @@ import LiveBadge from "@/components/LiveBadge";
 import { useRpmLenderLimits } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 /* How much of each lender's agreed limit is left.
 
@@ -27,7 +28,8 @@ const bar = (pct) => {
 };
 
 export default function RpmLenderLimitsPage() {
-  const { range, setRange, reset, selectPreset, setCustomRange, filter } = useRpmFilter();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const q = useRpmLenderLimits(filter);
 
   if (q.isPending && !q.data) return <LoadingSpinner />;
@@ -46,8 +48,8 @@ export default function RpmLenderLimitsPage() {
       </div>
 
       {/* Lender is deliberately absent: this page is the comparison. */}
-      <RpmFilterBar reset={reset} range={range} setRange={setRange} selectPreset={selectPreset}
-                    setCustomRange={setCustomRange} lender="" setLender={() => {}} lenders={[]} />
+      <RpmFilterBar f={rpmF}
+        endpoints={["/rpm/lending/limits"]} />
 
       {!anyConfigured && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
@@ -77,64 +79,42 @@ export default function RpmLenderLimitsPage() {
                  subtitle={d.breached_count ? "lender(s) past their ceiling" : "none past their ceiling"} />
       </div>
 
-      <ChartCard title="By lender" subtitle={`${rows.length} lenders · most utilised first`}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Lender</th>
-                <th className="py-2 pr-4 font-medium text-right">Limit</th>
-                <th className="py-2 pr-4 font-medium text-right">Disbursals</th>
-                <th className="py-2 pr-4 font-medium text-right">Disbursed</th>
-                <th className="py-2 pr-4 font-medium text-right">Headroom</th>
-                <th className="py-2 pr-4 font-medium w-48">Utilisation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr><td colSpan={6} className="py-8 text-center text-gray-400">
-                  No disbursal in this period, and no limits configured.
-                </td></tr>
+      <ClassTable title="By lender" subtitle={`${rows.length} lenders · most utilised first`}
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text", render: (r) => (
+            <>
+              {r.lender}
+              {r.breached && (
+                <span className="ml-2 px-2 py-0.5 rounded-lg bg-red-50 text-red-700 text-xs font-semibold">over</span>
               )}
-              {rows.map((r) => (
-                <tr key={r.lender} className="border-b border-gray-100">
-                  <td className="py-2 pr-4 max-w-[260px] truncate" title={r.lender}>
-                    {r.lender}
-                    {r.breached && (
-                      <span className="ml-2 px-2 py-0.5 rounded-lg bg-red-50 text-red-700 text-xs font-semibold">
-                        over
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2 pr-4 text-right">
-                    {r.limit != null ? fmtCompact(r.limit) : <span className="text-gray-400">not set</span>}
-                  </td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.disbursals)}</td>
-                  <td className="py-2 pr-4 text-right font-medium">{fmtCompact(r.used)}</td>
-                  <td className="py-2 pr-4 text-right">
-                    {r.headroom != null
-                      ? <span className={r.headroom < 0 ? "text-red-600 font-semibold" : ""}>{fmtCompact(r.headroom)}</span>
-                      : <span className="text-gray-400">—</span>}
-                  </td>
-                  <td className="py-2 pr-4">
-                    {r.utilisation_pct == null ? (
-                      <span className="text-gray-400 text-xs">no limit set</span>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
-                          <div className={`h-full ${bar(r.utilisation_pct)}`}
-                               style={{ width: `${Math.min(100, r.utilisation_pct)}%` }} />
-                        </div>
-                        <span className="text-xs tabular-nums w-12 text-right">{r.utilisation_pct}%</span>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+            </>
+          ) },
+          { key: "limit", label: "Limit", fmt: "lakh",
+            render: (r) => (r.limit != null ? fmtCompact(r.limit) : <span className="text-gray-400">not set</span>) },
+          { key: "disbursals", label: "Disbursals", fmt: "int" },
+          { key: "used", label: "Disbursed", fmt: "lakh" },
+          { key: "headroom", label: "Headroom", fmt: "lakh", render: (r) => (r.headroom != null
+            ? <span className={r.headroom < 0 ? "text-red-600 font-semibold" : ""}>{fmtCompact(r.headroom)}</span>
+            : <span className="text-gray-400">—</span>) },
+          { key: "utilisation_pct", label: "Utilisation", fmt: "pct", align: "left",
+            total: (rs) => {
+              const lim = rs.filter((r) => r.limit != null);
+              const l = lim.reduce((a, r) => a + Number(r.limit || 0), 0);
+              return l ? (100 * lim.reduce((a, r) => a + Number(r.used || 0), 0)) / l : null;
+            },
+            render: (r) => (r.utilisation_pct == null ? (
+              <span className="text-gray-400 text-xs">no limit set</span>
+            ) : (
+              <div className="flex items-center gap-2 w-48">
+                <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
+                  <div className={`h-full ${bar(r.utilisation_pct)}`} style={{ width: `${Math.min(100, r.utilisation_pct)}%` }} />
+                </div>
+                <span className="text-xs tabular-nums w-12 text-right">{r.utilisation_pct}%</span>
+              </div>
+            )) },
+        ]}
+        rows={rows} rowKey={(r) => r.lender} loading={q.isPending} error={q.error}
+        empty="No disbursal in this period, and no limits configured." />
 
       <ChartCard title="How this is counted" subtitle="">
         <p className="text-xs text-gray-500 leading-relaxed">

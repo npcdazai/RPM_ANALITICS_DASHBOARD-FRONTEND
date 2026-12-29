@@ -1,9 +1,6 @@
 import {
   UserPlus, IndianRupee, Users, Banknote, RefreshCw, Clock,
 } from "lucide-react";
-import {
-  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-} from "recharts";
 import { formatIndian, fmtCompact } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
@@ -11,10 +8,10 @@ import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
-import { TOOLTIP_STYLE } from "@/constants/charts";
-import { RPM, GRID, AXIS } from "@/features/rpm/theme";
+import RpmHourlyCompare from "@/features/rpm/components/RpmHourlyCompare";
+import LivePaceStrip from "@/features/rpm/components/LivePaceStrip";
 import {
-  useRpmTodaySnapshot, useRpmTodayBreakdown, useRpmTodayHourly,
+  useRpmSentToLender, useRpmTodaySnapshot, useRpmTodayBreakdown,
 } from "@/features/rpm/api";
 
 /* The live day. Deliberately has no date filter: the page IS today, and a
@@ -25,7 +22,7 @@ import {
 export default function RpmDashboardPage() {
   const snap = useRpmTodaySnapshot();
   const breakdown = useRpmTodayBreakdown();
-  const hourly = useRpmTodayHourly();
+  const sentQ = useRpmSentToLender();
 
   if (snap.isPending && !snap.data) return <LoadingSpinner />;
   if (snap.isError && !snap.data) return <ErrorState error={snap.error} onRetry={snap.refetch} />;
@@ -34,8 +31,8 @@ export default function RpmDashboardPage() {
   const su = d.signups || {}, fe = d.fees || {}, fs = d.fees_split || {};
   const di = d.disbursals || {}, rp = d.repayments || {}, rfd = d.rfd || {};
   const pr = d.profiles || {};
+  const sent = sentQ.data?.today;
   const rows = breakdown.data || [];
-  const hours = hourly.data || [];
 
   return (
     <div className="space-y-6">
@@ -47,7 +44,7 @@ export default function RpmDashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
         <KPICard eyebrow="Sign ups" label="Today Sign Ups" value={formatIndian(su.today)}
                  theme="purple" icon={UserPlus}
-                 subtitle={`Yesterday: ${formatIndian(su.yesterday)}`} />
+                 subtitle={`Yesterday: ${formatIndian(su.yesterday)}${su.as_of ? ` \u00b7 as of ${su.as_of}` : ""}`} />
 
         <KPICard eyebrow="Fees" label="Today Fees" value={formatIndian(fe.today)}
                  theme="amber" icon={IndianRupee}
@@ -63,7 +60,8 @@ export default function RpmDashboardPage() {
 
         <KPICard eyebrow="Disbursement" label="Disbursed today" value={formatIndian(di.today)}
                  theme="red" icon={Banknote}
-                 meta={`Total: ${fmtCompact(di.today_amount)}`}
+                 meta={sent ? `Accepted by lender today: ${formatIndian(sent.sent)} · ${fmtCompact(sent.amount)}`
+                   : `Total: ${fmtCompact(di.today_amount)}`}
                  subtitle={`Yesterday: ${formatIndian(di.yesterday)} | ${fmtCompact(di.yesterday_amount)}`} />
 
         <KPICard eyebrow="Repayments" label="Today Repayments" value={formatIndian(rp.today)}
@@ -83,6 +81,14 @@ export default function RpmDashboardPage() {
                             rfd.stale ? `${formatIndian(rfd.stale)} stale (90+ days, ${fmtCompact(rfd.stale_amount)})` : null]}
                  badge={rfd.all_queued ? `${formatIndian(rfd.all_queued)} in state overall` : null} />
       </div>
+
+      {sent?.sent > 0 && (
+        <p className="text-xs text-gray-500">
+          <strong>Disbursed today</strong> counts loans that already have a disbursal date. Lenders accept
+          payouts all day, but that date usually reaches the database later the same day or the next, so{" "}
+          <strong>Accepted by lender today</strong> is the live figure.
+        </p>
+      )}
 
       <ChartCard title="Today's Breakdown" subtitle="All = Web + App, where the platform is recorded">
         <div className="overflow-x-auto">
@@ -131,39 +137,25 @@ export default function RpmDashboardPage() {
         </div>
       </ChartCard>
 
-      <SectionHeader title="Live hourly sign ups" />
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="xl:col-span-2">
-          <ChartCard title="Today's Sign Ups — Hourly" subtitle="today against yesterday, IST">
-            <ResponsiveContainer width="100%" height={340}>
-              <ComposedChart data={hours}>
-                <CartesianGrid strokeDasharray="3 3" stroke={GRID} vertical={false} />
-                <XAxis dataKey="hour" {...AXIS} interval={1} />
-                <YAxis {...AXIS} />
-                <Tooltip {...TOOLTIP_STYLE} />
-                <Legend />
-                <Bar dataKey="today" name="Today" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
-                <Line type="monotone" dataKey="yesterday" name="Yesterday"
-                      stroke="#9CA3AF" strokeDasharray="4 4" strokeWidth={2} dot={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </ChartCard>
-        </div>
+      <SectionHeader title="Live hourly" />
+      <RpmHourlyCompare />
 
-        <div className="space-y-4">
-          {[
-            ["TODAY SIGN UPS", formatIndian(su.today), `Yesterday: ${formatIndian(su.yesterday)}`, "text-primary-600"],
-            ["TODAY PROFILE SUBMITTED", formatIndian(pr.today), `Yesterday: ${formatIndian(pr.yesterday)}`, "text-blue-600"],
-            ["TODAY FEES", formatIndian(fe.today), `Yesterday: ${formatIndian(fe.yesterday)}`, "text-amber-600"],
-            ["TOTAL SIGN UPS", formatIndian(su.all_time), "All time registrations", "text-violet-600"],
-          ].map(([label, value, sub, tone]) => (
-            <div key={label} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-              <p className="text-[11px] font-semibold tracking-wide text-gray-500">{label}</p>
-              <p className={`text-3xl font-bold mt-1 ${tone}`}>{value}</p>
-              <p className="text-xs text-gray-500 mt-1">{sub}</p>
-            </div>
-          ))}
-        </div>
+      <SectionHeader title="Pace against yesterday" />
+      <LivePaceStrip />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {[
+          ["TODAY SIGN UPS", formatIndian(su.today), `Yesterday: ${formatIndian(su.yesterday)}`, "text-primary-600"],
+          ["TODAY PROFILE SUBMITTED", formatIndian(pr.today), `Yesterday: ${formatIndian(pr.yesterday)}`, "text-blue-600"],
+          ["TODAY FEES", formatIndian(fe.today), `Yesterday: ${formatIndian(fe.yesterday)}`, "text-amber-600"],
+          ["TOTAL SIGN UPS", formatIndian(su.all_time), "All time registrations", "text-violet-600"],
+        ].map(([label, value, sub, tone]) => (
+          <div key={label} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <p className="text-[11px] font-semibold tracking-wide text-gray-500">{label}</p>
+            <p className={`text-3xl font-bold mt-1 ${tone}`}>{value}</p>
+            <p className="text-xs text-gray-500 mt-1">{sub}</p>
+          </div>
+        ))}
       </div>
     </div>
   );

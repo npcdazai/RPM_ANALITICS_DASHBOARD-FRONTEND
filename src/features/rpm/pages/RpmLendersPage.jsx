@@ -3,7 +3,7 @@ import { Building2, Banknote, GitCompare, Plug, TrendingUp } from "lucide-react"
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell, LabelList,
 } from "recharts";
-import { formatIndian, fmtCompact, formatCurrency } from "@/lib/format";
+import { formatIndian, fmtCompact } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -12,9 +12,12 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmBiLenderCompare, useRpmLenderScorecard, useRpmLenderTrend } from "@/features/rpm/api";
+import {
+  useRpmBiLenderCompare, useRpmLenderScorecard, useRpmLenderTrend, useRpmRejectionReasons,
+} from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 /* Stacked lender colours: the brand ramp, darkest for the biggest book. */
 const LENDER_COLOUR = ["#258A20", "#7DC400", "#A8D96C", "#D3E8A8"];
@@ -26,8 +29,25 @@ function Rate({ value, warnAbove, suffix = "%" }) {
   return <span className={bad ? "font-semibold text-red-700" : ""}>{value}{suffix}</span>;
 }
 
+/* Why one lender refused: /rejections/reasons narrowed to that lender (the
+   scorecard and compare endpoints carry no reasons). Same dates and channel. */
+function LenderReasons({ lender, filter }) {
+  const q = useRpmRejectionReasons({ dateFrom: filter.dateFrom, dateTo: filter.dateTo, channel: filter.channel, lender });
+  return (
+    <ClassTable title={lender} subtitle="Top refusal reasons (lender sync error, first 60 characters)"
+      columns={[
+        { key: "reason", label: "Reason", fmt: "text" },
+        { key: "n", label: "Rejections", fmt: "int", share: true, shareLabel: "% of shown" },
+      ]}
+      rows={q.isPending ? null : q.data || []} loading={q.isPending} error={q.error}
+      rowKey={(r) => r.reason} empty="No lender rejections in these dates."
+      filename={`rpm_rejection_reasons_${lender.replace(/\W+/g, "_")}.xlsx`} />
+  );
+}
+
 export default function RpmLendersPage() {
-  const { range, setRange, selectPreset, setCustomRange, reset, filter } = useRpmFilter();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const [selectedLenders, setSelectedLenders] = useState([]);
   const score = useRpmLenderScorecard(filter);
   const trend = useRpmLenderTrend(filter);
@@ -72,11 +92,9 @@ export default function RpmLendersPage() {
         <LiveBadge lastUpdated={score.lastUpdated} onRefresh={score.refetch} />
       </div>
 
-      <RpmFilterBar
-        range={range} setRange={setRange} selectPreset={selectPreset}
-        setCustomRange={setCustomRange} reset={reset}
-        lender="" setLender={() => {}} lenders={[]} showLender={false}
-      />
+      <RpmFilterBar f={rpmF}
+
+        endpoints={["/rpm/bi/lenders/compare", "/rpm/lenders/scorecard", "/rpm/lenders/trend"]} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Lenders" value={rows.length} theme="blue" icon={Building2}
@@ -92,43 +110,21 @@ export default function RpmLendersPage() {
       </div>
 
       <SectionHeader icon={Building2} title="Scorecard" />
-      <ChartCard title="Lender comparison"
-                 subtitle="Funnel, money, integration and collections — the three live in different tables and are assembled, not joined">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Lender</th>
-                <th className="py-2 pr-3 font-medium text-right">Apps</th>
-                <th className="py-2 pr-3 font-medium text-right">Disbursed</th>
-                <th className="py-2 pr-3 font-medium text-right">Disb %</th>
-                <th className="py-2 pr-3 font-medium text-right">Rej %</th>
-                <th className="py-2 pr-3 font-medium text-right">Amount</th>
-                <th className="py-2 pr-3 font-medium text-right">Avg ticket</th>
-                <th className="py-2 pr-3 font-medium text-right">Sync err %</th>
-                <th className="py-2 pr-3 font-medium text-right">Overdue %</th>
-                <th className="py-2 pr-3 font-medium text-right">On time %</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.lender} className="border-b border-gray-100">
-                  <td className="py-2 pr-4">{r.lender}</td>
-                  <td className="py-2 pr-3 text-right">{formatIndian(r.applications)}</td>
-                  <td className="py-2 pr-3 text-right">{formatIndian(r.disbursed)}</td>
-                  <td className="py-2 pr-3 text-right">{r.disbursal_pct ?? 0}%</td>
-                  <td className="py-2 pr-3 text-right"><Rate value={r.rejection_pct} warnAbove={10} /></td>
-                  <td className="py-2 pr-3 text-right">{fmtCompact(r.gross_amount)}</td>
-                  <td className="py-2 pr-3 text-right">{formatCurrency(r.avg_ticket)}</td>
-                  <td className="py-2 pr-3 text-right"><Rate value={r.sync_error_pct} warnAbove={8} /></td>
-                  <td className="py-2 pr-3 text-right"><Rate value={r.overdue_pct} warnAbove={10} /></td>
-                  <td className="py-2 pr-3 text-right">{r.on_time_pct ?? 0}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+      <ClassTable title="Lender comparison"
+        subtitle="Funnel, money, integration and collections — the three live in different tables and are assembled, not joined"
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text" },
+          { key: "applications", label: "Apps", fmt: "int", group: "Funnel" },
+          { key: "disbursed", label: "Disbursed", fmt: "int", group: "Funnel", pctOf: "applications", pctLabel: "Disb %" },
+          { key: "rejection_pct", label: "Rej %", fmt: "pct", group: "Funnel", total: "none", render: (r) => <Rate value={r.rejection_pct} warnAbove={10} /> },
+          { key: "gross_amount", label: "Amount", fmt: "lakh", group: "Money" },
+          { key: "avg_ticket", label: "Avg ticket", fmt: "amt", group: "Money",
+            total: (_rows, t) => (t.disbursed ? t.gross_amount / t.disbursed : null) },
+          { key: "sync_error_pct", label: "Sync err %", fmt: "pct", group: "Integration & collections", total: "none", render: (r) => <Rate value={r.sync_error_pct} warnAbove={8} /> },
+          { key: "overdue_pct", label: "Overdue %", fmt: "pct", group: "Integration & collections", total: "none", render: (r) => <Rate value={r.overdue_pct} warnAbove={10} /> },
+          { key: "on_time_pct", label: "On time %", fmt: "pct", group: "Integration & collections", total: "none" },
+        ]}
+        rows={rows} rowKey={(r) => r.lender} loading={score.isPending} error={score.error} />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <ChartCard title="Conversion by lender" subtitle="Applications routed vs funded">
@@ -170,6 +166,11 @@ export default function RpmLendersPage() {
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
+      </div>
+
+      <SectionHeader icon={Building2} title="Why each lender rejects" />
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {names.map((n) => <LenderReasons key={n} lender={n} filter={filter} />)}
       </div>
 
       <SectionHeader icon={TrendingUp} title="Daily Disbursals by Lender" />
@@ -217,44 +218,24 @@ export default function RpmLendersPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-3 font-semibold">Lender</th>
-                <th className="py-2 pr-3 text-right font-semibold">Push Attempts</th>
-                <th className="py-2 pr-3 text-right font-semibold">Apps Pushed</th>
-                <th className="py-2 pr-3 text-right font-semibold">Integ Appr %</th>
-                <th className="py-2 pr-3 text-right font-semibold">Avg Appr Limit</th>
-                <th className="py-2 pr-3 text-right font-semibold">Disbursed</th>
-                <th className="py-2 pr-3 text-right font-semibold">Gross / Net</th>
-                <th className="py-2 pr-3 text-right font-semibold">Open Book</th>
-                <th className="py-2 pr-3 text-right font-semibold">90+ NPA %</th>
-                <th className="py-2 pr-3 text-right font-semibold">API Success %</th>
-                <th className="py-2 pr-3 text-right font-semibold">4xx / 5xx</th>
-              </tr>
-            </thead>
-            <tbody>
-              {compRows.map((c) => (
-                <tr key={c.lender} className="border-b border-gray-100 hover:bg-primary-50/40">
-                  <td className="py-2 pr-3 font-semibold text-gray-800">{c.lender}</td>
-                  <td className="py-2 pr-3 text-right font-mono">{formatIndian(c.push_attempts)}</td>
-                  <td className="py-2 pr-3 text-right font-mono">{formatIndian(c.unique_apps_pushed)}</td>
-                  <td className="py-2 pr-3 text-right font-semibold">{c.integ_approval_pct ?? "—"}%</td>
-                  <td className="py-2 pr-3 text-right font-mono">{c.avg_approved_amt ? formatCurrency(c.avg_approved_amt) : "—"}</td>
-                  <td className="py-2 pr-3 text-right font-mono font-semibold text-primary-800">{formatIndian(c.disbursed)}</td>
-                  <td className="py-2 pr-3 text-right font-mono">{fmtCompact(c.gross)} / {fmtCompact(c.net)}</td>
-                  <td className="py-2 pr-3 text-right font-mono">{fmtCompact(c.open_book)}</td>
-                  <td className="py-2 pr-3 text-right"><Rate value={c.npa_90_pct} warnAbove={15} /></td>
-                  <td className="py-2 pr-3 text-right font-semibold">{c.api_success_pct ?? "—"}%</td>
-                  <td className="py-2 pr-3 text-right font-mono text-gray-600">
-                    {formatIndian(c.api_4xx)} / <span className={c.api_5xx > 0 ? "text-red-700 font-bold" : ""}>{formatIndian(c.api_5xx)}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ClassTable
+          columns={[
+            { key: "lender", label: "Lender", fmt: "text" },
+            { key: "push_attempts", label: "Push Attempts", fmt: "int" },
+            { key: "unique_apps_pushed", label: "Apps Pushed", fmt: "int" },
+            { key: "integ_approval_pct", label: "Integ Appr %", fmt: "pct", total: "none" },
+            { key: "avg_approved_amt", label: "Avg Appr Limit", fmt: "amt", total: "none" },
+            { key: "disbursed", label: "Disbursed", fmt: "int" },
+            { key: "gross", label: "Gross", fmt: "lakh" },
+            { key: "net", label: "Net", fmt: "lakh" },
+            { key: "open_book", label: "Open Book", fmt: "lakh" },
+            { key: "npa_90_pct", label: "90+ NPA %", fmt: "pct", total: "none", render: (c) => <Rate value={c.npa_90_pct} warnAbove={15} /> },
+            { key: "api_success_pct", label: "API Success %", fmt: "pct", total: "none" },
+            { key: "api_4xx", label: "4xx", fmt: "int" },
+            { key: "api_5xx", label: "5xx", fmt: "int", render: (c) => (
+              <span className={c.api_5xx > 0 ? "text-red-700 font-bold" : ""}>{formatIndian(c.api_5xx)}</span>) },
+          ]}
+          rows={compRows} rowKey={(c) => c.lender} loading={comp.isPending} error={comp.error} />
       </ChartCard>
     </div>
   );

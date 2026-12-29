@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
@@ -14,6 +14,9 @@ import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
 import { notifyError } from "@/lib/notify";
 import KPICard from "@/components/common/KPICard";
+import ClassTable from "@/features/rpm/components/ClassTable";
+import DownloadPageTables from "@/features/rpm/components/DownloadPageTables";
+import { downloadTables } from "@/features/collections/lib/xlsx";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -26,6 +29,8 @@ import {
   useRpmCollMisSameDay, useRpmCollMisProgress, useRpmCollMisOverdue,
   useRpmCollMisPayments, useRpmCollMisNpa, saveRpmNpaLedgerEntry,
 } from "@/features/rpm/api";
+import { useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 const TABS = [
   ["overview", "Overview"],
@@ -73,21 +78,14 @@ const monthBounds = (iso) => {
   return [`${y}-${String(m).padStart(2, "0")}-01`, `${y}-${String(m).padStart(2, "0")}-${String(last).padStart(2, "0")}`];
 };
 
-function downloadCsv(filename, headers, rows) {
-  const esc = (v) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const body = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
-  const blob = new Blob([body], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+/* Was CSV (downloadCsv); now Excel (gap batch 6: xlsx on the Collections MIS tables). */
+function downloadXlsx(filename, headers, rows) {
+  const name = filename;
+  downloadTables(name, [{
+    name: "Collections MIS", title: name.replace(/\.xlsx$/, ""), head: headers,
+    rows: rows.map((r) => r.map((v) => (v === null || v === undefined ? "" : v))),
+    xkinds: headers.map((h, i) => (i === 0 ? "" : /%/.test(h) ? "P" : rows.some((r) => typeof r[i] === "number") ? "N" : "")),
+  }], [["Downloaded", new Date().toLocaleString("en-IN")]]);
 }
 
 const bandCls = (v) => {
@@ -106,41 +104,24 @@ const chipBtn = (active) =>
 export default function RpmCollectionsMisPage() {
   const metaQ = useRpmCollMisMeta();
   const td = metaQ.data?.today_ist || todayIso();
-  const [defFrom, defTo] = monthBounds(td);
 
+  /* Shared bar (24-Dec round 2): dates and Lender come from the page-wide
+     filter (URL + localStorage). Here the dates are EMI DUE dates, so the To
+     date may run ahead of today. Channel is not applied (lender only). "As
+     of" stays a page control: it is a time-travel point, not a range. */
+  const rpmF = useRpmFilter("MTD");
   const [tab, setTab] = useState("overview");
-  const [dateFrom, setDateFrom] = useState(null);
-  const [dateTo, setDateTo] = useState(null);
   const [asof, setAsof] = useState(null);
-  const [lender, setLender] = useState("");
+  const tabRef = useRef(null);
 
-  const effFrom = dateFrom || metaQ.data?.default_from || defFrom;
-  const effTo = dateTo || metaQ.data?.default_to || defTo;
+  const effFrom = rpmF.range.from || metaQ.data?.min_due || "2025-12-08";
+  const effTo = rpmF.range.to || metaQ.data?.max_due || td;
   const effAsof = asof || metaQ.data?.today_ist || td;
-  const effLender = lender || undefined;
+  const effLender = rpmF.lender || undefined;
 
-  const setPreset = (key) => {
-    const base = metaQ.data?.today_ist || td;
-    const [y, m] = base.slice(0, 7).split("-").map(Number);
-    if (key === "this_month") {
-      const [f, t] = monthBounds(base);
-      setDateFrom(f);
-      setDateTo(t);
-    } else if (key === "last_month") {
-      const pm = new Date(y, m - 2, 1);
-      const pmIso = `${pm.getFullYear()}-${String(pm.getMonth() + 1).padStart(2, "0")}-01`;
-      const [f, t] = monthBounds(pmIso);
-      setDateFrom(f);
-      setDateTo(t);
-    } else if (key === "last_90") {
-      const d = new Date(`${base}T00:00:00`);
-      d.setDate(d.getDate() - 89);
-      setDateFrom(d.toISOString().slice(0, 10));
-      setDateTo(effAsof);
-    } else if (key === "all") {
-      setDateFrom(metaQ.data?.min_due || "2025-12-08");
-      setDateTo(metaQ.data?.max_due || base);
-    }
+  const fullMonth = () => {
+    const [f, t] = monthBounds(metaQ.data?.today_ist || td);
+    rpmF.setCustomRange(f, t);
   };
 
   return (
@@ -149,54 +130,53 @@ export default function RpmCollectionsMisPage() {
         <div>
           <h1 className="page-title">Collections MIS</h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Due-cohort performance, as-of time-travel recovery, DPD ageing, payment timing &amp; lender settlement ledger
+            Due-cohort performance, as-of time-travel recovery, DPD ageing, payment timing &amp; lender settlement ledger.
+            The dates are EMI due dates.
           </p>
         </div>
         <LiveBadge lastUpdated={metaQ.lastUpdated} onRefresh={metaQ.refetch} />
       </div>
 
-      {/* Shared Collections MIS Filter Bar */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs font-medium text-gray-500 flex items-center gap-1.5">
-            Due from
-            <input type="date" value={effFrom} onChange={(e) => setDateFrom(e.target.value)}
-              className="border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-gray-700" />
-          </label>
-          <label className="text-xs font-medium text-gray-500 flex items-center gap-1.5">
-            to
-            <input type="date" value={effTo} onChange={(e) => setDateTo(e.target.value)}
-              className="border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-gray-700" />
-          </label>
-          <label className="text-xs font-medium text-gray-500 flex items-center gap-1.5" title="Evaluate recovery & unpaid position as of this IST date">
-            As of
-            <input type="date" value={effAsof} onChange={(e) => setAsof(e.target.value)}
-              className="border border-primary-300 bg-primary-50/40 rounded-lg px-2.5 py-1 text-xs font-semibold text-primary-800" />
-          </label>
-          <select value={lender} onChange={(e) => setLender(e.target.value)}
-            className="border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-gray-700 bg-white">
-            <option value="">All lenders</option>
-            {(metaQ.data?.lenders || []).map((ln) => (
-              <option key={ln} value={ln}>{ln}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-          <button type="button" onClick={() => setPreset("this_month")} className={chipBtn(false)}>This month</button>
-          <button type="button" onClick={() => setPreset("last_month")} className={chipBtn(false)}>Last month</button>
-          <button type="button" onClick={() => setPreset("last_90")} className={chipBtn(false)}>Last 90d</button>
-          <button type="button" onClick={() => setPreset("all")} className={chipBtn(false)}>All time</button>
-        </div>
-      </div>
+      <RpmFilterBar
+        f={rpmF}
+        maxDate={null}
+        lenders={metaQ.data?.lenders}
+        support={{ channel: "Collections MIS: lender only (a due-cohort view of the loan book)" }}
+        endpoints={[
+          "/rpm/collections/mis/overview", "/rpm/collections/mis/dues", "/rpm/collections/mis/same-day",
+          "/rpm/collections/mis/progress", "/rpm/collections/mis/overdue", "/rpm/collections/mis/payments",
+          "/rpm/collections/mis/npa",
+        ]}
+        extra={
+          <>
+            <button type="button" onClick={fullMonth} className={chipBtn(false)}
+              title="This calendar month, including EMIs not yet due">
+              Full month
+            </button>
+            <label className="flex items-center gap-1.5 rounded-xl border border-primary-300 bg-primary-50/40 px-3 py-2 text-xs font-medium text-gray-600 shadow-sm"
+              title="Evaluate recovery & unpaid position as of this IST date">
+              As of
+              <input type="date" aria-label="As of date" value={effAsof} onChange={(e) => setAsof(e.target.value)}
+                className="bg-transparent text-xs font-semibold text-primary-800 focus:outline-none" />
+            </label>
+          </>
+        }
+      />
 
       {/* Tab strip */}
-      <div className="flex flex-wrap gap-1.5 bg-white/70 p-1.5 rounded-xl border border-gray-200">
+      <div className="flex flex-wrap items-center gap-1.5 bg-white/70 p-1.5 rounded-xl border border-gray-200">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)} className={chipBtn(tab === k)}>
             {label}
           </button>
         ))}
+        <div className="ml-auto">
+          <DownloadPageTables targetRef={tabRef} filename={`rpm_collections_mis_${tab}_${effFrom}_${effTo}.xlsx`}
+            meta={[["Due dates", `${effFrom} to ${effTo}`], ["As of", effAsof], ["Lender", effLender || "All lenders"]]} />
+        </div>
       </div>
+
+      <div ref={tabRef} className="space-y-5">
 
       {tab === "overview" && <MisOverviewTab d0={effFrom} d1={effTo} asof={effAsof} lender={effLender} />}
       {tab === "month" && <MisDuesTab kind="month" d0={effFrom} d1={effTo} asof={effAsof} lender={effLender} />}
@@ -206,6 +186,7 @@ export default function RpmCollectionsMisPage() {
       {tab === "overdue" && <MisOverdueTab d0={effFrom} d1={effTo} asof={effAsof} lender={effLender} />}
       {tab === "payments" && <MisPaymentsTab d0={effFrom} d1={effTo} asof={effAsof} lender={effLender} />}
       {tab === "npa" && <MisNpaLedgerTab asof={effAsof} lender={effLender} />}
+      </div>
     </div>
   );
 }
@@ -232,32 +213,50 @@ function MisOverviewTab({ d0, d1, asof, lender }) {
           value={fmtCompact(s.amt)}
           theme="blue"
           icon={IndianRupee}
-          sub={`${formatIndian(s.count)} loans (${d.from}–${d.to}) · Fresh ${fmtCompact(f.amt)} | Repeat ${fmtCompact(r.amt)}`}
+          subtitle={`${formatIndian(s.count)} loans (${d.from}–${d.to}) · Fresh ${fmtCompact(f.amt)} | Repeat ${fmtCompact(r.amt)}`}
         />
         <KPICard
           label="Collected vs EMI due"
           value={fmtCompact(s.paid_amt)}
           theme="green"
           icon={HandCoins}
-          sub={`${fmtPct(s.paid_pct)} · Fresh ${fmtPct(f.paid_pct)} | Repeat ${fmtPct(r.paid_pct)} · Cash ${fmtCompact(s.cash_collected)}`}
+          subtitle={`${fmtPct(s.paid_pct)} · Fresh ${fmtPct(f.paid_pct)} | Repeat ${fmtPct(r.paid_pct)} · Cash ${fmtCompact(s.cash_collected)}`}
         />
         <KPICard
           label="Unpaid EMI balance"
           value={fmtCompact(s.recv_amt)}
           theme="amber"
           icon={AlertTriangle}
-          sub={`${formatIndian(s.recv_count)} loans (${fmtPct(s.unpaid_pct)}) · Fresh ${fmtPct(f.unpaid_pct)} | Repeat ${fmtPct(r.unpaid_pct)}`}
+          subtitle={`${formatIndian(s.recv_count)} loans (${fmtPct(s.unpaid_pct)}) · Fresh ${fmtPct(f.unpaid_pct)} | Repeat ${fmtPct(r.unpaid_pct)}`}
         />
         <KPICard
           label="Upcoming dues remaining"
           value={up.has_upcoming ? fmtCompact(up.amt) : "₹0"}
           theme="teal"
           icon={CalendarClock}
-          sub={up.has_upcoming
+          subtitle={up.has_upcoming
             ? `${formatIndian(up.count)} loans (${up.from}–${up.to}) · ${fmtCompact(up.to_collect)} left (${fmtCompact(up.collected_early)} prepaid)`
             : "Selected window has ended by as-of date"}
         />
       </div>
+
+      {lenders.length > 0 && (
+        <ClassTable title="By lender" subtitle={`EMIs due ${d.from} to ${d.to}, as of ${d.asof}`}
+          columns={[
+            { key: "lender", label: "Lender", fmt: "text" },
+            { key: "count", label: "EMIs due", fmt: "int", group: "Due" },
+            { key: "amt", label: "EMI amount", fmt: "lakh", group: "Due" },
+            { key: "full_paid", label: "Fully paid", fmt: "int", pctOf: "count", pctLabel: "% paid", group: "Collected" },
+            { key: "paid_amt", label: "Collected", fmt: "lakh", pctOf: "amt", pctLabel: "% of due ₹", group: "Collected" },
+            { key: "partial", label: "Part paid", fmt: "int", group: "Collected" },
+            { key: "recv_count", label: "Unpaid", fmt: "int", group: "Unpaid" },
+            { key: "recv_amt", label: "Unpaid ₹", fmt: "lakh", pctOf: "amt", pctLabel: "% unpaid", group: "Unpaid" },
+            { key: "outstanding_amt", label: "Outstanding", fmt: "lakh", group: "Unpaid" },
+          ]}
+          rows={lenders} rowKey={(r) => r.lender}
+          chart={{ x: "lender", series: ["paid_amt", "recv_amt"], type: "bar", stacked: true }}
+          filename="rpm_collections_mis_by_lender.xlsx" />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2">
@@ -307,8 +306,8 @@ function MisOverviewTab({ d0, d1, asof, lender }) {
           </div>
           <button
             type="button"
-            onClick={() => downloadCsv(
-              `rpm_coll_overview_${d.from}_${d.to}.csv`,
+            onClick={() => downloadXlsx(
+              `rpm_coll_overview_${d.from}_${d.to}.xlsx`,
               ["Lender", "Segment", "Loans Due", "EMI Due", "Collected", "% Paid", "Cash (incl Charges)", "Unpaid Loans", "Unpaid Amt", "% Unpaid"],
               lenders.flatMap((l) => [
                 [l.lender, "All", l.count, l.amt, l.paid_amt, l.paid_pct, l.cash_collected, l.recv_count, l.recv_amt, l.unpaid_pct],
@@ -318,7 +317,7 @@ function MisOverviewTab({ d0, d1, asof, lender }) {
             )}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-gray-700"
           >
-            <Download className="w-3.5 h-3.5" /> CSV
+            <Download className="w-3.5 h-3.5" /> Excel
           </button>
         </div>
         <table className="w-full text-xs text-right border-collapse">
@@ -401,9 +400,28 @@ function MisDuesTab({ kind, d0, d1, asof, lender }) {
   const { rows = [], total = {} } = q.data || {};
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const chartData = kind === "month" ? rows : rows.slice(-31);
+  // Gap batch 6: the three largest unpaid days (or months), called out.
+  // Only dues already reached by the as-of date (later EMIs are unpaid because not due yet).
+  const largest = [...rows].filter((r) => Number(r.recv_amt) > 0 && (!asof || String(r.key) <= asof))
+    .sort((a, b) => Number(b.recv_amt) - Number(a.recv_amt)).slice(0, 3);
 
   return (
     <div className="space-y-6">
+      {largest.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="largest-unpaid">
+          {largest.map((r, i) => (
+            <div key={r.key} className="rounded-2xl border border-red-100 bg-red-50/60 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700">
+                Largest unpaid {kind === "month" ? "month" : "day"} #{i + 1}
+              </p>
+              <p className="mt-0.5 text-lg font-bold text-gray-900">{r.key}</p>
+              <p className="text-xs text-gray-600">
+                {formatCurrency(r.recv_amt)} unpaid · {formatIndian(r.recv_count)} loans · {fmtPct(r.unpaid_pct)} of due
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <ChartCard title={`${kind === "month" ? "Monthly" : "Daily"} collected vs unpaid`} subtitle="Scheduled EMI breakdown">
           <ResponsiveContainer width="100%" height={260}>
@@ -441,14 +459,14 @@ function MisDuesTab({ kind, d0, d1, asof, lender }) {
             </label>
             <button
               type="button"
-              onClick={() => downloadCsv(
-                `rpm_dues_${kind}_${d0}_${d1}.csv`,
+              onClick={() => downloadXlsx(
+                `rpm_dues_${kind}_${d0}_${d1}.xlsx`,
                 ["Period", "Loans Due", "EMI Due (₹L)", "Full Paid", "Collected (₹L)", "% Paid", "Unpaid Loans", "Unpaid (₹L)", "% Unpaid", "% Unpaid Yday", "Change pp", "Recovered Since Yday"],
                 rows.map((r) => [r.key, r.count, (r.amt / 1e5).toFixed(2), r.full_paid, (r.paid_amt / 1e5).toFixed(2), r.paid_pct, r.recv_count, (r.recv_amt / 1e5).toFixed(2), r.unpaid_pct, r.yday_unpaid_pct, r.change_pp, r.recovered_since_yday]),
               )}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-gray-700"
             >
-              <Download className="w-3.5 h-3.5" /> CSV
+              <Download className="w-3.5 h-3.5" /> Excel
             </button>
           </div>
         </div>
@@ -633,14 +651,14 @@ function MisSameDayTab({ asof, lender }) {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KPICard label={`${d.cur_month} EMI due (Days 1–${d.day_num})`} value={fmtCompact(ct.amt)} theme="blue" icon={IndianRupee}
-              sub={`${formatIndian(ct.count)} EMIs · ${d.compare_month}: ${fmtCompact(pt.amt)} (${formatIndian(pt.count)})`} />
+              subtitle={`${formatIndian(ct.count)} EMIs · ${d.compare_month}: ${fmtCompact(pt.amt)} (${formatIndian(pt.count)})`} />
             <KPICard label="Collected MTD" value={fmtCompact(ct.paid_amt)} theme="green" icon={HandCoins}
-              sub={`${fmtPct(ct.paid_amt && ct.amt ? 100 * ct.paid_amt / ct.amt : null)} · ${d.compare_month}: ${fmtCompact(pt.paid_amt)}`} />
+              subtitle={`${fmtPct(ct.paid_amt && ct.amt ? 100 * ct.paid_amt / ct.amt : null)} · ${d.compare_month}: ${fmtCompact(pt.paid_amt)}`} />
             <KPICard label="Unpaid MTD" value={fmtCompact(ct.recv_amt)} theme="amber" icon={AlertTriangle}
-              sub={`${fmtPct(ct.unpaid_pct)} unpaid · ${d.compare_month}: ${fmtCompact(pt.recv_amt)} (${fmtPct(pt.unpaid_pct)})`} />
+              subtitle={`${fmtPct(ct.unpaid_pct)} unpaid · ${d.compare_month}: ${fmtCompact(pt.recv_amt)} (${fmtPct(pt.unpaid_pct)})`} />
             <KPICard label={`% unpaid vs ${d.compare_month}`} value={fmtPp(dod.change_pp)}
               theme={dod.change_pp != null && dod.change_pp > 0 ? "red" : "green"} icon={GitCompare}
-              sub={dod.change_pp != null ? (dod.change_pp <= 0 ? "Better than compared month" : "Higher unpaid than compared month") : "—"} />
+              subtitle={dod.change_pp != null ? (dod.change_pp <= 0 ? "Better than compared month" : "Higher unpaid than compared month") : "—"} />
           </div>
 
           <ChartCard title={`% unpaid by day of month · ${d.cur_month} vs ${d.compare_month}`} subtitle={`Measured identically on day ${d.day_num} of each month`}>
@@ -851,11 +869,11 @@ function MisOverdueTab({ d0, d1, asof, lender }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KPICard label="Unpaid EMI balance" value={fmtCompact(tot.recv_amt)} theme="amber" icon={AlertTriangle}
-          sub={`${formatIndian(tot.recv_count)} EMIs not fully paid as of ${d.asof}`} />
+          subtitle={`${formatIndian(tot.recv_count)} EMIs not fully paid as of ${d.asof}`} />
         <KPICard label="Current outstanding (incl. charges)" value={fmtCompact(tot.outstanding_amt)} theme="blue" icon={IndianRupee}
-          sub={`Includes ${fmtCompact(tot.charges_amt)} accrued penal / bounce charges`} />
+          subtitle={`Includes ${fmtCompact(tot.charges_amt)} accrued penal / bounce charges`} />
         <KPICard label="75+ DPD unpaid balance" value={fmtCompact(npa.recv_amt)} theme="red" icon={AlertOctagon}
-          sub={`${formatIndian(npa.recv_count)} loans · ${fmtPct(npa.share_pct)} of unpaid balance`} />
+          subtitle={`${formatIndian(npa.recv_count)} loans · ${fmtPct(npa.share_pct)} of unpaid balance`} />
       </div>
 
       <ChartCard title={`Overdue DPD ageing as of ${d.asof}`} subtitle="Days past due = as-of date minus EMI due date">
@@ -942,14 +960,28 @@ function MisPaymentsTab({ d0, d1, asof, lender }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Collected (EMI)" value={fmtCompact(tot.paid)} theme="green" icon={HandCoins}
-          sub={`${fmtPct(tot.amt ? 100 * tot.paid / tot.amt : null)} of ${fmtCompact(tot.amt)} due`} />
+          subtitle={`${fmtPct(tot.amt ? 100 * tot.paid / tot.amt : null)} of ${fmtCompact(tot.amt)} due`} />
         <KPICard label="Paid by due date" value={fmtCompact(tot.early)} theme="teal" icon={CalendarCheck}
-          sub={`${fmtPct(tot.paid ? 100 * tot.early / tot.paid : null)} of collected (before / on due date)`} />
+          subtitle={`${fmtPct(tot.paid ? 100 * tot.early / tot.paid : null)} of collected (before / on due date)`} />
         <KPICard label="Paid late" value={fmtCompact(Math.max(0, tot.paid - tot.early))} theme="amber" icon={CalendarDays}
-          sub={`${fmtPct(tot.paid ? 100 * Math.max(0, tot.paid - tot.early) / tot.paid : null)} after due date`} />
+          subtitle={`${fmtPct(tot.paid ? 100 * Math.max(0, tot.paid - tot.early) / tot.paid : null)} after due date`} />
         <KPICard label="Mandate authorised" value={fmtPct(tot.due ? 100 * tot.ok / tot.due : null)} theme="blue" icon={ShieldCheck}
-          sub={`${formatIndian(tot.ok)} of ${formatIndian(tot.due)} due loans`} />
+          subtitle={`${formatIndian(tot.ok)} of ${formatIndian(tot.due)} due loans`} />
       </div>
+
+      {timing_keys.length > 0 && rows.length > 0 && (
+        <ClassTable title="Collection timing (₹ collected)" subtitle="When the collected EMI amount was paid, by due period"
+          columns={[
+            { key: "key", label: "Period", fmt: "text" },
+            { key: "paid_amt", label: "Collected", fmt: "lakh" },
+            ...timing_keys.map((k) => ({ key: `t:${k}`, label: k, fmt: "lakh", group: "Paid", share: false })),
+          ]}
+          rows={rows.map((r) => ({ key: r.key, paid_amt: r.paid_amt,
+            ...Object.fromEntries(timing_keys.map((k) => [`t:${k}`, r.timing?.[k] || 0])) }))}
+          rowKey={(r) => r.key}
+          chart={{ x: "key", series: timing_keys.map((k) => `t:${k}`), type: "bar", stacked: true }}
+          filename="rpm_collections_mis_timing.xlsx" />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <ChartCard title="Collection timing share (% of collected)" subtitle="Before / on due date vs DPD recovery timing">

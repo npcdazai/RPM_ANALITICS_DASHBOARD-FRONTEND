@@ -1,3 +1,7 @@
+import { Fragment } from "react";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
+import { Loader2 } from "lucide-react";
 import { ArrowDownRight, ArrowUpRight, Minus, Activity, IndianRupee, Banknote, Wallet, Percent, TrendingUp, Building2, Megaphone, UserPlus } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -26,17 +30,51 @@ const fmtCompactOrVal = (v, fmt) => {
   return formatIndian(Math.round(Number(v)));
 };
 
+/* The ledger arrives flat. These are the sections it naturally falls into,
+   in funnel order, keyed on rpm_performance._PERIOD_KPI_SPEC. A key that is
+   not listed is not dropped -- it lands in the trailing group, so a metric
+   added to the backend still appears without a change here. */
+const KPI_GROUPS = [
+  { title: "Acquisition", keys: ["started", "avg_started_day"] },
+  { title: "Assessment fees", keys: ["af_paid", "af_amount", "avg_af"] },
+  { title: "KYC", keys: ["kyc_started", "kyc_approved", "kyc_rejected"] },
+  { title: "Loan applications", keys: ["applications", "approved", "rejected", "approval_pct"] },
+  { title: "Disbursals", keys: ["disbursed", "gross_amount", "net_amount", "avg_ticket",
+                                "fresh_disb", "repeat_disb", "ats_fresh", "ats_repeat"] },
+  { title: "Conversion", keys: ["af_to_disb_pct", "started_to_disb_pct"] },
+  { title: "Collections", keys: ["emis_paid", "collected", "on_time_pct"] },
+];
+
+function groupLedger(ledger = []) {
+  const byKey = new Map(ledger.filter((r) => r.key).map((r) => [r.key, r]));
+  const used = new Set();
+  const out = [];
+  for (const g of KPI_GROUPS) {
+    const rows = g.keys.map((k) => byKey.get(k)).filter(Boolean);
+    rows.forEach((r) => used.add(r));
+    if (rows.length) out.push({ title: g.title, rows });
+  }
+  const rest = ledger.filter((r) => !used.has(r));
+  if (rest.length) out.push({ title: "Cohort follow-up", rows: rest });
+  return out;
+}
+
 function DeltaPill({ cur, prev, fmt = "int", lowerBetter = false }) {
   if (cur == null || prev == null) return null;
   const diff = Number(cur) - Number(prev);
   const flat = Math.abs(diff) < 1e-6;
-  const pct = fmt === "pct" ? diff : (prev > 0 ? (diff / prev) * 100 : null);
+  /* Relative move against the prior value. For a rate this is a ratio of two
+     rates, which is NOT the same as the point difference: 66.75% -> 86.28% is
+     +19.53 pp and +29.3%. Both are shown, points first, because the points are
+     the move and the ratio is how big that move was for this metric. */
+  const rel = prev > 0 ? (diff / prev) * 100 : null;
   const good = !flat && (lowerBetter ? diff < 0 : diff > 0);
   const bad = !flat && (lowerBetter ? diff > 0 : diff < 0);
   const Arrow = flat ? Minus : (diff > 0 ? ArrowUpRight : ArrowDownRight);
+  const sign = (n) => (n > 0 ? "+" : "");
   const label = fmt === "pct"
-    ? `${diff > 0 ? "+" : ""}${diff.toFixed(2)} pp`
-    : (pct != null ? `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%` : `${diff > 0 ? "+" : ""}${formatIndian(diff)}`);
+    ? `${sign(diff)}${diff.toFixed(2)} pp${rel != null ? ` · ${sign(rel)}${rel.toFixed(1)}%` : ""}`
+    : (rel != null ? `${sign(rel)}${rel.toFixed(1)}%` : `${sign(diff)}${formatIndian(diff)}`);
 
   return (
     <span className={`mt-2 inline-flex items-center gap-1 text-xs font-semibold rounded-lg px-2 py-0.5 ${
@@ -88,9 +126,9 @@ export default function RpmPeriodView({
   question,
   query,
   controls,
+  rpmF,
+  endpoints = [],
   lender,
-  setLender,
-  lenders = [],
   completeOnly,
   setCompleteOnly,
   historyTitle = "History",
@@ -98,6 +136,8 @@ export default function RpmPeriodView({
   if (query.isPending && !query.data) return <LoadingSpinner />;
   if (query.isError && !query.data)
     return <ErrorState error={query.error} onRetry={query.refetch} />;
+
+  const busy = query.isFetching && Boolean(query.data);
 
   const d = query.data || {};
   const k = d.kpis || {};
@@ -120,14 +160,8 @@ export default function RpmPeriodView({
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          value={lender}
-          onChange={(e) => setLender(e.target.value)}
-          className="border border-gray-200 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-700"
-        >
-          <option value="">All lenders</option>
-          {lenders.map((l) => <option key={l} value={l}>{l}</option>)}
-        </select>
+        {/* The shared Lender / Channel filter (dates: this page picks its own period). */}
+        <RpmFilterBar f={rpmF} dates={false} endpoints={endpoints} />
         {controls}
         <label className={`${boxCls} cursor-pointer select-none`}>
           <input
@@ -138,7 +172,25 @@ export default function RpmPeriodView({
           />
           <span className="text-xs font-semibold text-gray-700">Complete days only</span>
         </label>
+        {busy && (
+          <span
+            role="status"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Updating…
+          </span>
+        )}
       </div>
+
+      {/* Everything below is the previous answer until the new one lands;
+          dimmed and inert so a stale number is never mistaken for the
+          filtered one. */}
+      <div
+        aria-busy={busy}
+        className={busy ? "opacity-50 pointer-events-none transition-opacity" : "transition-opacity"}
+      >
+      <div className="space-y-6">
 
       {/* Comparison strip */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
@@ -267,154 +319,177 @@ export default function RpmPeriodView({
 
       {/* Full KPI Comparison Ledger */}
       <SectionHeader icon={Activity} title="KPI Comparison" />
-      <ChartCard title={`${rng.current} vs ${rng.prior}`} subtitle={rng.label}>
+      <ChartCard
+        title={`${rng.current} vs ${rng.prior}`}
+        subtitle={`${rng.label} · each value is shown as a percentage of the other period; rate metrics change in percentage points`}
+      >
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Metric</th>
-                <th className="py-2 pr-4 font-medium text-right">Current</th>
-                <th className="py-2 pr-4 font-medium text-right">Comparison</th>
-                <th className="py-2 pr-4 font-medium text-right">Change</th>
-                <th className="py-2 pr-4 font-medium text-right">Change %</th>
-                <th className="py-2 pr-4 font-medium">Notes</th>
+          <table className="w-full text-sm tabular-nums">
+            <thead className="sticky top-0 z-10 bg-white">
+              <tr className="border-b-2 border-gray-200 text-gray-500">
+                <th className="py-2.5 pr-4 text-left font-semibold">Metric</th>
+                <th className="py-2.5 pr-8 text-right font-semibold">Current</th>
+                <th className="py-2.5 pr-8 text-right font-semibold">Comparison</th>
+                <th className="py-2.5 pr-4 text-right font-semibold">Change</th>
+                <th className="py-2.5 text-left font-semibold">Notes</th>
               </tr>
             </thead>
             <tbody>
-              {ledger.map((row) => {
-                const cls = row.better === true
-                  ? "text-green-700 font-semibold"
-                  : row.better === false
-                    ? "text-red-700 font-semibold"
-                    : "text-gray-600";
-                const absText = row.abs == null
-                  ? "—"
-                  : (row.abs > 0 ? "+" : "") + (row.fmt === "pct" ? `${row.abs.toFixed(2)} pp` : fmtVal(row.abs, row.fmt));
-                const relText = row.rel == null ? "—" : `${row.rel > 0 ? "+" : ""}${row.rel.toFixed(1)}%`;
-                return (
-                  <tr key={row.metric} className="border-b border-gray-100">
-                    <td className="py-2 pr-4 font-medium text-gray-800">{row.metric}</td>
-                    <td className="py-2 pr-4 text-right font-semibold">{fmtVal(row.cur, row.fmt)}</td>
-                    <td className="py-2 pr-4 text-right text-gray-600">{fmtVal(row.prev, row.fmt)}</td>
-                    <td className={`py-2 pr-4 text-right ${cls}`}>{absText}</td>
-                    <td className={`py-2 pr-4 text-right ${cls}`}>{relText}</td>
-                    <td className="py-2 pr-4 text-xs text-gray-400">{row.note || ""}</td>
+              {groupLedger(ledger).map((group) => (
+                <Fragment key={group.title}>
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+                    >
+                      {group.title}
+                    </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+                  {group.rows.map((row) => {
+                    const up = row.abs != null && row.abs > 0;
+                    const flat = row.abs == null || row.abs === 0;
+                    /* Arrow carries the DIRECTION, colour carries whether that
+                       direction is good news -- a fall in rejections is green
+                       and still points down. Colour alone would say neither to
+                       a reader who cannot separate red from green. */
+                    const Arrow = flat ? Minus : up ? ArrowUpRight : ArrowDownRight;
+                    const tone = row.better === true
+                      ? "bg-green-50 text-green-700"
+                      : row.better === false
+                        ? "bg-red-50 text-red-700"
+                        : "bg-gray-100 text-gray-500";
+                    const absText = row.abs == null
+                      ? "—"
+                      : (row.abs > 0 ? "+" : "")
+                        + (row.fmt === "pct" ? `${row.abs.toFixed(2)} pp` : fmtVal(row.abs, row.fmt));
+                    const relText = row.rel == null
+                      ? null
+                      : `${row.rel > 0 ? "+" : ""}${row.rel.toFixed(1)}%`;
+                    /* Each value as a percentage of the other. Division
+                       by zero yields no percentage rather than an infinite
+                       one -- "up from nothing" is not a ratio. */
+                    const ratio = (a, b) =>
+                      a == null || b == null || Number(b) === 0
+                        ? null
+                        : (Number(a) / Number(b)) * 100;
+                    const curIdx = ratio(row.cur, row.prev);
+                    const prevIdx = ratio(row.prev, row.cur);
+                    /* A decimal is worth having at 111.5%, not at 3,265% --
+                       and the wide ones only appear where a metric collapsed,
+                       which is exactly when the reader wants the magnitude,
+                       not the precision. */
+                    const fmtIdx = (v) =>
+                      v == null
+                        ? ""
+                        : v >= 1000
+                          ? `${Math.round(v).toLocaleString("en-IN")}%`
+                          : `${v.toFixed(1)}%`;
 
-      {/* History Ledger */}
-      <ChartCard title="History ledger (event dates)" subtitle="Reverse chronological order">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-3 font-medium">Period</th>
-                <th className="py-2 pr-3 font-medium text-right">Started</th>
-                <th className="py-2 pr-3 font-medium text-right">AF Paid</th>
-                <th className="py-2 pr-3 font-medium text-right">AF ₹</th>
-                <th className="py-2 pr-3 font-medium text-right">Disbursed</th>
-                <th className="py-2 pr-3 font-medium text-right">Disbursed ₹</th>
-                <th className="py-2 pr-3 font-medium text-right">ATS ₹</th>
-                <th className="py-2 pr-3 font-medium text-right">AF→Disb %</th>
-                <th className="py-2 pr-3 font-medium text-right">Collected ₹</th>
-                <th className="py-2 pr-3 font-medium text-right">On time %</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...history].reverse().map((r) => (
-                <tr key={r.period} className="border-b border-gray-100">
-                  <td className="py-2 pr-3 font-medium whitespace-nowrap">{r.period}</td>
-                  <td className="py-2 pr-3 text-right">{formatIndian(r.started)}</td>
-                  <td className="py-2 pr-3 text-right">{formatIndian(r.af_paid)}</td>
-                  <td className="py-2 pr-3 text-right">{fmtCompact(r.af_amount)}</td>
-                  <td className="py-2 pr-3 text-right font-semibold">{formatIndian(r.disbursed)}</td>
-                  <td className="py-2 pr-3 text-right">{fmtCompact(r.gross_amount)}</td>
-                  <td className="py-2 pr-3 text-right">{r.avg_ticket ? formatCurrency(r.avg_ticket) : "—"}</td>
-                  <td className="py-2 pr-3 text-right">{r.af_to_disb_pct != null ? `${r.af_to_disb_pct}%` : "—"}</td>
-                  <td className="py-2 pr-3 text-right">{fmtCompact(r.collected)}</td>
-                  <td className="py-2 pr-3 text-right">{r.on_time_pct != null ? `${r.on_time_pct}%` : "—"}</td>
-                </tr>
+                    return (
+                      <tr
+                        key={row.metric}
+                        className="border-b border-gray-100 transition-colors hover:bg-gray-50/70"
+                      >
+                        <td className="py-2.5 pr-4 font-medium text-gray-800">{row.metric}</td>
+
+                        {/* Number and its index share a baseline, and the index
+                            sits in a fixed-width slot so the column scans. */}
+                        <td className="py-2.5 pr-8 text-right">
+                          <span className="inline-flex items-baseline justify-end gap-2.5">
+                            <span className="font-semibold text-gray-900">
+                              {fmtVal(row.cur, row.fmt)}
+                            </span>
+                            <span className="w-16 text-right text-xs text-gray-400">
+                              {fmtIdx(curIdx)}
+                            </span>
+                          </span>
+                        </td>
+
+                        {/* The mirror of Current's index: this period as a
+                            share of the current one. Same fixed-width slot, so
+                            the two columns stay parallel. */}
+                        <td className="py-2.5 pr-8 text-right">
+                          <span className="inline-flex items-baseline justify-end gap-2.5">
+                            <span className="text-gray-500">{fmtVal(row.prev, row.fmt)}</span>
+                            <span className="w-16 text-right text-xs text-gray-400">
+                              {fmtIdx(prevIdx)}
+                            </span>
+                          </span>
+                        </td>
+
+                        <td className="py-2.5 pr-4 text-right">
+                          <span
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${tone}`}
+                          >
+                            <Arrow className="h-3 w-3 shrink-0" />
+                            <span>{absText}</span>
+                            {relText && <span className="font-normal opacity-70">{relText}</span>}
+                          </span>
+                        </td>
+
+                        <td className="py-2.5 text-xs text-gray-400">{row.note || ""}</td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
               ))}
             </tbody>
           </table>
         </div>
       </ChartCard>
 
+      {/* History Ledger */}
+      <ClassTable title="History ledger (event dates)" subtitle="Reverse chronological order"
+        columns={[
+          { key: "period", label: "Period", fmt: "text" },
+          { key: "started", label: "Started", fmt: "int" },
+          { key: "af_paid", label: "AF Paid", fmt: "int" },
+          { key: "af_amount", label: "AF ₹", fmt: "lakh" },
+          { key: "disbursed", label: "Disbursed", fmt: "int" },
+          { key: "gross_amount", label: "Disbursed ₹", fmt: "lakh" },
+          { key: "avg_ticket", label: "ATS ₹", fmt: "amt", total: (_r, t) => (t.disbursed ? t.gross_amount / t.disbursed : null) },
+          { key: "af_to_disb_pct", label: "AF→Disb %", fmt: "pct", total: "none" },
+          { key: "collected", label: "Collected ₹", fmt: "lakh" },
+          { key: "on_time_pct", label: "On time %", fmt: "pct", total: "none" },
+        ]}
+        rows={[...history].reverse()} rowKey={(r) => r.period}
+        chart={{ x: "period", series: ["started", "af_paid", "disbursed"], type: "line" }} />
+
       {/* By Lender & By Source */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <ChartCard title="By lender" subtitle="Not affected by the lender filter — comparison across lenders">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-3 font-medium">Lender</th>
-                  <th className="py-2 pr-3 font-medium text-right">AF Paid</th>
-                  <th className="py-2 pr-3 font-medium text-right">Prior</th>
-                  <th className="py-2 pr-3 font-medium text-right">Disbursed</th>
-                  <th className="py-2 pr-3 font-medium text-right">Prior</th>
-                  <th className="py-2 pr-3 font-medium text-right">Gross ₹</th>
-                  <th className="py-2 pr-3 font-medium text-right">ATS ₹</th>
-                  <th className="py-2 pr-3 font-medium text-right">AF→Disb %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byLender.map((r) => (
-                  <tr key={r.lender} className={`border-b border-gray-100 ${r.is_total ? "bg-primary-50/50 font-semibold" : ""}`}>
-                    <td className="py-2 pr-3">{r.lender === "Overall" ? "Overall" : r.lender.split(" ")[0]}</td>
-                    <td className="py-2 pr-3 text-right">{formatIndian(r.af_paid)}</td>
-                    <td className="py-2 pr-3 text-right text-gray-400">{formatIndian(r.af_prev)}</td>
-                    <td className="py-2 pr-3 text-right font-semibold">{formatIndian(r.disbursed)}</td>
-                    <td className="py-2 pr-3 text-right text-gray-400">{formatIndian(r.disb_prev)}</td>
-                    <td className="py-2 pr-3 text-right">{fmtCompact(r.gross_amount)}</td>
-                    <td className="py-2 pr-3 text-right">{r.ats ? formatCurrency(r.ats) : "—"}</td>
-                    <td className="py-2 pr-3 text-right">{r.af_to_disb != null ? `${r.af_to_disb}%` : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="By lender" subtitle="Not affected by the lender filter — comparison across lenders · Overall row from the server"
+          totalRow={false}
+          columns={[
+            { key: "lender", label: "Lender", fmt: "text", render: (r) => (r.lender === "Overall" ? <strong>Overall</strong> : r.lender.split(" ")[0]) },
+            { key: "af_paid", label: "AF Paid", fmt: "int", group: "AF paid" },
+            { key: "af_prev", label: "Prior", fmt: "int", group: "AF paid" },
+            ...(byLender.some((r) => "applications" in r) ? [
+              { key: "applications", label: "Applications", fmt: "int", group: "Applications" },
+              { key: "apps_prev", label: "Prior", fmt: "int", group: "Applications" },
+            ] : []),
+            { key: "disbursed", label: "Disbursed", fmt: "int", group: "Disbursed" },
+            { key: "disb_prev", label: "Prior", fmt: "int", group: "Disbursed" },
+            { key: "gross_amount", label: "Gross ₹", fmt: "lakh", group: "Gross" },
+            ...(byLender.some((r) => "gross_prev" in r) ? [{ key: "gross_prev", label: "Prior", fmt: "lakh", group: "Gross" }] : []),
+            { key: "ats", label: "ATS ₹", fmt: "amt", group: "ATS" },
+            ...(byLender.some((r) => "ats_prev" in r) ? [{ key: "ats_prev", label: "Prior", fmt: "amt", group: "ATS" }] : []),
+            { key: "af_to_disb", label: "AF→Disb %", fmt: "pct", group: "AF → disbursal" },
+            ...(byLender.some((r) => "af_to_disb_prev" in r)
+              ? [{ key: "af_to_disb_prev", label: "Prior", fmt: "pct", group: "AF → disbursal" }] : []),
+          ]}
+          rows={byLender} rowKey={(r) => r.lender} />
 
-        <ChartCard title="By UTM source (top 15)" subtitle="Attributed on workflow arrival via application_id">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-3 font-medium">Source</th>
-                  <th className="py-2 pr-3 font-medium text-right">Users</th>
-                  <th className="py-2 pr-3 font-medium text-right">Prior</th>
-                  <th className="py-2 pr-3 font-medium text-right">Apps</th>
-                  <th className="py-2 pr-3 font-medium text-right">Disbursed</th>
-                  <th className="py-2 pr-3 font-medium text-right">Prior</th>
-                  <th className="py-2 pr-3 font-medium text-right">Gross ₹</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bySource.map((r) => (
-                  <tr key={r.source} className="border-b border-gray-100">
-                    <td className="py-2 pr-3 max-w-[160px] truncate" title={r.source}>{r.source}</td>
-                    <td className="py-2 pr-3 text-right">{formatIndian(r.users)}</td>
-                    <td className="py-2 pr-3 text-right text-gray-400">{formatIndian(r.users_prev)}</td>
-                    <td className="py-2 pr-3 text-right">{formatIndian(r.applications)}</td>
-                    <td className="py-2 pr-3 text-right font-semibold">{formatIndian(r.disbursed)}</td>
-                    <td className="py-2 pr-3 text-right text-gray-400">{formatIndian(r.disb_prev)}</td>
-                    <td className="py-2 pr-3 text-right">{fmtCompact(r.gross_amount)}</td>
-                  </tr>
-                ))}
-                {!bySource.length && (
-                  <tr>
-                    <td colSpan={7} className="py-3 text-gray-500">No UTM source data in this window.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="By UTM source (top 15)" subtitle="Attributed on workflow arrival via application_id · Total = the 15 shown"
+          columns={[
+            { key: "source", label: "Source", fmt: "text" },
+            { key: "users", label: "Users", fmt: "int", group: "Users" },
+            { key: "users_prev", label: "Prior", fmt: "int", group: "Users" },
+            { key: "applications", label: "Apps", fmt: "int", group: "Loans" },
+            { key: "disbursed", label: "Disbursed", fmt: "int", group: "Loans" },
+            { key: "disb_prev", label: "Prior", fmt: "int", group: "Loans" },
+            { key: "gross_amount", label: "Gross ₹", fmt: "lakh", group: "Loans" },
+          ]}
+          rows={bySource} rowKey={(r) => r.source} empty="No UTM source data in this window." />
       </div>
 
       <ChartCard title="How this is counted" subtitle="">
@@ -426,6 +501,8 @@ export default function RpmPeriodView({
           With <strong>Complete days only</strong> enabled, periods stop at the latest fully settled day so a partial today never distorts comparisons.
         </p>
       </ChartCard>
+      </div>
+      </div>
     </div>
   );
 }

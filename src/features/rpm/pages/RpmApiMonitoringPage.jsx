@@ -12,9 +12,10 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmFilters, useRpmApiMonitoring } from "@/features/rpm/api";
+import { useRpmApiMonitoring } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import { CallFailuresTable } from "@/features/rpm/components/InsightTables";
 
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
@@ -26,9 +27,9 @@ const STATUS_BADGE = {
 };
 
 export default function RpmApiMonitoringPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("Last 7 days");
-  const filtersQ = useRpmFilters();
-  const q = useRpmApiMonitoring(filter);
+  const rpmF = useRpmFilter("Last 7 days");
+  const { filter } = rpmF;
+  const q = useRpmApiMonitoring({ date_from: filter.dateFrom || undefined, date_to: filter.dateTo || undefined, lender: filter.lender || undefined });
 
   if (q.isPending) return <LoadingSpinner />;
   if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={q.refetch} />;
@@ -52,24 +53,20 @@ export default function RpmApiMonitoringPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar reset={reset}
-        range={range}
-        setRange={setRange}
-        lender={lender}
-        setLender={setLender}
-        lenders={filtersQ.data?.lenders || []}
-      />
+      {/* No Channel Partner control: integration health is per lender API, not per partner. */}
+      <RpmFilterBar f={rpmF}
+        endpoints={["/rpm/ops/api"]} />
 
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Lender APIs monitored" value={k.apis_monitored ?? 0} theme="blue" icon={Activity}
-          sub={`${k.lenders_count ?? 0} lenders · ${k.ok_count ?? 0} OK`} />
+          subtitle={`${k.lenders_count ?? 0} lenders · ${k.ok_count ?? 0} OK`} />
         <KPICard label="Down APIs" value={k.down_count ?? 0} theme={(k.down_count || 0) > 0 ? "red" : "green"} icon={AlertOctagon}
           sub="No recent success & failing now" />
         <KPICard label="Degraded APIs" value={k.degraded_count ?? 0} theme={(k.degraded_count || 0) > 0 ? "amber" : "green"} icon={AlertTriangle}
-          sub=">15pp below 7d baseline or >5% 5xx" />
+          sub="Under 80% success, 15 points below normal, or over 5% server errors" />
         <KPICard label="Calls in period" value={formatIndian(k.total_calls)} theme="green" icon={PhoneCall}
-          sub={`${fmtPct(k.success_rate_pct)} success · 4xx: ${formatIndian(k.e4_total)} · 5xx: ${formatIndian(k.e5_total)}`} />
+          subtitle={`${fmtPct(k.success_rate_pct)} success · 4xx: ${formatIndian(k.e4_total)} · 5xx: ${formatIndian(k.e5_total)}`} />
       </div>
 
       {/* Daily Trend */}
@@ -132,6 +129,8 @@ export default function RpmApiMonitoringPage() {
           </tbody>
         </table>
       </div>
+
+      <CallFailuresTable lender={filter.lender} />
 
       {/* Third-Party & Gateway Signals */}
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm overflow-x-auto">

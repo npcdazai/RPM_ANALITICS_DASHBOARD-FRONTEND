@@ -12,6 +12,7 @@ import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
 import { notifyError } from "@/lib/notify";
 import KPICard from "@/components/common/KPICard";
+import ClassTable from "@/features/rpm/components/ClassTable";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -20,7 +21,7 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmCollAlloc, downloadRpmAllocTemplate,
+  useRpmCollAlloc, downloadRpmAllocTemplate,
   downloadRpmAllocUnmapped, uploadRpmAllocFile, assignRpmAllocSingle,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
@@ -34,8 +35,8 @@ export default function RpmAllocPage() {
   const qc = useQueryClient();
   const fileRef = useRef(null);
 
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filtersQ = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const [grain, setGrain] = useState("monthly");
   const [busy, setBusy] = useState(false);
 
@@ -123,13 +124,9 @@ export default function RpmAllocPage() {
       </div>
 
       <div className="space-y-2.5">
-        <RpmFilterBar reset={reset}
-          range={range}
-          setRange={setRange}
-          lender={lender}
-          setLender={setLender}
-          lenders={filtersQ.data?.lenders || []}
-        />
+        {/* No Channel Partner control: allocation joins local tables that carry no partner. */}
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/collections/alloc"]} />
         <div className="bg-white border border-gray-200 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center gap-3 text-xs">
           <button
             type="button"
@@ -183,14 +180,14 @@ export default function RpmAllocPage() {
           value={formatIndian(k.open_cases)}
           theme="blue"
           icon={Briefcase}
-          sub={`${formatIndian(k.overdue_cases)} overdue · ${fmtCompact(k.open_outstanding)} outstanding`}
+          subtitle={`${formatIndian(k.overdue_cases)} overdue · ${fmtCompact(k.open_outstanding)} outstanding`}
         />
         <KPICard
           label="Active allocations"
           value={formatIndian(k.allocated_active_cases)}
           theme="green"
           icon={UserCheck}
-          sub={`Internal ${formatIndian(k.internal_cases)} · Agency ${formatIndian(k.agency_cases)}`}
+          subtitle={`Internal ${formatIndian(k.internal_cases)} · Agency ${formatIndian(k.agency_cases)}`}
         />
         <KPICard
           label="Unallocated open cases"
@@ -204,7 +201,7 @@ export default function RpmAllocPage() {
           value={fmtCompact(k.allocated_recovered_amt)}
           theme="teal"
           icon={HandCoins}
-          sub={`Recovery rate ${fmtPct(k.recovery_rate_pct)} across ${formatIndian(k.total_allocations_logged)} logged assignments`}
+          subtitle={`Recovery rate ${fmtPct(k.recovery_rate_pct)} across ${formatIndian(k.total_allocations_logged)} logged assignments`}
         />
         <KPICard
           label="Median resolution TAT"
@@ -294,6 +291,23 @@ export default function RpmAllocPage() {
           </ResponsiveContainer>
         </ChartCard>
       </div>
+
+      {/* Gap batch 6: internal vs agency as a table, with resolution % and
+          collected % of allocated (Total row = ratios of the sums). */}
+      <ClassTable title="Internal vs agency"
+        subtitle="Allocated cases: resolved (closed) share, and collected against the EMI due at allocation"
+        columns={[
+          { key: "team", label: "Team", fmt: "text" },
+          { key: "cases", label: "Cases", fmt: "int" },
+          { key: "closed_cases", label: "Resolved", fmt: "int", pctOf: "cases", pctLabel: "Resolution %" },
+          { key: "open_cases", label: "Open", fmt: "int" },
+          { key: "emi_due", label: "EMI due", fmt: "amt", group: "Money" },
+          { key: "recovered_amt", label: "Collected", fmt: "amt", group: "Money", pctOf: "emi_due", pctLabel: "Collected % of allocated" },
+          { key: "outstanding_amt", label: "Outstanding", fmt: "amt", group: "Money" },
+          { key: "median_tat_days", label: "Median TAT (days)", fmt: "dec", total: "none" },
+        ]}
+        rows={byTeam} rowKey={(r) => r.team} loading={allocQ.isPending} error={allocQ.error}
+        filename="rpm_alloc_internal_vs_agency.xlsx" />
 
       {/* Team & Agency Leaderboard */}
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm overflow-x-auto space-y-4">

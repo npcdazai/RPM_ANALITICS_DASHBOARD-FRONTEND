@@ -14,19 +14,24 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmJourneyFunnel, useRpmBiStageInspector,
+  useRpmJourneyFunnel, useRpmBiStageInspector,
   useRpmRepeatFunnel, useRpmRepeatGap,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
+import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import JourneyTimelineModal from "@/features/rpm/components/JourneyTimelineModal";
+import { FunnelByLender, FunnelFreshRepeat, FunnelViewSwitch } from "@/features/rpm/components/FunnelSplits";
 
 const fmtHours = (h) => (h == null ? "—" : `${Number(h).toFixed(1)} h`);
 
 export default function RpmFunnelPage() {
+  const { user } = useAuth();
+  const canInspect = hasPermission(user, "dash.leads"); // one customer's journey
   const [searchParams, setSearchParams] = useSearchParams();
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const repeat = useRpmRepeatFunnel(filter);
   const repeatGap = useRpmRepeatGap(filter);
   const funnel = useRpmJourneyFunnel(filter);
@@ -49,12 +54,24 @@ export default function RpmFunnelPage() {
     dateFrom: filter.dateFrom,
     dateTo: filter.dateTo,
     lenders: filter.lender ? [filter.lender] : [],
+    // `partner` matches the tag's first segment; `sources` would match the
+    // whole Partner_SubId_LeadId tag, which is unique per lead.
+    partner: filter.channel || undefined,
   });
 
   const rp = repeat.data || {};
 
-  if (funnel.isPending) return <LoadingSpinner />;
-  if (funnel.isError && !funnel.data)
+  /* Overall | Fresh vs Repeat | By lender, kept in the URL (?view=). */
+  const view = ["fresh-repeat", "lender"].includes(searchParams.get("view")) ? searchParams.get("view") : "overall";
+  const setView = (v) => {
+    const next = new URLSearchParams(searchParams);
+    if (v === "overall") next.delete("view");
+    else next.set("view", v);
+    setSearchParams(next, { replace: true });
+  };
+
+  if (view === "overall" && funnel.isPending) return <LoadingSpinner />;
+  if (view === "overall" && funnel.isError && !funnel.data)
     return <ErrorState error={funnel.error} onRetry={funnel.refetch} />;
 
   const d = funnel.data || {};
@@ -80,12 +97,16 @@ export default function RpmFunnelPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={funnel.lastUpdated} onRefresh={funnel.refetch} />
-        <RpmFilterBar reset={reset}
-          range={range} setRange={setRange}
-          lender={lender} setLender={setLender}
-          lenders={filters.data?.lenders || []}
-        />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/bi/funnel/stage-inspector", "/rpm/journey/funnel", "/rpm/funnel/repeat", "/rpm/funnel/repeat-gap"]} />
       </div>
+
+      <FunnelViewSwitch value={view} onChange={setView} />
+
+      {view === "fresh-repeat" && <FunnelFreshRepeat filter={filter} />}
+      {view === "lender" && <FunnelByLender filter={filter} selectedLenders={rpmF.lenders} />}
+
+      {view === "overall" && (<>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
@@ -93,7 +114,7 @@ export default function RpmFunnelPage() {
           value={formatIndian(s.started)}
           theme="blue"
           icon={Activity}
-          subtitle={[`${formatIndian(s.in_progress)} still in progress`,
+          subtitle={[`${formatIndian((s.in_progress || 0) - (s.expired || 0))} still in progress · ${formatIndian(s.expired)} expired`,
                      "includes returning users, so it can exceed sign-ups"]}
         />
         <KPICard
@@ -149,114 +170,48 @@ export default function RpmFunnelPage() {
         </ResponsiveContainer>
       </ChartCard>
 
-      <ChartCard
-        title="Step-by-step funnel detail"
-        subtitle="Drop from previous step plus current standing (in progress, rejected, completed)"
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Step</th>
-                <th className="py-2 pr-4 font-medium text-right">Reached</th>
-                <th className="py-2 pr-4 font-medium text-right">% of Sign-up</th>
-                <th className="py-2 pr-4 font-medium text-right">Drop from prev</th>
-                <th className="py-2 pr-4 font-medium text-right">Drop %</th>
-                <th className="py-2 pr-4 font-medium text-right">Rejected here</th>
-                <th className="py-2 pr-4 font-medium text-right">In progress here</th>
-              </tr>
-            </thead>
-            <tbody>
-              {steps.map((r) => (
-                <tr
-                  key={r.step}
-                  onClick={() => !r.legacy && selectStep(r.step)}
-                  className={`border-b border-gray-100 ${!r.legacy ? "cursor-pointer hover:bg-primary-50/60" : ""} ${
-                    selectedStep === r.step ? "bg-primary-50/90" : ""
-                  }`}
-                >
-                  <td className="py-2 pr-4">
-                    <span className="font-medium text-gray-800">{r.label}</span>
-                    {r.legacy && (
-                      <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">
-                        legacy
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2 pr-4 text-right font-semibold">{formatIndian(r.reached)}</td>
-                  <td className="py-2 pr-4 text-right">{r.pct_of_first ?? 0}%</td>
-                  <td className="py-2 pr-4 text-right text-gray-600">{formatIndian(r.drop_from_previous)}</td>
-                  <td className="py-2 pr-4 text-right text-gray-600">{r.drop_pct ?? 0}%</td>
-                  <td className="py-2 pr-4 text-right text-red-700 font-medium">
-                    {r.rejected_here ? formatIndian(r.rejected_here) : "—"}
-                  </td>
-                  <td className="py-2 pr-4 text-right text-gray-600">
-                    {r.in_progress_here ? formatIndian(r.in_progress_here) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+      <ClassTable title="Step-by-step funnel detail"
+        subtitle="Drop from previous step plus current standing (in progress, rejected, completed) · click a step to inspect it"
+        totalRow={false}
+        columns={[
+          { key: "label", label: "Step", fmt: "text", render: (r) => (
+            <>
+              <span className={`font-medium ${selectedStep === r.step ? "text-primary-700 underline" : "text-gray-800"}`}>{r.label}</span>
+              {r.legacy && (
+                <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">legacy</span>
+              )}
+            </>
+          ) },
+          { key: "reached", label: "Reached", fmt: "int" },
+          { key: "pct_of_first", label: "% of Sign-up", fmt: "pct" },
+          { key: "drop_from_previous", label: "Drop from prev", fmt: "int" },
+          { key: "drop_pct", label: "Drop %", fmt: "pct" },
+          { key: "rejected_here", label: "Rejected here", fmt: "int",
+            render: (r) => (r.rejected_here ? <span className="text-red-700 font-medium">{formatIndian(r.rejected_here)}</span> : "—") },
+          { key: "in_progress_here", label: "In progress here", fmt: "int",
+            render: (r) => (r.in_progress_here ? formatIndian(r.in_progress_here) : "—") },
+        ]}
+        rows={steps} rowKey={(r) => r.step} loading={funnel.isPending} error={funnel.error}
+        onRowClick={(r) => !r.legacy && selectStep(r.step)} />
 
       <SectionHeader icon={Ban} title="Where Journeys Ended" />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <ChartCard title="Journey outcomes" subtitle="Distribution across overall_status in selected window">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Outcome</th>
-                  <th className="py-2 pr-4 font-medium text-right">Journeys</th>
-                  <th className="py-2 pr-4 font-medium text-right">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {outcomes.map((o) => (
-                  <tr key={o.status} className="border-b border-gray-100">
-                    <td className="py-2 pr-4 font-medium">{o.label}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(o.count)}</td>
-                    <td className="py-2 pr-4 text-right">{o.pct ?? 0}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="Journey outcomes" subtitle="Distribution across overall_status in selected window"
+          columns={[
+            { key: "label", label: "Outcome", fmt: "text" },
+            { key: "count", label: "Journeys", fmt: "int", share: true, shareLabel: "Share" },
+          ]}
+          rows={outcomes} rowKey={(o) => o.status} loading={funnel.isPending} error={funnel.error} />
 
-        <ChartCard
-          title="Where rejections stopped"
+        <ClassTable title="Where rejections stopped"
           subtitle="Rejected workflows grouped by current_step — the real drop-off picture"
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Step</th>
-                  <th className="py-2 pr-4 font-medium text-right">Rejected</th>
-                  <th className="py-2 pr-4 font-medium text-right">% of Rejected</th>
-                  <th className="py-2 pr-4 font-medium text-right">% of Started</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rejSteps.map((r) => (
-                  <tr key={r.step} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.label}</td>
-                    <td className="py-2 pr-4 text-right font-semibold text-red-700">{formatIndian(r.count)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct_of_rejected ?? 0}%</td>
-                    <td className="py-2 pr-4 text-right text-gray-500">{r.pct_of_started ?? 0}%</td>
-                  </tr>
-                ))}
-                {!rejSteps.length && (
-                  <tr>
-                    <td colSpan={4} className="py-3 text-gray-500">No rejected workflows in this window.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+          columns={[
+            { key: "label", label: "Step", fmt: "text" },
+            { key: "count", label: "Rejected", fmt: "int", share: true, shareLabel: "% of Rejected" },
+            { key: "pct_of_started", label: "% of Started", fmt: "pct", total: "sum" },
+          ]}
+          rows={rejSteps} rowKey={(r) => r.step} loading={funnel.isPending} error={funnel.error}
+          empty="No rejected workflows in this window." />
       </div>
 
       <SectionHeader icon={Timer} title="Time Spent in Completed Journeys" />
@@ -278,47 +233,18 @@ export default function RpmFunnelPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard
-          title="Duration summary (completed journeys)"
-          subtitle="Median, P90 and mean of total_time_spent_seconds in hours"
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Lender</th>
-                  <th className="py-2 pr-4 font-medium text-right">Completed</th>
-                  <th className="py-2 pr-4 font-medium text-right">Median</th>
-                  <th className="py-2 pr-4 font-medium text-right">P90</th>
-                  <th className="py-2 pr-4 font-medium text-right">Average</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-gray-200 bg-primary-50/50 font-semibold">
-                  <td className="py-2 pr-4">Overall</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(overallTat.completed)}</td>
-                  <td className="py-2 pr-4 text-right">{fmtHours(overallTat.median_hours)}</td>
-                  <td className="py-2 pr-4 text-right">{fmtHours(overallTat.p90_hours)}</td>
-                  <td className="py-2 pr-4 text-right">{fmtHours(overallTat.avg_hours)}</td>
-                </tr>
-                {lenderTat.map((r) => (
-                  <tr key={r.lender} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.lender}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.completed)}</td>
-                    <td className="py-2 pr-4 text-right">{fmtHours(r.median_hours)}</td>
-                    <td className="py-2 pr-4 text-right">{fmtHours(r.p90_hours)}</td>
-                    <td className="py-2 pr-4 text-right">{fmtHours(r.avg_hours)}</td>
-                  </tr>
-                ))}
-                {!lenderTat.length && (
-                  <tr>
-                    <td colSpan={5} className="py-3 text-gray-500">No completed workflows in this window.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="Duration summary (completed journeys)"
+          subtitle="Median, P90 and mean of total_time_spent_seconds in hours · first row = Overall"
+          totalRow={false}
+          columns={[
+            { key: "lender", label: "Lender", fmt: "text" },
+            { key: "completed", label: "Completed", fmt: "int" },
+            { key: "median_hours", label: "Median (h)", fmt: "dec", render: (r) => fmtHours(r.median_hours) },
+            { key: "p90_hours", label: "P90 (h)", fmt: "dec", render: (r) => fmtHours(r.p90_hours) },
+            { key: "avg_hours", label: "Average (h)", fmt: "dec", render: (r) => fmtHours(r.avg_hours) },
+          ]}
+          rows={[{ ...overallTat, lender: "Overall" }, ...lenderTat]} rowKey={(r) => r.lender}
+          loading={funnel.isPending} error={funnel.error} />
       </div>
 
       <SectionHeader icon={Layers} title="Interactive Stage Deep-Dive Investigation" />
@@ -442,7 +368,7 @@ export default function RpmFunnelPage() {
 
             <div>
               <p className="text-xs font-semibold text-gray-700 mb-2">
-                Recent PII-Safe Workflows Stopped at {sd.label || selectedStep} (click row for 360° Timeline)
+                Recent PII-Safe Workflows Stopped at {sd.label || selectedStep}{canInspect ? " (click row for 360° Timeline)" : ""}
               </p>
               <div className="overflow-x-auto max-h-64 border border-gray-100 rounded-xl">
                 <table className="w-full text-xs">
@@ -454,7 +380,7 @@ export default function RpmFunnelPage() {
                       <th className="py-2 px-3 text-left">Status</th>
                       <th className="py-2 px-3 text-left">Last Activity</th>
                       <th className="py-2 px-3 text-left">Reason</th>
-                      <th className="py-2 px-3 text-right">Inspect</th>
+                      {canInspect && <th className="py-2 px-3 text-right">Inspect</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
@@ -463,8 +389,8 @@ export default function RpmFunnelPage() {
                       return (
                         <tr
                           key={r.workflow_id}
-                          onClick={() => setInspectId(targetId)}
-                          className="cursor-pointer hover:bg-primary-50/50"
+                          onClick={canInspect ? () => setInspectId(targetId) : undefined}
+                          className={canInspect ? "cursor-pointer hover:bg-primary-50/50" : ""}
                         >
                           <td className="py-1.5 px-3 font-mono">{targetId}</td>
                           <td className="py-1.5 px-3 font-mono text-gray-500">{r.customer_id || "—"}</td>
@@ -472,11 +398,11 @@ export default function RpmFunnelPage() {
                           <td className="py-1.5 px-3 font-semibold">{r.overall_status}</td>
                           <td className="py-1.5 px-3 font-mono text-gray-500">{r.last_activity_at?.slice(0, 16) || "—"}</td>
                           <td className="py-1.5 px-3 truncate max-w-[160px] text-red-700">{r.rejection_reason || "—"}</td>
-                          <td className="py-1.5 px-3 text-right">
+                          {canInspect && (<td className="py-1.5 px-3 text-right">
                             <span className="inline-flex items-center gap-1 text-primary-700 font-semibold">
                               <Eye className="w-3.5 h-3.5" /> 360°
                             </span>
-                          </td>
+                          </td>)}
                         </tr>
                       );
                     })}
@@ -575,6 +501,8 @@ export default function RpmFunnelPage() {
           </div>
         </>
       )}
+
+      </>)}
 
       <JourneyTimelineModal
         identifier={inspectId}

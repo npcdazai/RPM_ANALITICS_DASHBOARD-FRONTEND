@@ -12,19 +12,21 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmCustomerSummary, useRpmCustomerRepeatBands,
+  useRpmCustomerSummary, useRpmCustomerRepeatBands,
   useRpmCustomerNewVsReturning, useRpmCustomerProfile,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
+import { SegmentTables } from "@/features/rpm/components/InsightTables";
 
 /* Repeat bands run light to dark: the deeper the green, the more loyal the
    cohort. A first loan is a trial; the fifth is the business working. */
 const BAND_COLOUR = ["#D3E8A8", "#A8D96C", "#7DC400", "#4FA413", "#258A20"];
 
 export default function RpmCustomersPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const sum = useRpmCustomerSummary(filter);
   const bands = useRpmCustomerRepeatBands(filter);
   const nvr = useRpmCustomerNewVsReturning(filter);
@@ -46,8 +48,8 @@ export default function RpmCustomersPage() {
       <h1 className="page-title">Customer Analytics</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={sum.lastUpdated} onRefresh={sum.refetch} />
-        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
-                      lenders={filters.data?.lenders || []} />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/customers/new-vs-returning", "/rpm/customers/profile", "/rpm/customers/repeat-bands", "/rpm/customers/segments", "/rpm/customers/summary"]} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
@@ -97,57 +99,26 @@ export default function RpmCustomersPage() {
         </ChartCard>
       </div>
 
+      <SectionHeader icon={Wallet} title="Who Borrows" />
+      <SegmentTables filter={filter} />
+
       <SectionHeader icon={Languages} title="Who They Are" />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <ChartCard title="Profile completion" subtitle={`${formatIndian(p.users)} users registered in range`}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Completion</th>
-                  <th className="py-2 pr-4 font-medium text-right">Users</th>
-                  <th className="py-2 pr-4 font-medium text-right">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(p.completion || []).map((r) => (
-                  <tr key={r.band} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.band}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.users)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="Profile completion" subtitle={`${formatIndian(p.users)} users registered in range`}
+          columns={[
+            { key: "band", label: "Completion", fmt: "text" },
+            { key: "users", label: "Users", fmt: "int", share: true, shareLabel: "Share" },
+          ]}
+          rows={p.completion || []} rowKey={(r) => r.band} loading={profile.isPending} error={profile.error} />
 
-        <ChartCard title="Preferred language"
-                   subtitle={`${formatIndian(p.language_declared)} of ${formatIndian(p.users)} declared one`}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Language</th>
-                  <th className="py-2 pr-4 font-medium text-right">Users</th>
-                  <th className="py-2 pr-4 font-medium text-right">Share of declared</th>
-                </tr>
-              </thead>
-              <tbody>
-                {langRows.map((r) => (
-                  <tr key={r.language} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.language}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.users)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-                {!langRows.length && (
-                  <tr><td className="py-3 text-gray-500" colSpan={3}>Nobody declared a language in this range.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="Preferred language"
+          subtitle={`${formatIndian(p.language_declared)} of ${formatIndian(p.users)} declared one`}
+          columns={[
+            { key: "language", label: "Language", fmt: "text" },
+            { key: "users", label: "Users", fmt: "int", share: true, shareLabel: "Share of declared" },
+          ]}
+          rows={langRows} rowKey={(r) => r.language} loading={profile.isPending} error={profile.error}
+          empty="Nobody declared a language in this range." />
       </div>
 
       <ChartCard title="How this is counted" subtitle="">
@@ -159,9 +130,10 @@ export default function RpmCustomersPage() {
           history, so someone who borrowed last year counts as returning today. Language is normalised for
           case, since the column stores &ldquo;english&rdquo; and &ldquo;English&rdquo; separately.
           <br /><br />
-          <strong>Income and employment are absent deliberately:</strong> both columns hold a single value
-          across all 180k applications — employment type &ldquo;1&rdquo;, income exactly ₹25,000 — so they
-          are defaults, not data. The same goes for profile-complete and mPIN flags, false for every user.
+          <strong>Employment and income</strong> are the customer&apos;s own answers at KYC. The loan
+          application&apos;s own fields hold one default value for everyone, so they are not used.{" "}
+          <strong>CRIF score</strong> is the borrower&apos;s latest check; CIBIL returns an error for every
+          request, so no CIBIL score exists.
         </p>
       </ChartCard>
     </div>

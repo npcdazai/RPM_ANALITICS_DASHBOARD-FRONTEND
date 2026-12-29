@@ -12,15 +12,17 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmRejectionOverview, useRpmRejectionReasons,
+  useRpmRejectionOverview, useRpmRejectionReasons,
   useRpmRejectionByLender, useRpmRejectionTrend,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
+import { DeclineSplitTable, RejectionCategoriesTable } from "@/features/rpm/components/InsightTables";
 
 export default function RpmRejectionsPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const ov = useRpmRejectionOverview(filter);
   const reasons = useRpmRejectionReasons(filter);
   const byLender = useRpmRejectionByLender(filter);
@@ -39,8 +41,8 @@ export default function RpmRejectionsPage() {
       <h1 className="page-title">Rejection Analysis</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={ov.lastUpdated} onRefresh={ov.refetch} />
-        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
-                      lenders={filters.data?.lenders || []} />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/rejections/by-lender", "/rpm/rejections/decline-split", "/rpm/rejections/overview", "/rpm/rejections/reasons", "/rpm/rejections/trend", "/rpm/reports/rejection-categories"]} />
       </div>
 
       {/* Loan rejections and KYC refusals are different stages and are never
@@ -75,58 +77,27 @@ export default function RpmRejectionsPage() {
         </ResponsiveContainer>
       </ChartCard>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <ChartCard title="Why the lender refused"
-                   subtitle="From the integration's recorded sync error, grouped">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Reason</th>
-                  <th className="py-2 pr-4 font-medium text-right">Count</th>
-                  <th className="py-2 pr-4 font-medium text-right">%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reasonRows.map((r) => (
-                  <tr key={r.reason} className="border-b border-gray-100">
-                    <td className="py-2 pr-4 font-mono text-xs">{r.reason}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.n)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-                {!reasonRows.length && (
-                  <tr><td className="py-3 text-gray-500" colSpan={3}>No refusals in this range.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+      <RejectionCategoriesTable filter={filter} />
+      <DeclineSplitTable filter={filter} />
 
-        <ChartCard title="By lender" subtitle="Not affected by the lender filter — this is the comparison">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Lender</th>
-                  <th className="py-2 pr-4 font-medium text-right">Applications</th>
-                  <th className="py-2 pr-4 font-medium text-right">Rejected</th>
-                  <th className="py-2 pr-4 font-medium text-right">Rate</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lenderRows.map((r) => (
-                  <tr key={r.lender} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.lender}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.applications)}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.loans_rejected)}</td>
-                    <td className="py-2 pr-4 text-right">{r.loan_rejection_pct ?? 0}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <ClassTable title="Why the lender refused"
+          subtitle="From the integration's recorded sync error, grouped"
+          columns={[
+            { key: "reason", label: "Reason", fmt: "text", render: (r) => <span className="font-mono text-xs">{r.reason}</span> },
+            { key: "n", label: "Count", fmt: "int", share: true, shareLabel: "%" },
+          ]}
+          rows={reasonRows} rowKey={(r) => r.reason} loading={reasons.isPending} error={reasons.error}
+          empty="No refusals in this range." />
+
+        <ClassTable title="By lender" subtitle="Not affected by the lender filter — this is the comparison"
+          columns={[
+            { key: "lender", label: "Lender", fmt: "text" },
+            { key: "applications", label: "Applications", fmt: "int" },
+            { key: "loans_rejected", label: "Rejected", fmt: "int", pctOf: "applications", pctLabel: "Rate" },
+          ]}
+          rows={lenderRows} rowKey={(r) => r.lender} loading={byLender.isPending} error={byLender.error}
+          chart={{ x: "lender", series: ["applications", "loans_rejected"] }} />
       </div>
     </div>
   );

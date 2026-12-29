@@ -12,18 +12,18 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
-import { useRpmFilters, useRpmBre } from "@/features/rpm/api";
+import { useRpmBre } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
 export default function RpmBrePage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter("Last 30 days");
-  const filtersQ = useRpmFilters();
+  const rpmF = useRpmFilter("Last 30 days");
+  const { filter } = rpmF;
   const [tab, setTab] = useState("decisions");
 
-  const q = useRpmBre(filter);
+  const q = useRpmBre({ date_from: filter.dateFrom || undefined, date_to: filter.dateTo || undefined, lender: filter.lender || undefined });
   if (q.isPending) return <LoadingSpinner />;
   if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={q.refetch} />;
 
@@ -42,26 +42,22 @@ export default function RpmBrePage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar reset={reset}
-        range={range}
-        setRange={setRange}
-        lender={lender}
-        setLender={setLender}
-        lenders={filtersQ.data?.lenders || []}
-      />
+      {/* No Channel Partner control: the BRE evaluation tables carry no partner dimension. */}
+      <RpmFilterBar f={rpmF}
+        endpoints={["/rpm/ops/bre"]} />
 
       {/* Headline KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <KPICard label="BRE Evaluations" value={formatIndian(d.total)} theme="blue" icon={Workflow}
-          sub={`${formatIndian(d.approved)} approved · ${formatIndian(d.rejected)} rejected`} />
+          subtitle={`${formatIndian(d.approved)} approved · ${formatIndian(d.rejected)} rejected`} />
         <KPICard label="Approval rate" value={fmtPct(d.approval_rate)} theme="green" icon={CheckCircle}
-          sub={`${formatIndian(d.manual_review)} manual review`} />
+          subtitle={`${formatIndian(d.manual_review)} manual review`} />
         <KPICard label="Avg processing time" value={`${Math.round(d.avg_processing_ms || 0)} ms`} theme="amber" icon={Clock}
           sub="Per BRE evaluation" />
         <KPICard label="Avg assigned limit" value={formatCurrency(d.avg_limit || 0)} theme="teal" icon={Shield}
           sub="Across approved evaluations" />
         <KPICard label="High-risk rule failures" value={formatIndian(sev.high_risk_failures)} theme="red" icon={ShieldAlert}
-          sub={`Critical ${formatIndian(sev.critical_failures)} · Avg red flags ${d.avg_red_flags}`} />
+          subtitle={`Critical ${formatIndian(sev.critical_failures)} · Avg red flags ${d.avg_red_flags}`} />
       </div>
 
       {/* Sub-tabs */}

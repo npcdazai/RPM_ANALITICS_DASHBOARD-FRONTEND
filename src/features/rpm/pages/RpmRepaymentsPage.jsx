@@ -13,11 +13,12 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmRepaymentOverview, useRpmRepaymentAgeing,
+  useRpmRepaymentOverview, useRpmRepaymentAgeing,
   useRpmRepaymentTrend, useRpmRepaymentByLender, useRpmRepaymentModes,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 /* Ageing goes from concern to alarm, so the buckets darken towards red rather
    than using the green ramp — none of this is a success state. */
@@ -27,8 +28,8 @@ const BUCKET_COLOUR = {
 };
 
 export default function RpmRepaymentsPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const ov = useRpmRepaymentOverview(filter);
   const ageing = useRpmRepaymentAgeing(filter);
   const trend = useRpmRepaymentTrend(filter);
@@ -50,8 +51,8 @@ export default function RpmRepaymentsPage() {
       <h1 className="page-title">Repayments &amp; Collections</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={ov.lastUpdated} onRefresh={ov.refetch} />
-        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
-                      lenders={filters.data?.lenders || []} />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/repayments/ageing", "/rpm/repayments/by-lender", "/rpm/repayments/modes", "/rpm/repayments/overview", "/rpm/repayments/trend"]} />
       </div>
 
       {/* Collections — a flow over the selected dates. */}
@@ -99,35 +100,16 @@ export default function RpmRepaymentsPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="How borrowers pay" subtitle="Completed repayments, by method and gateway">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Method</th>
-                  <th className="py-2 pr-4 font-medium">Gateway</th>
-                  <th className="py-2 pr-4 font-medium text-right">Payments</th>
-                  <th className="py-2 pr-4 font-medium text-right">Amount</th>
-                  <th className="py-2 pr-4 font-medium text-right">%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {modeRows.map((r) => (
-                  <tr key={`${r.method}|${r.gateway}`} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.method}</td>
-                    <td className="py-2 pr-4 text-gray-500">{r.gateway}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.txns)}</td>
-                    <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                  </tr>
-                ))}
-                {!modeRows.length && (
-                  <tr><td className="py-3 text-gray-500" colSpan={5}>No completed repayments in this range.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="How borrowers pay" subtitle="Completed repayments, by method and gateway"
+          columns={[
+            { key: "method", label: "Method", fmt: "text" },
+            { key: "gateway", label: "Gateway", fmt: "text" },
+            { key: "txns", label: "Payments", fmt: "int" },
+            { key: "amount", label: "Amount", fmt: "lakh" },
+            { key: "pct", label: "%", fmt: "pct", total: "sum" },
+          ]}
+          rows={modeRows} rowKey={(r) => `${r.method}|${r.gateway}`} loading={modes.isPending} error={modes.error}
+          empty="No completed repayments in this range." />
       </div>
 
       <SectionHeader icon={TrendingUp} title="Collection Trend" />
@@ -148,32 +130,16 @@ export default function RpmRepaymentsPage() {
         </ResponsiveContainer>
       </ChartCard>
 
-      <ChartCard title="By lender" subtitle="Collections and punctuality — not affected by the lender filter">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-4 font-medium">Lender</th>
-                <th className="py-2 pr-4 font-medium text-right">EMIs paid</th>
-                <th className="py-2 pr-4 font-medium text-right">Collected</th>
-                <th className="py-2 pr-4 font-medium text-right">On time</th>
-                <th className="py-2 pr-4 font-medium text-right">Avg days late</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lenderRows.map((r) => (
-                <tr key={r.lender} className="border-b border-gray-100">
-                  <td className="py-2 pr-4">{r.lender}</td>
-                  <td className="py-2 pr-4 text-right">{formatIndian(r.emis_paid)}</td>
-                  <td className="py-2 pr-4 text-right">{fmtCompact(r.collected)}</td>
-                  <td className="py-2 pr-4 text-right">{r.on_time_pct ?? 0}%</td>
-                  <td className="py-2 pr-4 text-right">{r.avg_days_late ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ChartCard>
+      <ClassTable title="By lender" subtitle="Collections and punctuality — not affected by the lender filter"
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text" },
+          { key: "emis_paid", label: "EMIs paid", fmt: "int" },
+          { key: "collected", label: "Collected", fmt: "lakh" },
+          { key: "on_time_pct", label: "On time", fmt: "pct", total: "none" },
+          { key: "avg_days_late", label: "Avg days late", fmt: "dec", total: "none" },
+        ]}
+        rows={lenderRows} rowKey={(r) => r.lender} loading={lenders.isPending} error={lenders.error}
+        chart={{ x: "lender", series: ["emis_paid"] }} />
 
       <ChartCard title="How this is counted" subtitle="">
         <p className="text-xs text-gray-500 leading-relaxed">

@@ -13,24 +13,30 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmDisbursalSummary, useRpmDisbursalTicketBands,
-  useRpmDisbursalBanks, useRpmDisbursalDaily,
+  useRpmDisbursalSummary, useRpmDisbursalTicketBands,
+  useRpmDisbursalBanks, useRpmDisbursalDaily, useRpmSentToLender,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
+import { BacklogTable, TurnaroundTable } from "@/features/rpm/components/InsightTables";
+import { isoToday } from "@/features/rpm/lib/dates";
 
 export default function RpmDisbursalsPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const sum = useRpmDisbursalSummary(filter);
   const bands = useRpmDisbursalTicketBands(filter);
   const banks = useRpmDisbursalBanks(filter);
   const daily = useRpmDisbursalDaily(filter);
+  const sentQ = useRpmSentToLender(filter);
 
   if (sum.isPending) return <LoadingSpinner />;
   if (sum.isError && !sum.data) return <ErrorState error={sum.error} onRetry={sum.refetch} />;
 
   const s = sum.data || {};
+  const sent = sentQ.data?.today;
+  const coversToday = !filter.dateTo || filter.dateTo >= isoToday();
   const bandRows = bands.data || [];
   const bankRows = banks.data || [];
   const dayRows = daily.data || [];
@@ -41,8 +47,8 @@ export default function RpmDisbursalsPage() {
       <h1 className="page-title">Disbursal Overview</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={sum.lastUpdated} onRefresh={sum.refetch} />
-        <RpmFilterBar reset={reset} range={range} setRange={setRange} lender={lender} setLender={setLender}
-                      lenders={filters.data?.lenders || []} />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/disbursals/banks", "/rpm/disbursals/daily", "/rpm/disbursals/summary", "/rpm/disbursals/ticket-bands", "/rpm/disbursals/turnaround"]} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
@@ -56,9 +62,17 @@ export default function RpmDisbursalsPage() {
                  subtitle={`${s.deduction_pct ?? 0}% taken at source`} />
         <KPICard label="Avg Ticket" value={formatCurrency(s.avg_ticket)} theme="blue" icon={TrendingUp}
                  subtitle={`max ${formatCurrency(s.max_ticket)}`} />
-        <KPICard label="Pending Queue" value={formatIndian(s.pending)} theme="orange" icon={Hourglass}
-                 subtitle={`${fmtCompact(s.pending_amount)} · as of now`} />
+        <KPICard label="Ready for disbursement" value={formatIndian(s.pending)} theme="orange" icon={Hourglass}
+                 subtitle={`${fmtCompact(s.pending_amount)} principal · approved, agreement done, money not sent · as of now`} />
       </div>
+
+      {coversToday && sent?.sent > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+          <strong>Today is still filling in.</strong> Lenders have accepted {formatIndian(sent.sent)} payouts today
+          ({fmtCompact(sent.amount)}); {formatIndian(sent.confirmed)} of them have a disbursal date so far. The rest
+          are added to the figures above when the date arrives, usually today or tomorrow.
+        </div>
+      )}
 
       <SectionHeader icon={TrendingUp} title="Daily Disbursals" />
       <ChartCard title="Volume and value" subtitle={`${dayRows.length} days · gross vs net`}>
@@ -102,48 +116,33 @@ export default function RpmDisbursalsPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="Destination banks"
-                   subtitle="Where the money lands — a bank that starts failing shows here first">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Bank</th>
-                  <th className="py-2 pr-4 font-medium text-right">Disbursals</th>
-                  <th className="py-2 pr-4 font-medium text-right">Share</th>
-                  <th className="py-2 pr-4 font-medium text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bankRows.map((r) => (
-                  <tr key={r.bank} className="border-b border-gray-100">
-                    <td className="py-2 pr-4">{r.bank}</td>
-                    <td className="py-2 pr-4 text-right">{formatIndian(r.disbursals)}</td>
-                    <td className="py-2 pr-4 text-right">{r.pct ?? 0}%</td>
-                    <td className="py-2 pr-4 text-right">{fmtCompact(r.amount)}</td>
-                  </tr>
-                ))}
-                {!bankRows.length && (
-                  <tr><td className="py-3 text-gray-500" colSpan={4}>No disbursals in this range.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="Destination banks"
+          subtitle="Where the money lands — a bank that starts failing shows here first"
+          columns={[
+            { key: "bank", label: "Bank", fmt: "text" },
+            { key: "disbursals", label: "Disbursals", fmt: "int", share: true, shareLabel: "Share" },
+            { key: "amount", label: "Amount", fmt: "lakh" },
+          ]}
+          rows={bankRows} rowKey={(r) => r.bank} loading={banks.isPending} error={banks.error}
+          empty="No disbursals in this range." />
       </div>
+
+      <SectionHeader icon={Hourglass} title="Speed & Backlog" />
+      <TurnaroundTable filter={filter} />
+      <BacklogTable filter={filter} />
 
       <ChartCard title="How this is counted" subtitle="">
         <p className="text-xs text-gray-500 leading-relaxed">
           A disbursal counts when the disbursement row is <strong>completed</strong> and its loan
           reached a funded state. <strong>Gross</strong> is sanctioned, <strong>net</strong> is what
-          reached the customer, and the gap is fees taken at source. The <strong>pending queue</strong>
-          is a position as of now, not filtered by the dates above.
+          reached the customer, and the gap is fees taken at source. <strong>Ready for
+          disbursement</strong> counts loans whose status is <code className="mx-1">ready_for_disbursement</code>
+          (lender approved, agreement done, money not sent yet), with their principal. It is a position as of
+          now, not filtered by the dates above.
           <br /><br />
-          <strong>Time-to-disbursal is deliberately absent.</strong> The loan&apos;s
-          <code className="mx-1">application_date</code> and <code className="mx-1">created_at</code>
-          are identical and written at sync time, not when the customer applied — 52% of December&apos;s
-          disbursals carry a disbursal timestamp earlier than their own application date. Any turnaround
-          figure built on them would be fiction.
+          <strong>Time to disbursal</strong> is in whole days. The database stores only the date of a
+          disbursal (every one is stamped 5:30 AM), so hours cannot be measured until the real payout time is
+          stored.
         </p>
       </ChartCard>
     </div>

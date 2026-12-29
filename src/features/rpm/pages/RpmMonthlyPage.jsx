@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useRpmFilters, useRpmPerfMonthly } from "@/features/rpm/api";
+import { useRpmPerfMonthly } from "@/features/rpm/api";
+import { useRpmFilter } from "@/features/rpm/filters";
 import RpmPeriodView, { SegControl, boxCls, inputCls } from "@/features/rpm/components/RpmPeriodView";
 
 const thisMonth = () => {
@@ -8,19 +9,20 @@ const thisMonth = () => {
 };
 
 export default function RpmMonthlyPage() {
-  const [lender, setLender] = useState("");
+  const rpmF = useRpmFilter();
+  const { lender, channel } = rpmF;
   const [month, setMonth] = useState(thisMonth);
   const [mode, setMode] = useState("matched");
   const [follow, setFollow] = useState("7");
   const [completeOnly, setCompleteOnly] = useState(true);
 
-  const filters = useRpmFilters();
   const query = useRpmPerfMonthly({
     month,
     mode,
     follow,
     complete_only: completeOnly,
     lender,
+    channel,
   });
 
   return (
@@ -29,8 +31,8 @@ export default function RpmMonthlyPage() {
       question="What changed month on month, on matched days?"
       query={query}
       lender={lender}
-      setLender={setLender}
-      lenders={filters.data?.lenders || []}
+      rpmF={rpmF}
+      endpoints={["/rpm/performance/monthly"]}
       completeOnly={completeOnly}
       setCompleteOnly={setCompleteOnly}
       historyTitle="Last 12 months"

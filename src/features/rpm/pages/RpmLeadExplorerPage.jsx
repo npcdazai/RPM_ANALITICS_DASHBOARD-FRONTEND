@@ -10,7 +10,8 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { downloadRpmBiExport, useRpmBiExplorer } from "@/features/rpm/api";
-import { useEnterpriseFilter } from "@/features/rpm/filters";
+import { biStateWithShared, mergeSharedIntoBi, useEnterpriseFilter, useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 import RpmBiFilterBar from "@/features/rpm/components/RpmBiFilterBar";
 import JourneyTimelineModal from "@/features/rpm/components/JourneyTimelineModal";
 
@@ -71,10 +72,23 @@ const COLUMNS_BY_DS = {
 
 export default function RpmLeadExplorerPage() {
   const fState = useEnterpriseFilter("Last 30 days");
+  /* Round 2: dates, Lender and Channel come from the shared bar (URL +
+     localStorage); the enterprise panel keeps the other slices. */
+  const rpmF = useRpmFilter("Last 30 days", {});
+  const biFilter = mergeSharedIntoBi(fState.filter, rpmF.filter);
+  const biState = biStateWithShared(fState, rpmF);
   const [dataset, setDataset] = useState("applications");
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  /* The page number resets whenever the shared filter changes: it is kept
+     together with the filter it was chosen under. */
+  const fKey = `${rpmF.range.from}|${rpmF.range.to}|${rpmF.lender}|${rpmF.channel}`;
+  const [pageState, setPageState] = useState({ k: fKey, p: 1 });
+  const page = pageState.k === fKey ? pageState.p : 1;
+  const setPage = (v) => setPageState((st) => {
+    const cur = st.k === fKey ? st.p : 1;
+    return { k: fKey, p: typeof v === "function" ? v(cur) : v };
+  });
   const [pageSize, setPageSize] = useState(25);
   const [sortState, setSortState] = useState({ key: "started_at", dir: "desc" });
   const [hiddenCols, setHiddenCols] = useState({});
@@ -84,7 +98,7 @@ export default function RpmLeadExplorerPage() {
 
   const ex = useRpmBiExplorer({
     dataset,
-    filter: fState.filter,
+    filter: biFilter,
     q,
     sort: sortState.key,
     dir: sortState.dir,
@@ -117,7 +131,7 @@ export default function RpmLeadExplorerPage() {
       await downloadRpmBiExport({
         format: fmt,
         dataset,
-        filter: fState.filter,
+        filter: biFilter,
         q,
         sort: sortState.key,
         dir: sortState.dir,
@@ -184,9 +198,12 @@ export default function RpmLeadExplorerPage() {
         ))}
       </div>
 
+      <RpmFilterBar f={rpmF} endpoints={["/rpm/bi/explorer"]} />
+
       <RpmBiFilterBar
+        sharedFilter
         state={{
-          ...fState,
+          ...biState,
           setRange: (r) => { setPage(1); fState.setRange(r); },
           setDim: (k, v) => { setPage(1); fState.setDim(k, v); },
         }}

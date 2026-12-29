@@ -13,7 +13,8 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import { useRpmBiCohorts } from "@/features/rpm/api";
-import { useEnterpriseFilter } from "@/features/rpm/filters";
+import { biStateWithShared, mergeSharedIntoBi, useEnterpriseFilter, useRpmFilter } from "@/features/rpm/filters";
+import { RpmFilterBar } from "@/features/rpm/FilterBar";
 import RpmBiFilterBar from "@/features/rpm/components/RpmBiFilterBar";
 
 const OFFSETS = ["M+0", "M+1", "M+2", "M+3", "M+4", "M+5", "M+6"];
@@ -30,9 +31,14 @@ function heatBg(pct) {
 
 export default function RpmCohortsPage() {
   const fState = useEnterpriseFilter("All time");
+  /* Round 2: dates, Lender and Channel come from the shared bar (URL +
+     localStorage); the enterprise panel keeps the other slices. */
+  const rpmF = useRpmFilter("All time", { fromStorage: false });
+  const biFilter = mergeSharedIntoBi(fState.filter, rpmF.filter);
+  const biState = biStateWithShared(fState, rpmF);
   const [anchor, setAnchor] = useState("first_disbursal");
   const [months, setMonths] = useState(8);
-  const q = useRpmBiCohorts(anchor, fState.filter, months);
+  const q = useRpmBiCohorts(anchor, biFilter, months);
 
   if (q.isPending && !q.data) return <LoadingSpinner />;
   if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={q.refetch} />;
@@ -57,8 +63,11 @@ export default function RpmCohortsPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
+      <RpmFilterBar f={rpmF} endpoints={["/rpm/bi/cohorts"]} />
+
       <RpmBiFilterBar
-        state={fState}
+        sharedFilter
+        state={biState}
         scope="cohorts"
         showCompare={false}
         rightExtra={

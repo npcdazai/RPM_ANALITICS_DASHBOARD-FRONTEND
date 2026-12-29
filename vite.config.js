@@ -8,7 +8,11 @@ import tailwindcss from "@tailwindcss/vite";
 const VENDOR_CHUNKS = {
   react: ["react", "react-dom", "react-router", "react-router-dom", "scheduler"],
   query: ["@tanstack/query-core", "@tanstack/react-query", "axios"],
-  charts: ["recharts", "d3-", "victory-vendor", "decimal.js-light", "es-toolkit", "immer", "redux", "reselect", "@reduxjs/toolkit"],
+  // The app's own store (auth) needs Redux at startup. Kept OUT of "charts"
+  // (24-Dec-2026): while Redux sat in that chunk, the entry imported it and
+  // the browser had to download all 410 kB of recharts before first paint.
+  redux: ["redux", "@reduxjs/toolkit", "react-redux", "immer", "reselect", "use-sync-external-store"],
+  charts: ["recharts", "d3-", "victory-vendor", "decimal.js-light", "es-toolkit"],
 };
 
 function vendorChunk(id) {

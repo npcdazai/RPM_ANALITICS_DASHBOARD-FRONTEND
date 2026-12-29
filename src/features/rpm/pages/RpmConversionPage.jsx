@@ -13,14 +13,15 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmJourneyConversion, useRpmSequentialFunnel,
+  useRpmJourneyConversion, useRpmSequentialFunnel,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 export default function RpmConversionPage() {
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const conv = useRpmJourneyConversion(filter);
   const seq = useRpmSequentialFunnel(filter);
 
@@ -51,11 +52,8 @@ export default function RpmConversionPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <LiveBadge lastUpdated={conv.lastUpdated} onRefresh={conv.refetch} />
-        <RpmFilterBar reset={reset}
-          range={range} setRange={setRange}
-          lender={lender} setLender={setLender}
-          lenders={filters.data?.lenders || []}
-        />
+        <RpmFilterBar f={rpmF}
+          endpoints={["/rpm/journey/conversion", "/rpm/funnel/sequential"]} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -122,30 +120,15 @@ export default function RpmConversionPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="Conversion rates" subtitle="Overall share of started vs step-to-step progression">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Stage</th>
-                  <th className="py-2 pr-4 font-medium text-right">Journeys</th>
-                  <th className="py-2 pr-4 font-medium text-right">% of Started</th>
-                  <th className="py-2 pr-4 font-medium text-right">% of Previous</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stages.map((s) => (
-                  <tr key={s.stage} className="border-b border-gray-100">
-                    <td className="py-2.5 pr-4 font-medium text-gray-800">{s.stage}</td>
-                    <td className="py-2.5 pr-4 text-right font-semibold">{formatIndian(s.count)}</td>
-                    <td className="py-2.5 pr-4 text-right">{s.pct_of_started ?? 0}%</td>
-                    <td className="py-2.5 pr-4 text-right">{s.pct_of_previous ?? 0}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </ChartCard>
+        <ClassTable title="Conversion rates" subtitle="Overall share of started vs step-to-step progression"
+          totalRow={false}
+          columns={[
+            { key: "stage", label: "Stage", fmt: "text" },
+            { key: "count", label: "Journeys", fmt: "int" },
+            { key: "pct_of_started", label: "% of Started", fmt: "pct" },
+            { key: "pct_of_previous", label: "% of Previous", fmt: "pct" },
+          ]}
+          rows={stages} rowKey={(s) => s.stage} loading={conv.isPending} error={conv.error} />
       </div>
 
       <SectionHeader icon={TrendingUp} title="Daily Cohort Trend" />
@@ -204,47 +187,22 @@ export default function RpmConversionPage() {
           title={`${formatIndian(sq.cohort)} applications that paid a fee`}
           subtitle={sq.disbursed != null ? `${formatIndian(sq.disbursed)} disbursed end-to-end (${sq.disbursed_pct ?? 0}%)` : ""}
         >
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-4 font-medium">Stage</th>
-                  <th className="py-2 pr-4 font-medium text-right">A.F. base</th>
-                  <th className="py-2 pr-4 font-medium text-right">Passed forward</th>
-                  <th className="py-2 pr-4 font-medium text-right">Passed %</th>
-                  <th className="py-2 pr-4 font-medium text-right">WIP</th>
-                  <th className="py-2 pr-4 font-medium text-right">WIP %</th>
-                  <th className="py-2 pr-4 font-medium text-right">Rejected</th>
-                  <th className="py-2 pr-4 font-medium text-right">Reject %</th>
-                  <th className="py-2 pr-4 font-medium text-right">Completed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sq.rows || []).map((r, i) => {
-                  const last = i === (sq.rows || []).length - 1;
-                  const dash = <span className="text-gray-300">—</span>;
-                  return (
-                    <tr key={r.step}
-                        className={`border-b border-gray-100 ${last ? "bg-primary-50/50 font-semibold" : ""}`}>
-                      <td className="py-2 pr-4">{r.stage}</td>
-                      <td className="py-2 pr-4 text-right">{formatIndian(r.base)}</td>
-                      <td className="py-2 pr-4 text-right">{r.passed != null ? formatIndian(r.passed) : dash}</td>
-                      <td className="py-2 pr-4 text-right text-gray-600">{r.passed_pct != null ? `${r.passed_pct}%` : dash}</td>
-                      {/* Stuck and rejected are the two ways out; colour them
-                          so the stage that loses the cohort is findable. */}
-                      <td className="py-2 pr-4 text-right text-amber-700">{r.wip ? formatIndian(r.wip) : dash}</td>
-                      <td className="py-2 pr-4 text-right text-gray-500">{r.wip ? `${r.wip_pct}%` : dash}</td>
-                      <td className="py-2 pr-4 text-right text-red-600">{r.rejected ? formatIndian(r.rejected) : dash}</td>
-                      <td className="py-2 pr-4 text-right text-gray-500">{r.rejected ? `${r.rejected_pct}%` : dash}</td>
-                      <td className="py-2 pr-4 text-right text-primary-800">
-                        {r.completed != null ? `${formatIndian(r.completed)} / ${r.completed_pct}%` : dash}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ClassTable totalRow={false}
+            columns={[
+              { key: "stage", label: "Stage", fmt: "text" },
+              { key: "base", label: "A.F. base", fmt: "int" },
+              { key: "passed", label: "Passed forward", fmt: "int", group: "Passed" },
+              { key: "passed_pct", label: "Passed %", fmt: "pct", group: "Passed" },
+              { key: "wip", label: "WIP", fmt: "int", group: "Stuck (WIP)",
+                render: (r) => (r.wip ? <span className="text-amber-700">{formatIndian(r.wip)}</span> : "–") },
+              { key: "wip_pct", label: "WIP %", fmt: "pct", group: "Stuck (WIP)", render: (r) => (r.wip ? `${r.wip_pct}%` : "–") },
+              { key: "rejected", label: "Rejected", fmt: "int", group: "Rejected",
+                render: (r) => (r.rejected ? <span className="text-red-600">{formatIndian(r.rejected)}</span> : "–") },
+              { key: "rejected_pct", label: "Reject %", fmt: "pct", group: "Rejected", render: (r) => (r.rejected ? `${r.rejected_pct}%` : "–") },
+              { key: "completed", label: "Completed", fmt: "int", group: "Completed" },
+              { key: "completed_pct", label: "Completed %", fmt: "pct", group: "Completed" },
+            ]}
+            rows={sq.rows || []} rowKey={(r) => r.step} loading={seq.isPending} error={seq.error} />
           <p className="mt-3 text-xs text-gray-500 leading-relaxed">
             A true sequential cohort of the applications that paid an assessment fee in this
             period. Each stage&apos;s base is how many reached it; WIP (stuck there now) and

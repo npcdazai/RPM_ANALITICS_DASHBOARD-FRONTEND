@@ -5,6 +5,7 @@
  * group headers. The workbook is a stored (uncompressed) zip.
  */
 
+import { startExport } from "@/lib/exportAccess";
 const te = new TextEncoder();
 
 // ── zip (store) ──────────────────────────────────────────────────────────────
@@ -214,5 +215,6 @@ export function downloadBytes(filename, bytes, type = "application/vnd.openxmlfo
 }
 
 export function downloadTables(filename, tables, meta) {
+  if (!startExport(filename, tables.reduce((n, t) => n + (t.rows?.length || 0), 0))) return;
   downloadBytes(filename, buildXlsx(tables.map((t) => tableToSheet(t, meta))));
 }

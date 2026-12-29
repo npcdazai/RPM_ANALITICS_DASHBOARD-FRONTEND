@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
-  IndianRupee, Plus, Receipt, Scale, Trash2, TrendingUp, Wallet,
+  IndianRupee, Landmark, Plus, Receipt, Scale, Trash2, TrendingUp, Wallet,
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
@@ -20,21 +20,41 @@ import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import {
-  useRpmFilters, useRpmEconomics, addRpmExpense, deleteRpmExpense,
+  useRpmEconomics, addRpmExpense, deleteRpmExpense,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import ClassTable from "@/features/rpm/components/ClassTable";
 
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
+
+/* Bridge lines from the summary: gross revenue -> GST -> net revenue -> costs -> contribution. */
+function bridgeRows(s) {
+  if (s.total_gross_revenue == null) return [];
+  const neg = (v) => (v == null ? null : -Math.abs(v));
+  return [
+    { line: "AF net revenue", amount: s.af_net_revenue },
+    { line: "Processing fee net revenue", amount: s.pf_net_revenue },
+    { line: "Interest net revenue", amount: s.int_net_revenue },
+    { line: "Charges net revenue", amount: s.charges_net_revenue },
+    { line: "= Net revenue (ex-GST)", amount: s.total_net_revenue },
+    { line: "(GST on gross revenue, already excluded)", amount: s.total_gst },
+    { line: "− Partner AF share", amount: neg(s.partner_payouts) },
+    { line: "− Variable costs", amount: neg(s.variable_costs) },
+    { line: "− Manual expenses", amount: neg(s.manual_expenses) },
+    { line: "− Prorated overhead", amount: neg(s.prorated_overhead) },
+    { line: "= Net contribution", amount: s.net_contribution },
+  ].filter((r) => r.amount != null);
+}
 
 export default function RpmEconomicsPage() {
   const { user } = useAuth();
   const canEdit = hasPermission(user, "dash.expenses.edit");
   const qc = useQueryClient();
 
-  const { range, setRange, reset, lender, setLender, filter } = useRpmFilter();
-  const filtersQ = useRpmFilters();
-  const q = useRpmEconomics(filter);
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
+  const q = useRpmEconomics({ date_from: filter.dateFrom || undefined, date_to: filter.dateTo || undefined, lender: filter.lender || undefined });
 
   const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [category, setCategory] = useState("Marketing / Acquisition");
@@ -47,6 +67,7 @@ export default function RpmEconomicsPage() {
 
   const d = q.data || {};
   const s = d.summary || {};
+  const aw = d.af_window && typeof d.af_window === "object" ? d.af_window : null;
   const gstRows = d.gst_by_lender || [];
   const chgRows = d.charges_by_lender || [];
   const daily = d.daily_series || [];
@@ -92,50 +113,53 @@ export default function RpmEconomicsPage() {
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
 
-      <RpmFilterBar reset={reset}
-        range={range}
-        setRange={setRange}
-        lender={lender}
-        setLender={setLender}
-        lenders={filtersQ.data?.lenders || []}
-      />
+      {/* No Channel Partner control: unit economics includes hand-entered expenses that carry no partner. */}
+      <RpmFilterBar f={rpmF}
+        endpoints={["/rpm/money/economics"]} />
 
       {/* Headline P&L KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="kpi-grid kpi-grid--thirds">
         <KPICard
           label="Net revenue (ex-GST)"
           value={fmtCompact(s.total_net_revenue)}
           theme="green"
           icon={IndianRupee}
-          sub={`Gross ${fmtCompact(s.total_gross_revenue)} − ${d.gst_rate_pct}% GST (${fmtCompact(s.total_gst)})`}
+          subtitle={`Gross ${fmtCompact(s.total_gross_revenue)} − ${d.gst_rate_pct}% GST (${fmtCompact(s.total_gst)})`}
         />
         <KPICard
           label="AF net revenue"
           value={fmtCompact(s.af_net_revenue)}
           theme="teal"
           icon={Receipt}
-          sub={`${formatIndian(s.af_payments)} paid (${fmtCompact(s.af_customer_paid)} customer cash)`}
+          subtitle={`${formatIndian(s.af_payments)} paid (${fmtCompact(s.af_customer_paid)} customer cash)`}
         />
         <KPICard
           label="PF + Interest net rev"
           value={fmtCompact((s.pf_net_revenue || 0) + (s.int_net_revenue || 0))}
           theme="blue"
           icon={TrendingUp}
-          sub={`${formatIndian(s.disbursed_loans)} loans · ${fmtCompact(s.principal_disbursed)} principal (Actual PF ${fmtCompact(s.actual_processing_fee)})`}
+          subtitle={`${formatIndian(s.disbursed_loans)} loans · ${fmtCompact(s.principal_disbursed)} principal (Actual PF ${fmtCompact(s.actual_processing_fee)})`}
+        />
+        <KPICard
+          label={`GST (${d.gst_rate_pct ?? 18}%)`}
+          value={fmtCompact(s.total_gst)}
+          theme="purple"
+          icon={Landmark}
+          subtitle={`on ${fmtCompact(s.total_gross_revenue)} gross revenue`}
         />
         <KPICard
           label="Total costs & payouts"
           value={fmtCompact(s.total_costs)}
           theme="amber"
           icon={Wallet}
-          sub={`Partner AF ${fmtCompact(s.partner_payouts)} · Manual OpEx ${fmtCompact(s.manual_expenses)} · Overhead ${fmtCompact(s.prorated_overhead)}`}
+          subtitle={`Partner AF ${fmtCompact(s.partner_payouts)} · Manual OpEx ${fmtCompact(s.manual_expenses)} · Overhead ${fmtCompact(s.prorated_overhead)}`}
         />
         <KPICard
           label="Net contribution"
           value={fmtCompact(s.net_contribution)}
           theme={(s.net_contribution || 0) >= 0 ? "green" : "red"}
           icon={Scale}
-          sub={`Margin ${fmtPct(s.contribution_margin_pct)} · Charges net rev ${fmtCompact(s.charges_net_revenue)}`}
+          subtitle={`Margin ${fmtPct(s.contribution_margin_pct)} · Charges net rev ${fmtCompact(s.charges_net_revenue)}`}
         />
       </div>
 
@@ -156,82 +180,72 @@ export default function RpmEconomicsPage() {
         </ResponsiveContainer>
       </ChartCard>
 
+      {/* Revenue -> contribution bridge (from the summary the endpoint returns) */}
+      <ClassTable title="From revenue to contribution" subtitle="Every line from the period summary; the last line is what we keep"
+        totalRow={false}
+        columns={[
+          { key: "line", label: "Line", fmt: "text" },
+          { key: "amount", label: "Amount", fmt: "amt" },
+        ]}
+        rows={bridgeRows(s)} rowKey={(r) => r.line} loading={q.isPending} error={q.error}
+        filename="rpm_economics_bridge.xlsx" />
+
+      {aw && (
+        <div className="rounded-2xl border border-primary-100 bg-primary-50/60 px-4 py-3 text-sm text-primary-900">
+          <strong>Partner AF share, window rule {aw.applied ? "applied" : "not applied"}</strong>
+          {aw.windows_days?.length ? ` (${aw.windows_days.join(" / ")} days from the lead)` : ""}:{" "}
+          {fmtCompact(aw.partner_share)} owed, against {fmtCompact(aw.partner_share_without_window)} without the window.
+          {" "}{fmtCompact(aw.af_outside_window)} of partner-sourced AF was paid outside the window and earns no share.
+        </div>
+      )}
+
+      {(d.af_price_tiers || []).length > 0 && (
+        <ClassTable title="AF price tiers" subtitle="Assessment fees paid, by the price paid"
+          columns={[
+            { key: "price", label: "Price (₹)", fmt: "amt", total: "none" },
+            { key: "count", label: "Payments", fmt: "int", share: true },
+            { key: "value", label: "Amount", fmt: "amt", share: true },
+          ]}
+          rows={(d.af_price_tiers || []).map((t) => ({ ...t, value: (t.price || 0) * (t.count || 0) }))}
+          rowKey={(r) => String(r.price)} filename="rpm_af_price_tiers.xlsx" />
+      )}
+
       {/* GST & Net Revenue by Lender */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm overflow-x-auto">
-        <SectionHeader icon={IndianRupee} title={`Revenue & GST breakdown by lender (${d.gst_rate_pct}% GST)`} />
-        <table className="w-full text-xs text-right border-collapse mt-2">
-          <thead>
-            <tr className="border-b border-gray-200 text-[11px] uppercase text-gray-500">
-              <th className="py-2 px-3 text-left">Lender</th>
-              <th className="py-2 px-2 text-left">AF Mode</th>
-              <th className="py-2 px-2">AF Count</th>
-              <th className="py-2 px-2">Customer AF</th>
-              <th className="py-2 px-2">AF Net Rev</th>
-              <th className="py-2 px-2">Loans</th>
-              <th className="py-2 px-2">Principal</th>
-              <th className="py-2 px-2">PF Net Rev</th>
-              <th className="py-2 px-2">Interest Net Rev</th>
-              <th className="py-2 px-2">GST</th>
-              <th className="py-2 px-2">Net Revenue</th>
-            </tr>
-          </thead>
-          <tbody>
-            {gstRows.map((r) => (
-              <tr key={r.lender} className="border-b border-gray-100 hover:bg-gray-50">
-                <td className="py-2 px-3 text-left font-semibold text-gray-800">{r.lender}</td>
-                <td className="py-2 px-2 text-left text-gray-500">{r.af_mode}</td>
-                <td className="py-2 px-2">{formatIndian(r.af_n)}</td>
-                <td className="py-2 px-2">{formatCurrency(r.af_customer)}</td>
-                <td className="py-2 px-2">{formatCurrency(r.af_rev)}</td>
-                <td className="py-2 px-2">{formatIndian(r.loans)}</td>
-                <td className="py-2 px-2">{formatCurrency(r.loan_amt)}</td>
-                <td className="py-2 px-2">{formatCurrency(r.pf_rev)}</td>
-                <td className="py-2 px-2">{formatCurrency(r.int_rev)}</td>
-                <td className="py-2 px-2 text-gray-500">{formatCurrency(r.gst)}</td>
-                <td className="py-2 px-2 font-bold text-primary-700">{formatCurrency(r.net_rev)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SectionHeader icon={IndianRupee} title={`Revenue & GST breakdown by lender (${d.gst_rate_pct}% GST)`} />
+      <ClassTable title="By lender"
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text" },
+          { key: "af_mode", label: "AF Mode", fmt: "text" },
+          { key: "af_n", label: "AF Count", fmt: "int", group: "Assessment fee" },
+          { key: "af_customer", label: "Customer AF", fmt: "amt", group: "Assessment fee" },
+          { key: "af_rev", label: "AF Net Rev", fmt: "amt", group: "Assessment fee" },
+          { key: "loans", label: "Loans", fmt: "int", group: "Loans" },
+          { key: "loan_amt", label: "Principal", fmt: "amt", group: "Loans" },
+          { key: "pf_rev", label: "PF Net Rev", fmt: "amt", group: "Loans" },
+          { key: "int_rev", label: "Interest Net Rev", fmt: "amt", group: "Loans" },
+          { key: "gst", label: "GST", fmt: "amt", group: "Net" },
+          { key: "net_rev", label: "Net Revenue", fmt: "amt", group: "Net",
+            render: (r) => <span className="font-bold text-primary-700">{formatCurrency(r.net_rev)}</span> },
+        ]}
+        rows={gstRows} rowKey={(r) => r.lender} loading={q.isPending} error={q.error} />
 
       {/* Overdue Bounce & Penal Charges Collected */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm overflow-x-auto">
-        <SectionHeader icon={Receipt} title="Overdue bounce & penal charges collected (split per Commercial Rules)" />
-        <table className="w-full text-xs text-right border-collapse mt-2">
-          <thead>
-            <tr className="border-b border-gray-200 text-[11px] uppercase text-gray-500">
-              <th className="py-2 px-3 text-left">Lender</th>
-              <th className="py-2 px-2">Loans w/ Charges</th>
-              <th className="py-2 px-2">Bounce Collected</th>
-              <th className="py-2 px-2">Penal Collected</th>
-              <th className="py-2 px-2">Total Charges</th>
-              <th className="py-2 px-2">Lender Share</th>
-              <th className="py-2 px-2">RapidMoney Gross</th>
-              <th className="py-2 px-2">GST</th>
-              <th className="py-2 px-2">RapidMoney Net Rev</th>
-            </tr>
-          </thead>
-          <tbody>
-            {chgRows.map((c) => (
-              <tr key={c.lender} className="border-b border-gray-100 hover:bg-gray-50">
-                <td className="py-2 px-3 text-left font-semibold">{c.lender}</td>
-                <td className="py-2 px-2">{formatIndian(c.loans)}</td>
-                <td className="py-2 px-2">{formatCurrency(c.bounce)}</td>
-                <td className="py-2 px-2">{formatCurrency(c.penal)}</td>
-                <td className="py-2 px-2 font-semibold">{formatCurrency(c.collected)}</td>
-                <td className="py-2 px-2 text-amber-700">{formatCurrency(c.lender_share)}</td>
-                <td className="py-2 px-2">{formatCurrency(c.rpm_gross)}</td>
-                <td className="py-2 px-2 text-gray-500">{formatCurrency(c.rpm_gst)}</td>
-                <td className="py-2 px-2 font-bold text-primary-700">{formatCurrency(c.rpm_rev)}</td>
-              </tr>
-            ))}
-            {!chgRows.length && (
-              <tr><td colSpan={9} className="py-6 text-center text-gray-400">No overdue charges collected in the selected range.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <SectionHeader icon={Receipt} title="Overdue bounce & penal charges collected (split per Commercial Rules)" />
+      <ClassTable title="Charges by lender"
+        columns={[
+          { key: "lender", label: "Lender", fmt: "text" },
+          { key: "loans", label: "Loans w/ Charges", fmt: "int", group: "Collected" },
+          { key: "bounce", label: "Bounce Collected", fmt: "amt", group: "Collected" },
+          { key: "penal", label: "Penal Collected", fmt: "amt", group: "Collected" },
+          { key: "collected", label: "Total Charges", fmt: "amt", group: "Collected" },
+          { key: "lender_share", label: "Lender Share", fmt: "amt", group: "Split" },
+          { key: "rpm_gross", label: "RapidMoney Gross", fmt: "amt", group: "Split" },
+          { key: "rpm_gst", label: "GST", fmt: "amt", group: "Split" },
+          { key: "rpm_rev", label: "RapidMoney Net Rev", fmt: "amt", group: "Split",
+            render: (c) => <span className="font-bold text-primary-700">{formatCurrency(c.rpm_rev)}</span> },
+        ]}
+        rows={chgRows} rowKey={(c) => c.lender} loading={q.isPending} error={q.error}
+        empty="No overdue charges collected in the selected range." />
 
       {/* Manual Expenses Ledger */}
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm space-y-4">

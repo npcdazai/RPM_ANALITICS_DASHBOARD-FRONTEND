@@ -13,17 +13,18 @@ import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import { AttributionTable, AttributionNote } from "@/features/rpm/components/AttributionTable";
 import {
-  useRpmFilters, useRpmSourceTotals, useRpmSourcePerformance, useRpmMediumPerformance,
+  useRpmSourceTotals, useRpmSourcePerformance, useRpmMediumPerformance,
 } from "@/features/rpm/api";
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
+import { TagQualityTable } from "@/features/rpm/components/InsightTables";
 
 /* Where visitors come from. Campaigns get their own page, as in QuickMoney:
    a channel is a standing route into the product, a campaign is something you
    switch on and off, and mixing them buries the second in the first. */
 export default function RpmChannelsPage() {
-  const { range, setRange, reset, selectPreset, setCustomRange, lender, setLender, filter } = useRpmFilter();
-  const filters = useRpmFilters();
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
   const totals = useRpmSourceTotals(filter);
   const sources = useRpmSourcePerformance(filter);
   const mediums = useRpmMediumPerformance(filter);
@@ -45,10 +46,9 @@ export default function RpmChannelsPage() {
         <LiveBadge />
       </div>
 
-      <RpmFilterBar reset={reset}
-        range={range} setRange={setRange} selectPreset={selectPreset} setCustomRange={setCustomRange}
-        lender={lender} setLender={setLender} lenders={filters.data?.lenders || []}
-      />
+      {/* No Channel Partner control: this page IS the channel report -- it breaks the partners down. */}
+      <RpmFilterBar f={rpmF}
+        endpoints={["/rpm/sources/medium", "/rpm/sources/performance", "/rpm/sources/totals"]} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Visitors" value={formatIndian(t.users)} theme="blue" icon={Users}
@@ -80,15 +80,15 @@ export default function RpmChannelsPage() {
       </ChartCard>
 
       <SectionHeader icon={Megaphone} title="Detail" />
-      <ChartCard title="By source" subtitle={`${srcRows.length} shown, busiest first`}>
-        <AttributionTable rows={srcRows} dimKey="source" dimLabel="Source"
+      <AttributionTable title="By source" subtitle={`${srcRows.length} shown, busiest first`}
+          rows={srcRows} dimKey="source" dimLabel="Source"
                           empty="No attributed traffic in this range." />
-      </ChartCard>
 
-      <ChartCard title="By medium" subtitle="utm_medium">
-        <AttributionTable rows={mediums.data || []} dimKey="medium" dimLabel="Medium"
+      <AttributionTable title="By medium" subtitle="utm_medium, with spellings of the same medium joined"
+          rows={mediums.data || []} dimKey="medium" dimLabel="Medium"
                           empty="No medium tags in this range." />
-      </ChartCard>
+
+      <TagQualityTable filter={filter} />
 
       <ChartCard title="How this is counted" subtitle="">
         <AttributionNote />
