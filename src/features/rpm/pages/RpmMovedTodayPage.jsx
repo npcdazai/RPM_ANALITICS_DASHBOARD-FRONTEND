@@ -13,28 +13,28 @@ const fmtN = (n) => (n === null || n === undefined ? "–" : Number(n).toLocaleS
 const STEP_COLS = [
   { key: "label", label: "Step", fmt: "text" },
   { key: "moved", label: "Moved today", fmt: "int", group: "Journeys that completed the step" },
-  { key: "signed_up_same_day", label: "Signed up today", fmt: "int", group: "Journeys that completed the step" },
-  { key: "earlier", label: "Earlier (journey started before)", fmt: "int", group: "Journeys that completed the step" },
-  { key: "user_earlier", label: "Returning users (registered before)", fmt: "int", group: "Journeys that completed the step" },
-  { key: "age_1d", label: "1 day", fmt: "int", group: "Past users by days since sign-up" },
-  { key: "age_2_7d", label: "2–7 d", fmt: "int", group: "Past users by days since sign-up" },
-  { key: "age_8_30d", label: "8–30 d", fmt: "int", group: "Past users by days since sign-up" },
-  { key: "age_31d_plus", label: "31+ d", fmt: "int", group: "Past users by days since sign-up" },
-  { key: "pct_earlier", label: "% earlier", fmt: "pct", ratio: ["earlier", "moved"] },
+  { key: "signed_up_same_day", label: "New sign-ups", fmt: "int", group: "Journeys that completed the step" },
+  { key: "earlier", label: "Past users", fmt: "int", group: "Journeys that completed the step" },
+  { key: "new_journey", label: "New journey today", fmt: "int", group: "Past users by when the journey they moved in started" },
+  { key: "age_1d", label: "1 day", fmt: "int", group: "Past users by when the journey they moved in started" },
+  { key: "age_2_7d", label: "2–7 d", fmt: "int", group: "Past users by when the journey they moved in started" },
+  { key: "age_8_30d", label: "8–30 d", fmt: "int", group: "Past users by when the journey they moved in started" },
+  { key: "age_31d_plus", label: "31+ d", fmt: "int", group: "Past users by when the journey they moved in started" },
+  { key: "pct_earlier", label: "% past users", fmt: "pct", ratio: ["earlier", "moved"] },
 ];
 
 const TREND_COLS = [
   { key: "date", label: "Date", fmt: "text" },
   { key: "journeys_moved", label: "Journeys moved", fmt: "int" },
-  { key: "same_day", label: "Signed up same day", fmt: "int", pctOf: "journeys_moved", pctLabel: "% same day" },
-  { key: "earlier", label: "Earlier (past users)", fmt: "int", pctOf: "journeys_moved", pctLabel: "% earlier" },
+  { key: "same_day", label: "New sign-ups", fmt: "int", pctOf: "journeys_moved", pctLabel: "% new" },
+  { key: "earlier", label: "Past users", fmt: "int", pctOf: "journeys_moved", pctLabel: "% past" },
 ];
 
 /**
  * Convert → Pipeline now → Moved today (24-Dec-2026, contract M).
- * How many journeys moved forward on a day, and were they new (signed up the
- * same day) or past users coming back? A journey "moved" at a step when it
- * completed that step on the date; age = completion date − sign-up date.
+ * How many journeys moved forward on a day, and were they new sign-ups
+ * (the person registered that day) or past users coming back? A journey "moved"
+ * at a step when it completed that step on the date.
  */
 export default function RpmMovedTodayPage() {
   const rpmF = useRpmFilter();
@@ -49,7 +49,9 @@ export default function RpmMovedTodayPage() {
   const notReady = q.isError && [404, 405, 501].includes(q.error?.response?.status);
   const moved = d.journeys_moved;
   const earlier = d.of_which_earlier;
-  const sameDay = moved !== undefined && earlier !== undefined ? moved - earlier : undefined;
+  const newMoved = d.of_which_same_day;
+  // All sign-ups of the day, as on the other pages; null when a filter is on.
+  const allNew = d.new_signups ?? undefined;
   const pct = (a, b) => (b ? `${((100 * a) / b).toFixed(1)}% of journeys moved` : undefined);
   const dayLabel = date === isoToday() ? "today" : date;
 
@@ -59,7 +61,7 @@ export default function RpmMovedTodayPage() {
         <div>
           <h1 className="page-title">Moved today</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Journeys that completed a step on the day, split into users who signed up that day and past users.
+            Journeys that completed a step on the day, split into new sign-ups (registered that day) and past users.
           </p>
         </div>
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
@@ -87,15 +89,18 @@ export default function RpmMovedTodayPage() {
           <div className="kpi-grid kpi-grid--thirds">
             <KPICard label={`Journeys moved ${dayLabel}`} value={q.isPending ? null : fmtN(moved)} loading={q.isPending}
               theme="purple" icon={MoveRight} subtitle="each journey once, however many steps it moved" />
-            <KPICard label="Of which past users" value={q.isPending ? null : fmtN(earlier)} loading={q.isPending}
-              theme="amber" icon={History} subtitle={pct(earlier, moved)} />
-            <KPICard label="Signed up the same day" value={q.isPending ? null : fmtN(sameDay)} loading={q.isPending}
-              theme="green" icon={UserPlus} subtitle={pct(sameDay, moved)} />
+            <KPICard label="Past users who moved" value={q.isPending ? null : fmtN(earlier)} loading={q.isPending}
+              theme="amber" icon={History} 
+              subtitle={pct(earlier, moved) && `${pct(earlier, moved)} · ${fmtN(d.of_which_new_journey)} started a new journey`} />
+            <KPICard label={allNew !== undefined ? `New sign-ups ${dayLabel}` : "New sign-ups who moved"}
+              value={q.isPending ? null : fmtN(allNew ?? newMoved)} loading={q.isPending}
+              theme="green" icon={UserPlus} 
+              subtitle={allNew !== undefined ? pct(newMoved, moved) : pct(newMoved, moved)} />
           </div>
 
           <ClassTable
             title={`Steps completed on ${date}`}
-            subtitle="Journey order. Age = completion date − sign-up date."
+            subtitle="Journey order. New = the person registered that day; past = registered before."
             columns={STEP_COLS}
             rows={q.isPending ? null : steps}
             loading={q.isPending}
@@ -108,7 +113,7 @@ export default function RpmMovedTodayPage() {
 
           <ClassTable
             title="Last 30 days"
-            subtitle="Journeys moved per day: signed up the same day vs past users (the first load can take ~2 min)"
+            subtitle="Journeys moved per day: new sign-ups vs past users (the first load can take ~2 min)"
             columns={TREND_COLS}
             rows={trendQ.isPending ? null : trend}
             loading={trendQ.isPending}

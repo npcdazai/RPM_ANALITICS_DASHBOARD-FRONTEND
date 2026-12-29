@@ -159,7 +159,7 @@ export default function ClassTable({
               ))}
             </tbody>
             {total && (
-              <tfoot>
+              <tfoot className={maxHeight ? "sticky bottom-0 z-10 bg-white" : undefined}>
                 <tr className="bg-primary-50/60 font-semibold border-t-2 border-primary-200">
                   {cols.map((c) => (
                     <td key={c.key} className={`px-3 py-2 tabular-nums ${align(c) === "right" ? "text-right whitespace-nowrap" : ""}`}>

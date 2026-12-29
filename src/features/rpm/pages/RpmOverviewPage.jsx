@@ -1,5 +1,5 @@
 import {
-  Banknote, CheckCircle, TrendingUp, Users, UserPlus, XCircle, Hourglass, PieChart as PieIcon, Activity,
+  CheckCircle, TrendingUp, Users, Hourglass, PieChart as PieIcon, Activity,
 } from "lucide-react";
 import {
   ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -7,6 +7,7 @@ import {
 } from "recharts";
 import { formatIndian, fmtCompact, formatCurrency } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
+import FlowStrip, { FlowByLender } from "@/features/rpm/components/FlowStrip";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -16,8 +17,7 @@ import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, STATUS_COLOUR, GRID, AXIS } from "@/features/rpm/theme";
 import {
   useRpmOverview, useRpmStatusBreakdown,
-  useRpmLenderPerformance, useRpmDailyTrend,
-  useRpmAfDaily, useRpmAfByLender, useRpmExecutiveSummary,
+  useRpmDailyTrend, useRpmAfDaily, useRpmExecutiveSummary,
 } from "@/features/rpm/api";
 import { deltaBadge } from "@/features/rpm/lib/livePace";
 import { useRpmFilter } from "@/features/rpm/filters";
@@ -27,16 +27,14 @@ import ClassTable from "@/features/rpm/components/ClassTable";
 
 export default function RpmOverviewPage() {
   const rpmF = useRpmFilter();
-  const { lender, filter } = rpmF;
+  const { filter } = rpmF;
 
   const overview = useRpmOverview(filter);
   const statuses = useRpmStatusBreakdown(filter);
-  const lenders = useRpmLenderPerformance(filter);
   const trend = useRpmDailyTrend(filter);
-  // Gap batch 3 (round 2): prior-period change badges, AF line, AF by lender.
+  // Gap batch 3 (round 2): prior-period change badges, AF line.
   const exec = useRpmExecutiveSummary(filter);
   const afDaily = useRpmAfDaily(filter);
-  const afLender = useRpmAfByLender(filter);
 
   if (overview.isPending) return <LoadingSpinner />;
   if (overview.isError && !overview.data)
@@ -44,10 +42,6 @@ export default function RpmOverviewPage() {
 
   const d = overview.data || {};
   const statusRows = statuses.data || [];
-  const afByLender = Object.fromEntries((afLender.data || []).map((r) => [r.lender, r]));
-  const lenderRows = (lenders.data || []).filter((r) => r.applications > 0).map((r) => ({
-    ...r, af_paid: afByLender[r.lender]?.payments ?? null, af_amount: afByLender[r.lender]?.amount ?? null,
-  }));
   const afByDay = Object.fromEntries((afDaily.data || []).map((r) => [r.day, r.payments]));
   const trendRows = (trend.data || []).map((r) => ({ ...r, af_paid: afByDay[r.day] ?? 0 }));
   const dl = exec.data?.delta || {};
@@ -68,27 +62,17 @@ export default function RpmOverviewPage() {
 
       <RpmFilterBar f={rpmF}
 
-        endpoints={["/rpm/trends/daily", "/rpm/lenders/performance", "/rpm/overview", "/rpm/status-breakdown",
-          "/rpm/executive/summary", "/rpm/af/daily", "/rpm/af/by-lender"]} />
+        endpoints={["/rpm/trends/daily", "/rpm/flow/by-lender", "/rpm/overview", "/rpm/status-breakdown",
+          "/rpm/executive/summary", "/rpm/af/daily"]} />
 
-      {/* Headline funnel: sign-ups -> applications -> approved -> disbursed,
-          then the book. Sign-ups are the real top -- roughly seven people
-          register for every one who reaches a lender -- so the two counts are
-          shown side by side and never conflated. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7 gap-4">
-        <KPICard label="Sign Ups" value={formatIndian(d.signups)} theme="purple" icon={UserPlus}
-                 subtitle={d.signups_all_lenders && lender
-                   ? "all lenders \u00b7 a sign-up has no lender yet"
-                   : `${d.application_rate_pct ?? 0}% went on to apply${d.signups_as_of ? ` \u00b7 as of ${d.signups_as_of}` : ""}`} />
-        <KPICard label="Applications" value={formatIndian(d.applications)} theme="blue" icon={Activity}
-                 subtitle={`${formatIndian(d.customers)} customers`} badge={badge("applications")} />
-        <KPICard label="Approved" value={formatIndian(d.approved)} theme="light-blue" icon={CheckCircle}
-                 subtitle={`${d.approval_pct ?? 0}% of applications`} badge={badge("approval_pct")} />
-        <KPICard label="Rejected" value={formatIndian(d.rejected)} theme="red" icon={XCircle}
-                 subtitle={`${d.rejection_pct ?? 0}% of applications`} badge={badge("rejection_pct")} />
-        <KPICard label="Disbursals" value={formatIndian(d.disbursed)} theme="navy" icon={Banknote}
-                 subtitle={`${d.disbursal_pct ?? 0}% of applications · ${d.signup_to_disbursal_pct ?? 0}% of sign-ups`}
-                 badge={badge("disbursed")} />
+      <FlowStrip filter={filter} />
+      <FlowByLender filter={filter} />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KPICard label="Sent to lender" value={formatIndian(d.applications)} theme="blue" icon={Activity}
+                 subtitle="applications made in these dates" badge={badge("applications")} />
+        <KPICard label="Approved by lender" value={formatIndian(d.approved)} theme="light-blue" icon={CheckCircle}
+                 subtitle={`${d.approval_pct ?? 0}% of sent to lender`} badge={badge("approval_pct")} />
         <KPICard label="Disbursed Amount" value={fmtCompact(d.gross_amount)} theme="sunset" icon={TrendingUp}
                  subtitle={`avg ${formatCurrency(d.avg_ticket)}`} badge={badge("gross_amount")} />
         <KPICard label="In Pipeline" value={formatIndian(d.in_pipeline)} theme="amber" icon={Hourglass}
@@ -150,20 +134,6 @@ export default function RpmOverviewPage() {
           rows={statusRows} rowKey={(r) => r.status} loading={statuses.isPending} error={statuses.error} />
       </div>
 
-      <SectionHeader icon={Users} title="Lender Performance" />
-      <ClassTable title="By Lender" subtitle="Not affected by the lender filter — this is the comparison"
-        columns={[
-          { key: "lender", label: "Lender", fmt: "text" },
-          { key: "applications", label: "Applications", fmt: "int" },
-          { key: "disbursed", label: "Disbursed", fmt: "int", pctOf: "applications", pctLabel: "Disbursal %" },
-          { key: "rejected", label: "Rejected", fmt: "int", pctOf: "applications", pctLabel: "Rejection %" },
-          { key: "af_paid", label: "AF paid", fmt: "int", group: "Assessment fee" },
-          { key: "af_amount", label: "AF ₹", fmt: "amt", group: "Assessment fee" },
-          { key: "outstanding", label: "Outstanding", fmt: "lakh" },
-        ]}
-        note="AF paid = fees paid in the window on their payment date, by the lender on the fee report."
-        rows={lenderRows} rowKey={(r) => r.lender} loading={lenders.isPending} error={lenders.error}
-        chart={{ x: "lender", series: ["applications", "disbursed", "rejected"] }} />
     </div>
   );
 }

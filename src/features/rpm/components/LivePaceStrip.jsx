@@ -46,11 +46,11 @@ export default function LivePaceStrip() {
       <Tile label="AVERAGE FEE"
         value={fp?.avg_fee != null ? `₹${formatIndian(Math.round(fp.avg_fee))}` : "–"}
         sub={fp ? `Yesterday's whole day: ${formatIndian(fp.yesterday_total)} fees` : "Not available yet"} />
-      <Tile testId="pace-rejection" label="REJECTION RATE TODAY"
+      <Tile testId="pace-rejection" label="LOANS REFUSED BY LENDER TODAY"
         value={rp?.today?.pct != null ? `${Number(rp.today.pct).toFixed(1)}%` : "–"}
         tone={toneFor(rp?.change_pp, false)}
         sub={rp?.today
-          ? `${formatIndian(rp.today.rejected)} of ${formatIndian(rp.today.applications)} applications · ${signedPct(rp.change_pp, " pp")} vs yesterday (${rp.yesterday?.pct ?? "–"}%)`
+          ? `${formatIndian(rp.today.rejected)} of ${formatIndian(rp.today.applications)} loans sent to a lender · ${signedPct(rp.change_pp, " pp")} vs yesterday (${rp.yesterday?.pct ?? "–"}%)`
           : rejQ.isPending ? "Loading…" : "No applications yet today"} />
     </div>
   );

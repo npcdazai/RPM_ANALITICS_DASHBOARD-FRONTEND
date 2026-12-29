@@ -13,7 +13,7 @@ import { GEO_PATH, useRpmFilterSupportMap, useRpmGeo } from "@/features/rpm/api"
 import { useRpmFilter } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 import { endpointListed } from "@/features/rpm/lib/funnelSplit";
-import { GEO_COLS, GEO_LEVELS, NOT_CAPTURED, normaliseGeo, topBy } from "@/features/rpm/lib/geo";
+import { GEO_COLS, GEO_LEVELS, NOT_CAPTURED, normaliseGeo, plural, topBy } from "@/features/rpm/lib/geo";
 
 /*
  * Overview → By region (round 2): port of QuickMoney's "By Region" tab.
@@ -61,7 +61,7 @@ export default function RpmRegionPage() {
   const range = rpmF.range.from ? `${rpmF.range.from} to ${rpmF.range.to}` : rpmF.range.label;
 
   const chartData = useMemo(() => [...rows]
-    .filter((r) => r[metric])
+    .filter((r) => r[metric] && !r.grouped)
     .sort((a, b) => b[metric] - a[metric])
     .slice(0, CHART_TOP)
     .map((r) => ({ region: r.region, v: r[metric], share: totals[metric] ? (r[metric] / totals[metric]) * 100 : 0 })),
@@ -69,7 +69,7 @@ export default function RpmRegionPage() {
 
   const topDisb = topBy(rows, "disbursals");
   const topAmt = topBy(rows, "disbursed_amount");
-  const active = rows.filter((r) => r.disbursals).length;
+  const active = rows.filter((r) => r.disbursals && !r.grouped).length;
   const loading = listed === true && q.isPending;
   const tableRows = unknown ? [...rows, unknown] : rows;
   const pick = (name) => setSelected((cur) => (cur === name ? "" : name));
@@ -104,12 +104,12 @@ export default function RpmRegionPage() {
             <KPICard theme="orange" icon={Wallet} eyebrow={`Top ${levelLabel.toLowerCase()}`} label="Highest amount disbursed"
               loading={loading} value={topAmt?.region ?? "—"} onClick={topAmt ? () => pick(topAmt.region) : undefined}
               subtitle={topAmt ? `${fmtVal("disbursed_amount", topAmt.disbursed_amount)} · ${totals.disbursed_amount ? Math.round((topAmt.disbursed_amount / totals.disbursed_amount) * 100) : 0}% of total` : range} />
-            <KPICard theme="navy" icon={MapPin} eyebrow="Coverage" label={`${levelLabel}s with disbursals`}
+            <KPICard theme="navy" icon={MapPin} eyebrow="Coverage" label={`${plural(levelLabel)} with disbursals`}
               loading={loading} value={formatIndian(active)}
               subtitle={`${levelLabel} known for ${coverage.disbursals ?? "—"}% of disbursals`} />
           </div>
 
-          <ChartCard title={`Top ${CHART_TOP} ${levelLabel.toLowerCase()}s by ${COL[metric].label.toLowerCase()}`}
+          <ChartCard title={`Top ${CHART_TOP} ${plural(levelLabel.toLowerCase())} by ${COL[metric].label.toLowerCase()}`}
             subtitle={`${range} · click a bar to select it`}>
             <div className="mb-3">
               <Seg label="Metric" value={metric} onChange={setMetric} options={GEO_COLS.map((c) => [c.key, c.label])} />
@@ -140,7 +140,7 @@ export default function RpmRegionPage() {
             )}
           </ChartCard>
 
-          <ClassTable title={`All ${levelLabel.toLowerCase()}s: ${range}`}
+          <ClassTable title={`All ${plural(levelLabel.toLowerCase())}: ${range}`}
             subtitle={selected ? `Selected: ${selected} · click a row to select or clear` : "Click a row to select it, a column to sort"}
             columns={[
               { key: "region", label: levelLabel, fmt: "text", render: (r) => (
@@ -151,9 +151,10 @@ export default function RpmRegionPage() {
             ]}
             rows={tableRows} rowKey={(r) => r.region} loading={loading} error={q.error}
             onRowClick={(r) => pick(r.region)}
+            maxHeight={720}
             chart={{ x: "region", series: ["disbursals"], type: "bar" }}
             filename={`rpm_by_${level}.xlsx`}
-            note={`${levelLabel} is captured at KYC, so it is known for ${
+            note={`${level === "city" ? "Villages and different spellings are counted under the main city or district of their pincode. " : ""}${levelLabel} is captured at KYC, so it is known for ${
               GEO_COLS.filter((c) => coverage[c.key] != null).map((c) => `${coverage[c.key]}% of ${c.label.toLowerCase()}`).join(", ") || "—"
             }. "${NOT_CAPTURED}" = journeys that never reached KYC.`} />
         </>

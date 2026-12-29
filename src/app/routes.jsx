@@ -82,8 +82,6 @@ const RpmFreshRepeatPage = page(() => import("@/features/rpm/pages/RpmFreshRepea
 const RpmAlertsPage = page(() => import("@/features/rpm/pages/RpmAlertsPage"));
 const RpmFunnelPage = page(() => import("@/features/rpm/pages/RpmFunnelPage"));
 const RpmRegionPage = page(() => import("@/features/rpm/pages/RpmRegionPage"));
-const RpmFunnelByDayPage = page(() => import("@/features/rpm/pages/RpmFunnelByDayPage"));
-const RpmConversionPage = page(() => import("@/features/rpm/pages/RpmConversionPage"));
 const RpmAssessmentFeesPage = page(() => import("@/features/rpm/pages/RpmAssessmentFeesPage"));
 const RpmInFunnelPage = page(() => import("@/features/rpm/pages/RpmInFunnelPage"));
 const RpmTargetPage = page(() => import("@/features/rpm/pages/RpmTargetPage"));
@@ -386,7 +384,6 @@ const RPM_FUNNEL = tabbed({
   path: "/rapidmoney/funnel", label: "Funnel", icon: Clock,
   tabs: [
     rpmTab("funnel", "Funnel", RpmFunnelPage),
-    rpmTab("by-day", "By day", RpmFunnelByDayPage),
     rpmTab("time", "Time taken", RpmTimeTakenPage),
     rpmTab("stages", "Stages and waiting", RpmStagesPage),
   ],
@@ -410,7 +407,6 @@ const RPM_CREADY_BRE = tabbed({
     rpmTab("score", "Score bands", creadyTab("RpmCreadyScoreTab")),
   ],
 });
-const RPM_CONVERSION = rpmPage("/rapidmoney/conversion", "Conversion funnel", Funnel, RpmConversionPage);
 const RPM_KYC = rpmPage("/rapidmoney/kyc", "KYC", ShieldCheck, RpmKycPage);
 const RPM_FEES = rpmPage("/rapidmoney/fees", "Assessment fees", Receipt, RpmAssessmentFeesPage);
 const RPM_REJECTIONS = rpmPage("/rapidmoney/rejections", "Rejections", Ban, RpmRejectionsPage);
@@ -519,7 +515,7 @@ export const NAV_SECTIONS = [
   { label: "Overview",      items: [RPM_HOME] },
   { label: "Performance",   items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY, RPM_QUARTERLY, RPM_YEARLY] },
   { label: "Acquire",       items: [RPM_CHANNELS, RPM_CAMPAIGNS, RPM_PARTNERS] },
-  { label: "Convert",       items: [RPM_FUNNEL, RPM_PIPELINE, RPM_CREADY_BRE, RPM_CONVERSION, RPM_KYC, RPM_FEES,
+  { label: "Convert",       items: [RPM_FUNNEL, RPM_PIPELINE, RPM_CREADY_BRE, RPM_KYC, RPM_FEES,
                                     RPM_REJECTIONS] },
   { label: "Lend",          items: [RPM_DISBURSALS, RPM_LENDERS, RPM_LIMITS] },
   { label: "Collect",       items: [RPM_COLLECTIONS_MIS, RPM_COLLECTIONS, RPM_REPAYMENTS, RPM_NPA,
@@ -562,6 +558,8 @@ export const UNLISTED_ROUTES = [
  * target's ?tab= wins). Bookmarks and shared links keep working.
  */
 export const REDIRECTS = [
+  // One Funnel page since 29-Dec-2026: Conversion funnel and By day are on it.
+  { from: "/rapidmoney/conversion", to: "/rapidmoney/funnel" },
   // Every page but Overview lives under /rapidmoney, so that is what people
   // type. It is not a route of its own; send it to Overview rather than to
   // the not-found page.

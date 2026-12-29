@@ -76,7 +76,7 @@
 .filter-loading-banner {
   position: sticky;
   top: 0;
-  z-index: 40;
+  z-index: 20;   /* under the pinned filter bar */
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -93,6 +93,24 @@
 .rpm-loading :is(.card, .kpi-card, table, .recharts-responsive-container):not(:is(.card, .kpi-card, [data-filter-bar]) *):not([data-filter-bar]) {
   opacity: 0.45;
   transition: opacity 0.2s ease;
+}
+
+/* The date / lender / channel bar stays on screen while the page scrolls
+   (29-Dec-2026). A bar inside a heading row pins with its row: a sticky element
+   only sticks within its own parent. Not on phones, where it would fill the screen. */
+@media (min-width: 1024px) {
+  main .space-y-6 > [data-testid="rpm-filter-bar"],
+  main .space-y-6 > :has(> [data-testid="rpm-filter-bar"]) {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin-left: -0.75rem;
+    margin-right: -0.75rem;
+    padding: 0.6rem 0.75rem;
+    background: rgb(var(--qm-page-bg, 247 249 233) / 0.97);
+    border-bottom: 1px solid #e5e7eb;
+    border-radius: 0 0 0.75rem 0.75rem;
+  }
 }
 
 /* Global request indicator (components/GlobalFetchIndicator.jsx). */

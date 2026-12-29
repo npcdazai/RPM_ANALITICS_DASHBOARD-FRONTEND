@@ -32,7 +32,7 @@ export function normaliseGeo(data, level = "state") {
   let unknown = null;
   for (const r of list) {
     const name = nameOf(r, level);
-    const row = { region: name ?? NOT_CAPTURED };
+    const row = { region: name ?? NOT_CAPTURED, ...(r.grouped ? { grouped: true } : {}) };
     for (const c of GEO_COLS) {
       const v = num(c.key === "fees" ? (r.fees ?? r.af_paid ?? r.fees_paid) : r[c.key]);
       row[c.key] = v;
@@ -63,7 +63,10 @@ export function normaliseGeo(data, level = "state") {
   return { rows, unknown, totals, coverage, levels };
 }
 
-/** Top region by `key` (null when none has a value). */
+/** Top region by `key` (null when none has a value); a line that adds up many small ones is not a region. */
 export function topBy(rows, key) {
-  return (rows || []).reduce((best, r) => ((r[key] ?? 0) > (best?.[key] ?? 0) ? r : best), null);
+  return (rows || []).reduce((best, r) => (!r.grouped && (r[key] ?? 0) > (best?.[key] ?? 0) ? r : best), null);
 }
+
+/** "city" -> "cities". */
+export const plural = (label) => (label.endsWith("y") ? `${label.slice(0, -1)}ies` : `${label}s`);

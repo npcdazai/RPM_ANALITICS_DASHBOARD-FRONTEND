@@ -390,7 +390,7 @@ export default function RpmTargetPage() {
           value={formatIndian(k.mtd_started)}
           theme="blue"
           icon={Activity}
-          subtitle={k.target_started ? `target ${formatIndian(k.target_started)}` : "workflows started"}
+          subtitle={[k.target_started ? `target ${formatIndian(k.target_started)}` : null, "new sign-ups + returning people"]}
         />
         <KPICard
           label="MTD Collections"

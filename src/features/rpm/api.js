@@ -180,6 +180,17 @@ export const useRpmLeads = (f, { status, q, limit = 50, offset = 0 } = {}) =>
     params: { ...(channelParams(f) || {}), ...(status ? { status } : {}), ...(q ? { q } : {}), limit, offset },
   });
 
+/* The four headline numbers every page shares (components/FlowStrip). */
+export const useRpmFlow = (f, opts) => useApiQuery("/rpm/flow", { params: channelParams(f), ...opts });
+export const useRpmFlowBySource = (f) =>
+  useApiQuery("/rpm/flow/by-source", { params: channelParams({ ...f, channel: undefined }), refresh: REFRESH.slow });
+
+export const useRpmFlowByLender = (f) =>
+  useApiQuery("/rpm/flow/by-lender", { params: channelParams({ dateFrom: f?.dateFrom, dateTo: f?.dateTo, channel: f?.channel }), refresh: REFRESH.slow });
+
+export const useRpmFlowRejections = (f) =>
+  useApiQuery("/rpm/flow/rejections", { params: channelParams(f), refresh: REFRESH.slow });
+
 export const useRpmJourneyFunnel = (f) =>
   useApiQuery("/rpm/journey/funnel", { params: channelParams(f) });
 

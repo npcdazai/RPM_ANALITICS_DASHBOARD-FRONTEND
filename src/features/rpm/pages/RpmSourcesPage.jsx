@@ -4,6 +4,7 @@ import {
 } from "recharts";
 import { formatIndian } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
+import FlowStrip, { FlowBySource } from "@/features/rpm/components/FlowStrip";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -52,6 +53,10 @@ export default function RpmSourcesPage() {
       <RpmFilterBar f={rpmF}
 
         endpoints={["/rpm/campaigns/performance", "/rpm/sources/medium", "/rpm/sources/performance", "/rpm/sources/totals"]} />
+
+      <FlowStrip filter={filter} />
+
+      <FlowBySource filter={filter} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard label="Visitors" value={formatIndian(t.users)} theme="blue" icon={Users}

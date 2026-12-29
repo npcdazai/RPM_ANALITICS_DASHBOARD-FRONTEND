@@ -55,7 +55,7 @@ export function pivotFunnelByLender(results = []) {
       lender, key,
       started: n(sm.started), completed: n(sm.completed), rejected: n(sm.rejected),
       in_progress: n(sm.in_progress), completed_pct: n(sm.completed_pct), rejected_pct: n(sm.rejected_pct),
-      af_reached: af,
+      af_reached: n(sm.af_paid) ?? af,
     });
   }
   return { rows: order.map((st) => byStep[st]), lenders };
@@ -67,7 +67,7 @@ export function byLenderColumns(lenders = []) {
   for (const l of lenders) {
     cols.push({ key: l.key, label: "Reached", fmt: "int", group: l.lender, total: "none" });
     cols.push({ key: `${l.key}__first`, label: "% of start", fmt: "pct", group: l.lender, total: "none" });
-    cols.push({ key: `${l.key}__af`, label: "% of AF paid", fmt: "pct", group: l.lender, total: "none" });
+    cols.push({ key: `${l.key}__af`, label: "% of fee step", fmt: "pct", group: l.lender, total: "none" });
   }
   return cols;
 }

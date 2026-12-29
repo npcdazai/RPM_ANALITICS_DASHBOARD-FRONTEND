@@ -89,7 +89,7 @@ export function DeclineSplitTable({ filter }) {
   const q = useRpmDeclineSplit(filter);
   return (
     <ClassTable title="Real refusal or technical failure?"
-      subtitle="KYC-stage rejections, split by the error the lender's system returned"
+      subtitle="KYC-stage rejections by the day KYC started, split by the error the lender's system returned"
       note="A technical failure is not a credit decision: these customers can be sent again."
       columns={[
         { key: "label", label: "Type", fmt: "text" },
@@ -151,7 +151,7 @@ export function RejectionCategoriesTable({ filter }) {
   const q = useRpmRejectionCategories(filter);
   return (
     <ClassTable title="Rejections by category" loading={q.isPending} error={q.error}
-      subtitle={q.data ? `${formatIndian(q.data.total)} rejected journeys, by the day the journey started` : ""}
+      subtitle={q.data ? `${formatIndian(q.data.total)} rejected journeys, by the day of the rejection` : ""}
       note="The category is read from the recorded reason. “Our rules” are rejections made by RapidMoney before or on behalf of the lender."
       columns={[
         { key: "category", label: "Category", fmt: "text" },

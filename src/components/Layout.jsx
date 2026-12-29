@@ -135,10 +135,10 @@ export default function Layout() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto scrollbar-thin">
+        <nav className="flex-1 px-3 pb-4 space-y-1 overflow-y-auto scrollbar-thin">
           {sections.map((section) => (
             <div key={section.label}>
-              <p className="px-3 mb-2 mt-3 text-[10px] font-semibold text-primary-300/50 uppercase tracking-widest">
+              <p className="sticky top-0 z-10 bg-primary-800 rounded-md px-3 py-1.5 mb-1 mt-3 text-[10px] font-semibold text-primary-200/80 uppercase tracking-widest">
                 {section.label}
               </p>
               {section.items.map((item) => (

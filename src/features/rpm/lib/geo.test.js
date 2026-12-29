@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOT_CAPTURED, normaliseGeo, topBy } from "./geo";
+import { NOT_CAPTURED, normaliseGeo, plural, topBy } from "./geo";
 
 describe("geo normaliser", () => {
   it("splits the not-captured row out and computes coverage", () => {
@@ -37,5 +37,13 @@ describe("normaliseGeo with the backend /geo shape", () => {
     expect(out.unknown.signups).toBe(90);
     expect(out.coverage.signups).toBe(10);
     expect(out.coverage.fees).toBe(80);
+  });
+});
+
+describe("smaller regions grouped in one line", () => {
+  it("is never the top region", () => {
+    const { rows } = normaliseGeo({ rows: [{ region: "Pune", disbursals: 3 }, { region: "900 smaller pincodes together", disbursals: 90, grouped: true }] });
+    expect(topBy(rows, "disbursals").region).toBe("Pune");
+    expect([plural("city"), plural("State")]).toEqual(["cities", "States"]);
   });
 });

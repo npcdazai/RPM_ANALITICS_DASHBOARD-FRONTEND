@@ -14,6 +14,7 @@ import ErrorState from "@/components/ErrorState";
 import LiveBadge from "@/components/LiveBadge";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import KPICard from "@/components/common/KPICard";
+import FlowStrip from "@/features/rpm/components/FlowStrip";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 
 const fmtVal = (v, fmt) => {
@@ -35,7 +36,7 @@ const fmtCompactOrVal = (v, fmt) => {
    not listed is not dropped -- it lands in the trailing group, so a metric
    added to the backend still appears without a change here. */
 const KPI_GROUPS = [
-  { title: "Acquisition", keys: ["started", "avg_started_day"] },
+  { title: "Acquisition", keys: ["signups", "avg_signups_day", "started"] },
   { title: "Assessment fees", keys: ["af_paid", "af_amount", "avg_af"] },
   { title: "KYC", keys: ["kyc_started", "kyc_approved", "kyc_rejected"] },
   { title: "Loan applications", keys: ["applications", "approved", "rejected", "approval_pct"] },
@@ -128,7 +129,6 @@ export default function RpmPeriodView({
   controls,
   rpmF,
   endpoints = [],
-  lender,
   completeOnly,
   setCompleteOnly,
   historyTitle = "History",
@@ -210,61 +210,12 @@ export default function RpmPeriodView({
         </div>
       )}
 
-      {/* Headline KPI Cards. Sign Ups leads: it is the top of the funnel, and
-          every rate below is only legible once you know how many people the
-          day actually brought in. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8 gap-4">
-        <PeriodCard
-          label="Sign Ups"
-          theme="purple"
-          value={formatIndian(k.signups)}
-          sub={lender
-            ? "all lenders \u00b7 a sign-up has no lender yet"
-            : `${formatIndian(k.avg_signups_day)} / day${hasPrev && k.signups_prev != null ? ` \u00b7 prior ${formatIndian(k.signups_prev)}` : ""}`}
-          cur={k.signups}
-          prev={k.signups_prev}
-          icon={UserPlus}
-        />
-        <PeriodCard
-          label="Sign Up → AF"
-          theme="light-blue"
-          value={k.signup_to_af_pct != null ? `${k.signup_to_af_pct}%` : "—"}
-          sub={`${k.signup_to_disb_pct ?? 0}% reach disbursal${hasPrev && k.signup_to_af_prev != null ? ` \u00b7 prior ${k.signup_to_af_prev}%` : ""}`}
-          cur={k.signup_to_af_pct}
-          prev={k.signup_to_af_prev}
-          icon={Percent}
-        />
-        <PeriodCard
-          label="Journeys Started"
-          theme="blue"
-          value={formatIndian(k.started)}
-          /* Exceeds sign-ups when people who registered earlier come back and
-             begin a fresh application -- 374 of them on the day this was
-             questioned. Both numbers are right; only the labels were silent. */
-          sub={[`${formatIndian(k.avg_started_day)} / day${hasPrev && k.started_prev != null ? ` \u00b7 prior ${formatIndian(k.started_prev)}` : ""}`,
-                "includes returning users, so it can exceed sign-ups"]}
-          cur={k.started}
-          prev={k.started_prev}
-          icon={Activity}
-        />
-        <PeriodCard
-          label="AF Payments"
-          theme="amber"
-          value={formatIndian(k.af_paid)}
-          sub={`${fmtCompact(k.af_amount)}${hasPrev && k.af_prev != null ? ` · prior ${formatIndian(k.af_prev)}` : ""}`}
-          cur={k.af_paid}
-          prev={k.af_prev}
-          icon={IndianRupee}
-        />
-        <PeriodCard
-          label="Disbursals"
-          theme="navy"
-          value={formatIndian(k.disbursed)}
-          sub={hasPrev && k.disbursed_prev != null ? `prior ${formatIndian(k.disbursed_prev)}` : "completed disbursals"}
-          cur={k.disbursed}
-          prev={k.disbursed_prev}
-          icon={Banknote}
-        />
+      {/* The same four numbers as every page, against the comparison period. */}
+      <FlowStrip filter={{ ...rpmF.filter, dateFrom: rng.d0, dateTo: rng.d1 }}
+        prev={hasPrev ? { ...rpmF.filter, dateFrom: rng.prev_d0, dateTo: rng.prev_d1 } : undefined}
+        prevLabel={rng.prior} enabled={Boolean(rng.d0)} />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <PeriodCard
           label="Disbursed ₹"
           theme="sunset"
@@ -309,7 +260,7 @@ export default function RpmPeriodView({
               formatter={(v, n) => [n === "Disbursed ₹" ? fmtCompact(v) : formatIndian(v), n]}
             />
             <Legend />
-            <Bar yAxisId="l" dataKey="started" name="Journeys started" fill={RPM.applications} />
+            <Bar yAxisId="l" dataKey="signups" name="Sign-ups" fill={RPM.applications} />
             <Bar yAxisId="l" dataKey="af_paid" name="AF payments" fill={RPM.brand} />
             <Bar yAxisId="l" dataKey="disbursed" name="Disbursals" fill={RPM.disbursals} />
             <Line yAxisId="r" type="monotone" dataKey="gross_amount" name="Disbursed ₹" stroke={RPM.amount} dot={false} />
@@ -442,7 +393,7 @@ export default function RpmPeriodView({
       <ClassTable title="History ledger (event dates)" subtitle="Reverse chronological order"
         columns={[
           { key: "period", label: "Period", fmt: "text" },
-          { key: "started", label: "Started", fmt: "int" },
+          { key: "signups", label: "Sign-ups", fmt: "int" },
           { key: "af_paid", label: "AF Paid", fmt: "int" },
           { key: "af_amount", label: "AF ₹", fmt: "lakh" },
           { key: "disbursed", label: "Disbursed", fmt: "int" },
@@ -453,7 +404,7 @@ export default function RpmPeriodView({
           { key: "on_time_pct", label: "On time %", fmt: "pct", total: "none" },
         ]}
         rows={[...history].reverse()} rowKey={(r) => r.period}
-        chart={{ x: "period", series: ["started", "af_paid", "disbursed"], type: "line" }} />
+        chart={{ x: "period", series: ["signups", "af_paid", "disbursed"], type: "line" }} />
 
       {/* By Lender & By Source */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">

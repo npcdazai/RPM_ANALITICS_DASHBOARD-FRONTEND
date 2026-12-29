@@ -60,7 +60,7 @@ describe("route config", () => {
       ["Overview", ["Overview"]],
       ["Performance", ["Target vs actual", "Daily", "Monthly", "Quarterly", "Yearly"]],
       ["Acquire", ["Channels", "Campaigns", "Channel partners"]],
-      ["Convert", ["Funnel", "Pipeline now", "BRE funnel (CRIF + Credeau)", "Conversion funnel", "KYC", "Assessment fees", "Rejections"]],
+      ["Convert", ["Funnel", "Pipeline now", "BRE funnel (CRIF + Credeau)", "KYC", "Assessment fees", "Rejections"]],
       ["Lend", ["Disbursals", "Lenders", "Lender limits"]],
       ["Collect", ["Collections MIS", "Collections", "Repayments", "NPA", "Collection allocation"]],
       ["Customers", ["Customers"]],

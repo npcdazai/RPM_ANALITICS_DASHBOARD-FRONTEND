@@ -49,7 +49,7 @@ function SplitTable({ data, title, groups }) {
       cols.push({ key: `${key}_pct_prev`, label: "% of previous", fmt: "pct", group: label, total: "none" });
     }
   }
-  return <ClassTable title={title} columns={cols} rows={rows} rowKey={(r) => r.step} totalRow={false}
+  return <ClassTable title={title} subtitle="Everyone who started a journey in these dates, including people who signed up earlier and came back, so it is more than sign-ups." columns={cols} rows={rows} rowKey={(r) => r.step} totalRow={false}
     filename="rpm_funnel_fresh_repeat.xlsx" />;
 }
 
@@ -86,12 +86,12 @@ export function FunnelByLender({ filter, selectedLenders = [] }) {
   return (
     <div className="space-y-4">
       <ClassTable title="Lenders at a glance"
-        subtitle="Journeys started in the window, by the lender on the journey. Journeys with no lender yet are not in any column."
+        subtitle="People who signed up in these dates and were given this lender. People with no lender yet are not here."
         columns={[
           { key: "lender", label: "Lender", fmt: "text" },
-          { key: "started", label: "Started", fmt: "int" },
-          { key: "af_reached", label: "AF paid", fmt: "int", pctOf: "started", pctLabel: "AF % of started" },
-          { key: "completed", label: "Completed", fmt: "int", pctOf: "started", pctLabel: "Completed %" },
+          { key: "started", label: "Sign-ups", fmt: "int" },
+          { key: "af_reached", label: "AF paid", fmt: "int", pctOf: "started", pctLabel: "AF %" },
+          { key: "completed", label: "Disbursed", fmt: "int", pctOf: "started", pctLabel: "Disbursed %" },
           { key: "rejected", label: "Rejected", fmt: "int", pctOf: "started", pctLabel: "Rejected %" },
           { key: "in_progress", label: "In progress", fmt: "int" },
         ]}
@@ -100,7 +100,7 @@ export function FunnelByLender({ filter, selectedLenders = [] }) {
         filename="rpm_funnel_lenders.xlsx" />
 
       <ClassTable title="Funnel by lender"
-        subtitle="Each step counts journeys that reached it or went further, per lender. % of AF paid is shown from the AF step on."
+        subtitle="Each step counts people who reached it or went further, per lender."
         columns={byLenderColumns(ls)} rows={rows} rowKey={(r) => r.step} totalRow={false}
         loading={loading && !rows.length} filename="rpm_funnel_by_lender.xlsx"
         note={failed.length ? `Could not load: ${failed.join(", ")}.` : undefined} />

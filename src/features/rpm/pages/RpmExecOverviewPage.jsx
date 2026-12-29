@@ -3,6 +3,7 @@ import {
   Banknote, CreditCard, Download, IndianRupee, Percent, TrendingUp, UserPlus,
 } from "lucide-react";
 import KPICard from "@/components/common/KPICard";
+import FlowStrip, { FlowBySource } from "@/features/rpm/components/FlowStrip";
 import LiveBadge from "@/components/LiveBadge";
 import { fmt } from "@/features/intel/lib/intelFormat";
 import { downloadTables } from "@/features/collections/lib/xlsx";
@@ -15,7 +16,6 @@ const CARD_LOOK = [
   [UserPlus, "purple"], [CreditCard, "blue"], [Banknote, "navy"],
   [IndianRupee, "sunset"], [Percent, "green"], [TrendingUp, "orange"],
 ];
-const SHADES = ["bg-primary-700", "bg-primary-600", "bg-primary-500", "bg-primary-400"];
 const ORDER = ["target", "funnel", "bridge", "attention", "table", "other"];
 
 function Seg({ value, onChange, options, label }) {
@@ -102,26 +102,6 @@ function TargetTable({ s }) {
   );
 }
 
-function FunnelBlock({ s }) {
-  const rows = s.rows || [];
-  const top = Math.max(1, ...rows.map((r) => Number(r.value) || 0));
-  return (
-    <Card title={s.title} note={s.note}>
-      <ol className="p-5 space-y-2" aria-label={s.title}>
-        {rows.map((r, i) => (
-          <li key={r.key || i} className="space-y-1">
-            <div className={`${SHADES[i % SHADES.length]} text-white rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap`}
-              style={{ width: `${Math.max(0, (100 * (Number(r.value) || 0)) / top)}%`, minWidth: "12rem" }}>
-              {r.label} {fmt(r.value, "int")}
-            </div>
-            {r.note && <p className="text-xs text-gray-500 pl-3">↓ {r.note}</p>}
-          </li>
-        ))}
-      </ol>
-    </Card>
-  );
-}
-
 function BridgeBlock({ s }) {
   const rows = s.rows || [];
   return (
@@ -193,7 +173,10 @@ export default function RpmExecOverviewPage() {
 
   const q = useRpmExecOverview(rpmF.filter, { basis, asOf });
   const d = q.data || {};
-  const kpis = (d.kpis || []).slice(0, 6);
+  // The first three (sign-ups, AF, disbursed) are in the flow strip, with their targets.
+  const kpis = (d.kpis || []).slice(3, 6);
+  const targetsFor = Object.fromEntries((d.kpis || []).slice(1, 3).filter((k) => k.target).map((k) => [
+    k.key, [`${fmt(k.target, k.fmt)} target \u00b7 ${k.pct_of_target}% done`]]));
   const sections = [...(d.sections || [])].sort((a, b) => ORDER.indexOf(sectionKind(a)) - ORDER.indexOf(sectionKind(b)));
   const notReady = q.isError && [404, 405, 501].includes(q.error?.response?.status);
   const basisUsed = d.period?.basis_used;
@@ -226,7 +209,7 @@ export default function RpmExecOverviewPage() {
           <>
             <Seg label="Basis" value={shownBasis} onChange={(v) => setParam("basis", v, "event")}
               options={[["event", "Event dates", "each step counted on its own date"],
-                ["cohort", "Signup cohort", "steps of the journeys that started in the dates", cohortOff]]} />
+                ["cohort", "Signup cohort", "what the sign-ups of the dates did later", cohortOff]]} />
             <Seg label="As of" value={asOf} onChange={(v) => setParam("as_of", v, "now")}
               options={[["now", "As of now"], ["range_end", "As of range end"]]} />
           </>
@@ -244,9 +227,11 @@ export default function RpmExecOverviewPage() {
         </div>
       ) : (
         <>
+          <FlowStrip filter={rpmF.filter} extra={targetsFor} />
+
           <div className="kpi-grid kpi-grid--thirds" data-testid="exec-kpis">
-            {(q.isPending ? Array.from({ length: 6 }, () => null) : kpis).map((k, i) => {
-              const [Icon, theme] = CARD_LOOK[i % CARD_LOOK.length];
+            {(q.isPending ? Array.from({ length: 3 }, () => null) : kpis).map((k, i) => {
+              const [Icon, theme] = CARD_LOOK[(i + 3) % CARD_LOOK.length];
               if (!k) return <KPICard key={i} loading icon={Icon} theme={theme} />;
               const t = targetLines(k);
               return (
@@ -258,10 +243,12 @@ export default function RpmExecOverviewPage() {
             })}
           </div>
 
+          <FlowBySource filter={rpmF.filter} />
+
           {sections.map((s, i) => {
             const kind = sectionKind(s);
             if (kind === "target") return <TargetTable key={i} s={s} />;
-            if (kind === "funnel") return <FunnelBlock key={i} s={s} />;
+            if (kind === "funnel") return null; // the strip on top is this funnel
             if (kind === "bridge") return <BridgeBlock key={i} s={s} />;
             if (kind === "attention") return <AttentionBlock key={i} s={s} />;
             if (s.columns) return <TargetTable key={i} s={s} />;

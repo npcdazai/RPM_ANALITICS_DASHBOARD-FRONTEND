@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Clock, CheckCircle, Ban, Activity, TrendingDown, Timer, Layers, ChevronLeft, ChevronRight, Eye, Repeat } from "lucide-react";
+import { Activity, Clock, CheckCircle, Ban, IndianRupee, UserPlus, TrendingDown, Timer, Layers, ChevronLeft, ChevronRight, Eye, Repeat } from "lucide-react";
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell,
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
 import { formatIndian } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
+import FlowStrip from "@/features/rpm/components/FlowStrip";
+import FunnelByDay from "@/features/rpm/components/FunnelByDay";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -77,21 +79,18 @@ export default function RpmFunnelPage() {
   const d = funnel.data || {};
   const s = d.summary || {};
   const steps = d.steps || [];
-  const outcomes = d.outcomes || [];
-  const rejSteps = d.rejections_by_step || [];
   const tat = d.turnaround || {};
   const overallTat = tat.overall || {};
   const lenderTat = tat.by_lender || [];
-  const topRej = rejSteps[0];
   const sd = stageQ.data || {};
   const ss = sd.summary || {};
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">Funnel &amp; Turnaround</h1>
+        <h1 className="page-title">Funnel</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Where journeys stop, and how long completed journeys take
+          How many signed up, paid, got a loan or were rejected, and at which step
         </p>
       </div>
 
@@ -101,6 +100,8 @@ export default function RpmFunnelPage() {
           endpoints={["/rpm/bi/funnel/stage-inspector", "/rpm/journey/funnel", "/rpm/funnel/repeat", "/rpm/funnel/repeat-gap"]} />
       </div>
 
+      <FlowStrip filter={filter} />
+
       <FunnelViewSwitch value={view} onChange={setView} />
 
       {view === "fresh-repeat" && <FunnelFreshRepeat filter={filter} />}
@@ -108,70 +109,42 @@ export default function RpmFunnelPage() {
 
       {view === "overall" && (<>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPICard
-          label="Journeys Started"
-          value={formatIndian(s.started)}
-          theme="blue"
-          icon={Activity}
-          subtitle={[`${formatIndian((s.in_progress || 0) - (s.expired || 0))} still in progress · ${formatIndian(s.expired)} expired`,
-                     "includes returning users, so it can exceed sign-ups"]}
-        />
-        <KPICard
-          label="Completed"
-          value={formatIndian(s.completed)}
-          theme="green"
-          icon={CheckCircle}
-          subtitle={`${s.completed_pct ?? 0}% of started`}
-        />
-        <KPICard
-          label="Rejected"
-          value={formatIndian(s.rejected)}
-          theme="red"
-          icon={Ban}
-          subtitle={topRej ? `${s.rejected_pct ?? 0}% · peak at ${topRej.label}` : `${s.rejected_pct ?? 0}% of started`}
-        />
-        <KPICard
-          label="Median Journey Time"
-          value={fmtHours(overallTat.median_hours)}
-          theme="amber"
-          icon={Clock}
-          subtitle={`p90 ${fmtHours(overallTat.p90_hours)} · time spent in completed journeys`}
-        />
+      <SectionHeader icon={TrendingDown} title="What these sign-ups have done till now" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <KPICard label="Sign-ups" value={formatIndian(s.started)} theme="purple" icon={UserPlus} />
+        <KPICard label="AF paid" value={formatIndian(s.af_paid)} theme="amber" icon={IndianRupee}
+          subtitle={`${s.af_paid_pct ?? 0}% of sign-ups`} />
+        <KPICard label="Disbursed" value={formatIndian(s.completed)} theme="green" icon={CheckCircle}
+          subtitle={`${s.completed_pct ?? 0}% of sign-ups`} />
+        <KPICard label="Rejected" value={formatIndian(s.rejected)} theme="red" icon={Ban}
+          subtitle={`${s.rejected_pct ?? 0}% of sign-ups`} />
+        <KPICard label="Still in progress" value={formatIndian(s.in_progress)} theme="blue" icon={Clock}
+          subtitle={s.expired ? `${formatIndian(s.expired)} with no activity for 30+ days` : `${s.in_progress_pct ?? 0}% of sign-ups`} />
       </div>
+      <p className="text-xs text-gray-500">
+        Disbursed + Rejected + Still in progress = Sign-ups. Some people go on without paying a fee, so more people can be past the fee step than have paid.
+      </p>
 
-      <SectionHeader icon={TrendingDown} title="Cumulative Step Funnel" />
       <ChartCard
-        title="Step reach (monotonically cumulative)"
-        subtitle="Each step counts workflows that reached it or any later step (completed workflows count through Disbursement)"
+        title="How far these sign-ups got"
+        subtitle="Each bar is everyone who reached the step: moved on, rejected there, or still waiting there"
       >
         <ResponsiveContainer width="100%" height={560}>
-          <BarChart
-            data={steps}
-            layout="vertical"
-            margin={{ top: 8, right: 32, bottom: 8, left: 10 }}
-          >
+          <BarChart data={steps.filter((x) => !x.legacy)} layout="vertical" margin={{ top: 8, right: 32, bottom: 8, left: 10 }}>
             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={RPM.grid} />
             <XAxis type="number" tickFormatter={(v) => formatIndian(v)} {...AXIS} />
-            <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 11 }} interval={0} />
-            <Tooltip
-              {...TOOLTIP_STYLE}
-              formatter={(v, _n, p) => [
-                `${formatIndian(v)} (${p.payload.pct_of_first ?? 0}% of started · drop ${formatIndian(p.payload.drop_from_previous)})`,
-                "Reached",
-              ]}
-            />
-            <Bar dataKey="reached" name="Reached" radius={[0, 6, 6, 0]}>
-              {steps.map((r) => (
-                <Cell key={r.step} fill={r.legacy ? RPM.baseline : RPM.disbursals} />
-              ))}
-            </Bar>
+            <YAxis type="category" dataKey="label" width={170} tick={{ fontSize: 11 }} interval={0} />
+            <Tooltip {...TOOLTIP_STYLE} formatter={(v, name) => [formatIndian(v), name]} />
+            <Legend />
+            <Bar dataKey="moved_on" name="Moved on" stackId="s" fill="#16a34a" />
+            <Bar dataKey="rejected_here" name="Rejected here" stackId="s" fill="#dc2626" />
+            <Bar dataKey="in_progress_here" name="Waiting here" stackId="s" fill="#f59e0b" />
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
 
-      <ClassTable title="Step-by-step funnel detail"
-        subtitle="Drop from previous step plus current standing (in progress, rejected, completed) · click a step to inspect it"
+      <ClassTable title="Step by step"
+        subtitle="Reached = Moved on + Rejected here + Waiting here. Click a step to see who is there."
         totalRow={false}
         columns={[
           { key: "label", label: "Step", fmt: "text", render: (r) => (
@@ -183,38 +156,19 @@ export default function RpmFunnelPage() {
             </>
           ) },
           { key: "reached", label: "Reached", fmt: "int" },
-          { key: "pct_of_first", label: "% of Sign-up", fmt: "pct" },
-          { key: "drop_from_previous", label: "Drop from prev", fmt: "int" },
-          { key: "drop_pct", label: "Drop %", fmt: "pct" },
+          { key: "pct_of_first", label: "% of sign-ups", fmt: "pct" },
+          { key: "moved_on", label: "Moved on", fmt: "int", render: (r) => (r.outcome ? "—" : formatIndian(r.moved_on)) },
           { key: "rejected_here", label: "Rejected here", fmt: "int",
             render: (r) => (r.rejected_here ? <span className="text-red-700 font-medium">{formatIndian(r.rejected_here)}</span> : "—") },
-          { key: "in_progress_here", label: "In progress here", fmt: "int",
+          { key: "in_progress_here", label: "Waiting here", fmt: "int",
             render: (r) => (r.in_progress_here ? formatIndian(r.in_progress_here) : "—") },
         ]}
-        rows={steps} rowKey={(r) => r.step} loading={funnel.isPending} error={funnel.error}
-        onRowClick={(r) => !r.legacy && selectStep(r.step)} />
+        rows={steps.filter((x) => !x.legacy || x.in_progress_here || x.rejected_here)} rowKey={(r) => r.step} loading={funnel.isPending} error={funnel.error}
+        onRowClick={(r) => !r.legacy && !r.outcome && selectStep(r.step)} />
 
-      <SectionHeader icon={Ban} title="Where Journeys Ended" />
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <ClassTable title="Journey outcomes" subtitle="Distribution across overall_status in selected window"
-          columns={[
-            { key: "label", label: "Outcome", fmt: "text" },
-            { key: "count", label: "Journeys", fmt: "int", share: true, shareLabel: "Share" },
-          ]}
-          rows={outcomes} rowKey={(o) => o.status} loading={funnel.isPending} error={funnel.error} />
+      <FunnelByDay filter={filter} />
 
-        <ClassTable title="Where rejections stopped"
-          subtitle="Rejected workflows grouped by current_step — the real drop-off picture"
-          columns={[
-            { key: "label", label: "Step", fmt: "text" },
-            { key: "count", label: "Rejected", fmt: "int", share: true, shareLabel: "% of Rejected" },
-            { key: "pct_of_started", label: "% of Started", fmt: "pct", total: "sum" },
-          ]}
-          rows={rejSteps} rowKey={(r) => r.step} loading={funnel.isPending} error={funnel.error}
-          empty="No rejected workflows in this window." />
-      </div>
-
-      <SectionHeader icon={Timer} title="Time Spent in Completed Journeys" />
+      <SectionHeader icon={Timer} title="Time taken by people who got a loan" />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <ChartCard
           title="Completed journey duration by lender"
@@ -247,11 +201,11 @@ export default function RpmFunnelPage() {
           loading={funnel.isPending} error={funnel.error} />
       </div>
 
-      <SectionHeader icon={Layers} title="Interactive Stage Deep-Dive Investigation" />
+      <SectionHeader icon={Layers} title="Look inside one step" />
       <div className="bg-white rounded-2xl border border-primary-100 p-4 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {steps.filter((x) => !x.legacy).map((st) => (
+            {steps.filter((x) => !x.legacy && !x.outcome).map((st) => (
               <button
                 key={st.step}
                 type="button"
@@ -437,7 +391,7 @@ export default function RpmFunnelPage() {
           sees a customer's first journey. Anchored on their first repayment,
           so this is the lifetime repeat rate rather than a snapshot that
           punishes anyone who repaid last week. */}
-      <SectionHeader icon={Repeat} title="Repeated customer funnel" />
+      <SectionHeader icon={Repeat} title="Customers who came back" />
       {repeat.isError && !repeat.data ? (
         <ErrorState error={repeat.error} onRetry={repeat.refetch} />
       ) : (
