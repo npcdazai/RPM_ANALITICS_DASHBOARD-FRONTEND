@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import { notifyError } from "@/lib/notify";
 import KPICard from "@/components/common/KPICard";
 import ClassTable from "@/features/rpm/components/ClassTable";
@@ -268,9 +269,9 @@ export default function RpmAllocPage() {
             <BarChart data={byTeam}>
               <CartesianGrid {...GRID} vertical={false} />
               <XAxis dataKey="team" {...AXIS} />
-              <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+              <YAxis {...AXIS} tickFormatter={moneyAxis} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="emi_due" name="Allocated EMI Due" fill={RPM.applications} radius={[4, 4, 0, 0]} />
               <Bar dataKey="recovered_amt" name="Recovered" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -284,7 +285,7 @@ export default function RpmAllocPage() {
               <XAxis dataKey="period" {...AXIS} />
               <YAxis {...AXIS} />
               <Tooltip contentStyle={TOOLTIP_STYLE} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="self_cases" name="Internal (Self)" stackId="c" fill={RPM.disbursals} />
               <Bar dataKey="agency_cases" name="Agency" stackId="c" fill={RPM.amount} radius={[4, 4, 0, 0]} />
             </BarChart>

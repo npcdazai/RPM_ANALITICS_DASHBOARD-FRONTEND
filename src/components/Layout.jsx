@@ -7,9 +7,10 @@ import GlobalFetchIndicator from "./GlobalFetchIndicator";
 import FilterLoadingBanner from "./FilterLoadingBanner";
 import useNewKeyLoading from "@/hooks/useNewKeyLoading";
 import { NAV_SECTIONS } from "@/app/routes";
-import { subTabLinks } from "@/lib/tabs";
 import { withSharedFilters } from "@/features/rpm/filters";
 import LoadingSpinner from "./LoadingSpinner";
+import MoneySwitch from "@/components/MoneySwitch";
+import { useMoneyUnit } from "@/lib/moneyUnit";
 import RouteErrorBoundary from "./RouteErrorBoundary";
 import { Menu, X, UserPlus, ChevronRight, LogOut } from "lucide-react";
 
@@ -45,31 +46,6 @@ function visibleSections(sections, user) {
     .filter((section) => section.items.length > 0);
 }
 
-function SubTabs({ item, user, pathname, search, onPick }) {
-  if (!item.tabs) return null;
-  const links = subTabLinks(item, (p) => hasPermission(user, p), pathname, search);
-  if (!links.length) return null;
-  return (
-    <div className="ml-6 mt-0.5 mb-1 border-l border-white/10 pl-2 space-y-0.5">
-      {links.map((l) => (
-        <Link
-          key={l.key}
-          to={l.to}
-          onClick={onPick}
-          onMouseEnter={() => l.tab.Component?.preload?.()}
-          data-testid={`side-tab-${item.path}-${l.key}`}
-          aria-current={l.active ? "page" : undefined}
-          className={`block px-3 py-1.5 rounded-lg text-[13px] transition-colors ${
-            l.active ? "bg-white/10 text-white font-semibold" : "text-primary-200/60 hover:bg-white/5 hover:text-white"
-          }`}
-        >
-          {l.label}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 export default function Layout() {
   const { user, logout } = useAuth();
   // Before the page renders, so its download buttons follow the permission.
@@ -78,6 +54,8 @@ export default function Layout() {
   const { pathname, search } = useLocation();
   // Filter / tab change: banner + dimmed figures while new keys load.
   const newLoad = useNewKeyLoading();
+  // A new money unit redraws the page (the data is cached, nothing is fetched again).
+  const money = useMoneyUnit();
   // Presentational only — controls the off-canvas drawer below the lg breakpoint.
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -150,6 +128,7 @@ export default function Layout() {
                   onMouseEnter={() => item.Component.preload?.()}
                   onFocus={() => item.Component.preload?.()}
                   onClick={closeSidebar}
+                  title={item.tabs?.length > 1 ? item.tabs.map((t) => t.label).join(" · ") : undefined}
                   className={({ isActive }) =>
                     `group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
                       isActive
@@ -179,9 +158,6 @@ export default function Layout() {
                     </>
                   )}
                 </NavLink>
-                {/* Sub-pages always listed, so the whole dashboard is visible
-                    from the side panel (no tab strip on the page). */}
-                <SubTabs item={item} user={user} pathname={pathname} search={search} onPick={closeSidebar} />
                 </div>
               ))}
               {section.label !== "Affiliate Portal" && <div className="my-3 border-t border-white/8" />}
@@ -251,7 +227,8 @@ export default function Layout() {
           <FilterLoadingBanner active={newLoad.active} slow={newLoad.slow} />
           <div className={`p-4 sm:p-6 lg:p-6 xl:p-8 max-w-[1600px] w-full ${newLoad.active ? "rpm-loading" : ""}`}
                aria-busy={newLoad.active || undefined}>
-            <RouteErrorBoundary resetKey={pathname}>
+            <MoneySwitch />
+            <RouteErrorBoundary key={money} resetKey={pathname}>
               <Suspense fallback={<LoadingSpinner />}>
                 <Outlet />
               </Suspense>

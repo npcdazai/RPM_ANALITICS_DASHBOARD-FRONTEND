@@ -6,7 +6,7 @@
  * Column spec:
  *   key      row field
  *   label    header
- *   fmt      "text" | "int" | "amt" (₹, grouped) | "lakh" (₹ x.xx L) | "pct" | "dec" | "date"
+ *   fmt      "text" | "int" | "amt" / "lakh" (₹ total, in the chosen unit) | "rupee" (one customer or an average: full ₹) | "pct" | "dec" | "date"
  *   group    header group (contiguous columns with the same group share one top cell)
  *   total    "sum" (default for int/amt/lakh) | "none" | "avg" | (rows, totals) => value
  *   ratio    [numKey, denKey] for a % column: the Total row is sum(num)/sum(den)*100
@@ -16,7 +16,9 @@
  *   align    "left" | "right" (default: left for text, right otherwise)
  */
 
-const NUMERIC = new Set(["int", "amt", "lakh", "dec", "pct"]);
+import { money, rupees } from "@/lib/moneyUnit";
+
+const NUMERIC = new Set(["int", "amt", "lakh", "rupee", "dec", "pct"]);
 const num = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const pct = (a, b) => (num(a) === null || !num(b) ? null : (100 * Number(a)) / Number(b));
 
@@ -28,9 +30,10 @@ export function fmtCell(v, fmt) {
     case "int":
       return Number.isFinite(n) ? Math.round(n).toLocaleString("en-IN") : String(v);
     case "amt":
-      return Number.isFinite(n) ? `₹${Math.round(n).toLocaleString("en-IN")}` : String(v);
     case "lakh":
-      return Number.isFinite(n) ? `₹${(n / 1e5).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L` : String(v);
+      return Number.isFinite(n) ? money(n) : String(v);
+    case "rupee":
+      return Number.isFinite(n) ? rupees(n) : String(v);
     case "pct":
       return Number.isFinite(n) ? `${n.toFixed(1)}%` : String(v);
     case "dec":
@@ -67,6 +70,10 @@ export function computeTotals(columns, rows) {
     const vals = rows.map((r) => num(r[c.key])).filter((v) => v !== null);
     if (mode === "sum") t[c.key] = vals.length ? vals.reduce((a, b) => a + b, 0) : null;
     else if (mode === "avg") t[c.key] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  }
+  // a ratio may use a field that has no column of its own
+  for (const k of columns.filter((c) => c.ratio && !c.derived).flatMap((c) => c.ratio)) {
+    if (t[k] === undefined) t[k] = rows.reduce((a, r) => a + (num(r[k]) || 0), 0);
   }
   // ratio % columns are recomputed from the summed numerator / denominator
   for (const c of columns) {
@@ -142,14 +149,14 @@ export function nextSort(cur, key) {
   return null;
 }
 
-const XKIND = { int: "N", amt: "N", lakh: "L", dec: "L", pct: "P" };
+const MONEY = new Set(["amt", "lakh", "rupee"]);
+const XKIND = { int: "N", amt: "N", lakh: "N", rupee: "N", dec: "L", pct: "P" };
 
 /** Table for features/collections/lib/xlsx.js downloadTables(). */
 export function toXlsxTable(model, title) {
   const { cols, groups, rows, total } = model;
   const conv = (c, v) => {
     if (v === null || v === undefined) return "";
-    if (c.fmt === "lakh") return num(v) === null ? v : Number(v) / 1e5;
     if (NUMERIC.has(c.fmt)) return num(v) === null ? v : Number(v);
     return String(v);
   };
@@ -157,7 +164,7 @@ export function toXlsxTable(model, title) {
   return {
     name: String(title || "Table").slice(0, 31),
     title,
-    head: cols.map((c) => (c.fmt === "lakh" ? `${c.label} (₹ L)` : c.label)),
+    head: cols.map((c) => (MONEY.has(c.fmt) && !c.label.includes("₹") ? `${c.label} (₹)` : c.label)),
     rows: body.map((r) => cols.map((c) => conv(c, r[c.key]))),
     kinds: body.map((_, i) => (total && i === body.length - 1 ? "tot" : "")),
     xkinds: cols.map((c) => XKIND[c.fmt] || ""),

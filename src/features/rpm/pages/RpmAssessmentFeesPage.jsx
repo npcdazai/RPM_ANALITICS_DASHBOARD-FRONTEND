@@ -3,7 +3,8 @@ import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, Cell, LabelList,
 } from "recharts";
-import { formatIndian, fmtCompact, formatCurrency } from "@/lib/format";
+import { formatIndian, fmtCompact, formatRupees } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -94,7 +95,7 @@ export default function RpmAssessmentFeesPage() {
         />
         <KPICard
           label="Average Fee"
-          value={formatCurrency(s.avg_fee)}
+          value={formatRupees(s.avg_fee)}
           theme="amber"
           icon={TrendingUp}
           subtitle="per completed payment"
@@ -157,13 +158,13 @@ export default function RpmAssessmentFeesPage() {
           <ComposedChart data={dailyRows} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
             <CartesianGrid {...GRID} />
             <XAxis dataKey="day" {...AXIS} />
-            <YAxis yAxisId="l" tickFormatter={(v) => fmtCompact(v)} {...AXIS} />
+            <YAxis yAxisId="l" tickFormatter={moneyAxis} {...AXIS} />
             <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => formatIndian(v)} {...AXIS} />
             <Tooltip
               {...TOOLTIP_STYLE}
               formatter={(v, n) => [n === "Amount" ? fmtCompact(v) : formatIndian(v), n]}
             />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="l" dataKey="amount" name="Amount" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
             <Line yAxisId="r" type="monotone" dataKey="payments" name="Payments" stroke={RPM.amount} dot={false} />
           </ComposedChart>
@@ -177,7 +178,7 @@ export default function RpmAssessmentFeesPage() {
             { key: "lender", label: "Lender", fmt: "text" },
             { key: "payments", label: "Payments", fmt: "int" },
             { key: "amount", label: "Amount", fmt: "lakh" },
-            { key: "avg_fee", label: "Avg fee", fmt: "amt", total: (_r, t) => (t.payments ? t.amount / t.payments : null) },
+            { key: "avg_fee", label: "Avg fee", fmt: "rupee", total: (_r, t) => (t.payments ? t.amount / t.payments : null) },
             { key: "pct", label: "Share", fmt: "pct", total: "sum" },
           ]}
           rows={lenderRows} rowKey={(r) => r.lender} loading={byLender.isPending} error={byLender.error}

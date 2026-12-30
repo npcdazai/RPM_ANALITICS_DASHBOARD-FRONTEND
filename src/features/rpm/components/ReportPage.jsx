@@ -2,7 +2,7 @@ import LiveBadge from "@/components/LiveBadge";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
 
 /** Heading, refresh badge and shared filters of a report page. */
-export function ReportPage({ title, intro, q, rpmF, endpoints, dates, children }) {
+export function ReportPage({ title, intro, q, rpmF, endpoints, dates, support, children }) {
   const r = q?.data?.range;
   return (
     <div className="space-y-6">
@@ -12,7 +12,7 @@ export function ReportPage({ title, intro, q, rpmF, endpoints, dates, children }
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         {q && <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />}
-        {rpmF && <RpmFilterBar f={rpmF} endpoints={endpoints} dates={dates} />}
+        {rpmF && <RpmFilterBar f={rpmF} endpoints={endpoints} dates={dates} support={support} />}
       </div>
       {r?.shortened && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" role="status">

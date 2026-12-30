@@ -15,10 +15,10 @@ const fmtP = (n) => (n === null || n === undefined ? "" : `${Number(n).toFixed(1
  * (rapidmoney_crif_bureau_checks_table). Who was sent to it, what it decided
  * (pass / proceed without bureau / reject / no result) and why, and how far
  * the cleared ones got. Unit = application (its latest check in the dates).
- * Four tabs share one cached call: GET /api/rpm/bre/cready.
+ * One cached call: GET /api/rpm/bre/cready.
  */
 function useCready() {
-  const rpmF = useRpmFilter("MTD");
+  const rpmF = useRpmFilter();
   const q = useRpmCreadyBre(rpmF.filter);
   return { rpmF, q, d: q.data || {} };
 }
@@ -62,15 +62,15 @@ function Shell({ title, sub, rpmF, q, children }) {
   );
 }
 
-/** Tab 1 (default): the funnel. */
-export default function RpmCreadyFunnelTab() {
+/** Funnel, reasons, days and score bands on one page. */
+export default function RpmCreadyBrePage() {
   const { rpmF, q, d } = useCready();
   const k = d.kpis || {};
   const loading = q.isPending;
   const bars = funnelBars(d.funnel);
   const top = Math.max(1, ...bars.map((b) => b.n || 0));
   return (
-    <Shell title="BRE: funnel" rpmF={rpmF} q={q}
+    <Shell title="BRE funnel" rpmF={rpmF} q={q}
       sub="Stage 1: our CRIF bureau rules. Stage 2: Credeau, on the applications CRIF cleared. Then lender decision and disbursal.">
       <div className="kpi-grid kpi-grid--thirds">
         <KPICard label="Checked by CRIF BRE (ours)" value={loading ? null : fmtN(k.sent)} loading={loading} theme="blue" icon={Send}
@@ -118,34 +118,19 @@ export default function RpmCreadyFunnelTab() {
         </div>
       )}
 
-      <ClassTable
-        title="Funnel steps"
-        subtitle="Indented rows are outcomes: CRIF's outcomes of Checked, then Credeau's rejections of Sent to Credeau."
-        columns={[
-          { key: "label", label: "Step", fmt: "text", render: (r) => `${r.branch ? "↳ " : ""}${r.label}` },
-          { key: "n", label: "Applications", fmt: "int" },
-          { key: "pct_prev", label: "% of previous", fmt: "pct" },
-          { key: "pct_sent", label: "% of sent", fmt: "pct" },
-        ]}
-        rows={loading ? null : d.funnel || []}
-        totalRow={false}
-        loading={loading}
-        error={q.error}
-        rowKey={(r) => r.step}
-        filename="rpm_credeau_bre_funnel.xlsx"
-      />
+      <ReasonTables q={q} d={d} />
+      <DaysTable q={q} d={d} />
+      <ScoreTable q={q} d={d} />
     </Shell>
   );
 }
 
-/** Tab 2: reject reasons, with a column per lender. */
-export function RpmCreadyReasonsTab() {
-  const { rpmF, q, d } = useCready();
+/** Reject reasons, with a column per lender. */
+function ReasonTables({ q, d }) {
   const rows = (d.reasons || []).map((r) => ({ ...r, ...Object.fromEntries(
     Object.entries(r.by_lender || {}).map(([l, n]) => [`l:${l}`, n])) }));
   return (
-    <Shell title="BRE: reasons" rpmF={rpmF} q={q}
-      sub="Credeau rejections first, then every CRIF decision code (rejects first, largest first).">
+    <>
       <ClassTable
         title="Credeau rejection reasons"
         columns={reasonColumns(d.lenders || [], d.kpis?.credeau_sent)}
@@ -169,7 +154,7 @@ export function RpmCreadyReasonsTab() {
         filename="rpm_credeau_bre_reasons.xlsx"
         note="% of rejects is shown for reject codes only. The Total row adds every code, so its count equals Sent."
       />
-    </Shell>
+    </>
   );
 }
 
@@ -189,11 +174,10 @@ const CREDEAU_COLS = [
   { key: "credeau_reject_pct", label: "Credeau reject %", fmt: "pct", ratio: ["credeau_rejected", "credeau_sent"], group: "Credeau" },
 ];
 
-/** Tab 3: day by day. */
-export function RpmCreadyDaysTab() {
-  const { rpmF, q, d } = useCready();
+/** Outcome per day of the check. */
+function DaysTable({ q, d }) {
   return (
-    <Shell title="BRE: day-wise" rpmF={rpmF} q={q} sub="Per day of the CRIF check: CRIF outcome, then Credeau on the cleared ones.">
+    <>
       <ClassTable
         title="By day"
         columns={[
@@ -210,15 +194,14 @@ export function RpmCreadyDaysTab() {
         chart={{ x: "date", series: ["passed", "proceeded", "rejected", "no_result"], type: "bar", stacked: true }}
         filename="rpm_credeau_bre_days.xlsx"
       />
-    </Shell>
+    </>
   );
 }
 
-/** Tab 4: bureau score bands × outcome. */
-export function RpmCreadyScoreTab() {
-  const { rpmF, q, d } = useCready();
+/** Bureau score bands against the outcome. */
+function ScoreTable({ q, d }) {
   return (
-    <Shell title="BRE: score bands" rpmF={rpmF} q={q} sub="CRIF bureau score band against what our CRIF rules decided.">
+    <>
       <ClassTable
         title="By bureau score"
         columns={[{ key: "band", label: "Score band", fmt: "text" }, ...OUTCOME_COLS]}
@@ -229,6 +212,6 @@ export function RpmCreadyScoreTab() {
         chart={{ x: "band", series: ["passed", "proceeded", "rejected", "no_result"], type: "bar", stacked: true }}
         filename="rpm_credeau_bre_score_bands.xlsx"
       />
-    </Shell>
+    </>
   );
 }

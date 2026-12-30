@@ -84,7 +84,9 @@ const EMPTY_EXTRA = {
 };
 
 /** The filter the RapidMoney pages share, so every page behaves the same. */
-export const DEFAULT_PRESET = "Today";
+/* One default for every page (30-Dec-2026). Pages used to open on Today, MTD or
+   the last 7 / 30 days, so the same count looked different from page to page. */
+export const DEFAULT_PRESET = "MTD";
 
 /* ── The ONE shared filter (24-Dec-2026) ─────────────────────────────────────
  *
@@ -99,7 +101,7 @@ export const DEFAULT_PRESET = "Today";
  * this month today; from/to only count for Custom.
  */
 export const SHARED_FILTER_KEYS = ["preset", "from", "to", "lender", "channel"];
-export const FILTER_STORAGE_KEY = "rpm.filters.v1";
+export const FILTER_STORAGE_KEY = "rpm.filters.v2";
 
 const splitList = (v) =>
   (Array.isArray(v) ? v : String(v || "").split(","))

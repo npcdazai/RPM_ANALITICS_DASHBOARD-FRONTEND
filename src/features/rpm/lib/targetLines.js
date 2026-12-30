@@ -1,4 +1,11 @@
-import { fmt } from "@/features/intel/lib/intelFormat";
+import { fmt as plain } from "@/features/intel/lib/intelFormat";
+import { money } from "@/lib/moneyUnit";
+
+/** Totals in rupees follow the unit picked at the top of the page. */
+export const fmt = (v, f, row) => {
+  const kind = f === "auto" ? row?.fmt : f;
+  return kind === "inr" && v !== null && v !== undefined && v !== "" ? money(v) : plain(v, f, row);
+};
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 

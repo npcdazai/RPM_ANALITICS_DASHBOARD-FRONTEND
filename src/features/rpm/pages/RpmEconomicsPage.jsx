@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import { notifyError } from "@/lib/notify";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
@@ -169,9 +170,9 @@ export default function RpmEconomicsPage() {
           <ComposedChart data={daily}>
             <CartesianGrid {...GRID} vertical={false} />
             <XAxis dataKey="date" {...AXIS} />
-            <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+            <YAxis {...AXIS} tickFormatter={moneyAxis} />
             <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar dataKey="af_gross" name="AF Gross" stackId="rev" fill={RPM.applications} />
             <Bar dataKey="commission_gross" name="Commission Gross" stackId="rev" fill={RPM.disbursals} />
             <Bar dataKey="charges_gross" name="Charges Share" stackId="rev" fill={RPM.amount} radius={[4, 4, 0, 0]} />

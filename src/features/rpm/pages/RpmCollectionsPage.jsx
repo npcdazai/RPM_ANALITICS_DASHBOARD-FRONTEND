@@ -8,6 +8,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
 import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -166,9 +167,9 @@ export default function RpmCollectionsPage() {
             <BarChart data={ageing}>
               <CartesianGrid {...GRID} vertical={false} />
               <XAxis dataKey="bucket" {...AXIS} />
-              <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+              <YAxis {...AXIS} tickFormatter={moneyAxis} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="emi_unpaid" name="Unpaid EMI" fill={RPM.amount} radius={[4, 4, 0, 0]} />
               <Bar dataKey="outstanding_amt" name="Current Outstanding (incl. Charges)" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -196,9 +197,9 @@ export default function RpmCollectionsPage() {
               <BarChart data={repDaily}>
                 <CartesianGrid {...GRID} vertical={false} />
                 <XAxis dataKey="date" {...AXIS} />
-                <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+                <YAxis {...AXIS} tickFormatter={moneyAxis} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-                <Legend />
+                <Legend itemSorter={null} />
                 <Bar dataKey="early" name="Before due date" stackId="r" fill={RPM.disbursals} />
                 <Bar dataKey="on_due" name="On due date" stackId="r" fill={RPM.applications} />
                 <Bar dataKey="late" name="After due date (Late)" stackId="r" fill={RPM.amount} radius={[4, 4, 0, 0]} />
@@ -244,10 +245,10 @@ export default function RpmCollectionsPage() {
           <ComposedChart data={dueDaily}>
             <CartesianGrid {...GRID} vertical={false} />
             <XAxis dataKey="date" {...AXIS} />
-            <YAxis yAxisId="amt" {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+            <YAxis yAxisId="amt" {...AXIS} tickFormatter={moneyAxis} />
             <YAxis yAxisId="pct" orientation="right" {...AXIS} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="amt" dataKey="collected" name="Collected (₹)" stackId="d" fill={RPM.disbursals} />
             <Bar yAxisId="amt" dataKey="unpaid" name="Unpaid (₹)" stackId="d" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
             <Line yAxisId="pct" type="monotone" dataKey="recovery_pct" name="Recovery %" stroke={RPM.amount} strokeWidth={2.5} dot={false} />

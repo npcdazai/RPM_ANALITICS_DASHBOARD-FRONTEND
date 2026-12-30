@@ -29,7 +29,7 @@ export default function RpmChannelGroupsPage() {
   const { user } = useAuth();
   const canEdit = hasPermission(user, "dash.rules.edit");
   const qc = useQueryClient();
-  const rpmF = useRpmFilter("Last 30 days");
+  const rpmF = useRpmFilter();
   const { filter, channels, setChannels } = rpmF;
   const rawQ = useRpmRawChannels(filter);
   const groupsQ = useRpmChannelGroups();

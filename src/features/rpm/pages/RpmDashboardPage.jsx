@@ -1,5 +1,5 @@
 import {
-  Users, RefreshCw, Clock,
+  RefreshCw, Clock,
 } from "lucide-react";
 import { formatIndian, fmtCompact } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
@@ -29,7 +29,7 @@ export default function RpmDashboardPage() {
   if (snap.isError && !snap.data) return <ErrorState error={snap.error} onRetry={snap.refetch} />;
 
   const d = snap.data || {};
-  const su = d.signups || {}, fs = d.fees_split || {};
+  const su = d.signups || {};
   const rp = d.repayments || {}, rfd = d.rfd || {};
   const pr = d.profiles || {};
   const sent = sentQ.data?.today;
@@ -50,14 +50,7 @@ export default function RpmDashboardPage() {
           disbursed: [paid?.net != null ? `Net to customers ${fmtCompact(paid.net)}` : null, sent ? `Accepted by lender today: ${formatIndian(sent.sent)} \u00b7 ${fmtCompact(sent.amount)}` : null],
         }} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <KPICard eyebrow="Fees" label="AF paid: first time / again"
-                 value={`${formatIndian(fs.first)} / ${formatIndian(fs.repeat)}`}
-                 theme="light-blue" icon={Users}
-                 meta={`Total: ${fmtCompact(fs.first_amount)} / ${fmtCompact(fs.repeat_amount)}`}
-                 subtitle={`Yesterday: ${fmtCompact(fs.yesterday_first_amount)} / ${fmtCompact(fs.yesterday_repeat_amount)}`}
-                 badge={`${fs.repeat_share_pct ?? 0}% repeat share`} />
-
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <KPICard eyebrow="Repayments" label="Today Repayments" value={formatIndian(rp.today)}
                  theme="navy" icon={RefreshCw}
                  subtitle={[`Yesterday: ${formatIndian(rp.yesterday)}`,

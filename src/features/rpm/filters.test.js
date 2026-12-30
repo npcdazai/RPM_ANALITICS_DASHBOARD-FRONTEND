@@ -79,10 +79,10 @@ describe("shared period presets", () => {
 });
 
 describe("default period", () => {
-  it("defaults every page to Today", () => {
-    expect(DEFAULT_PRESET).toBe("Today");
+  it("opens every page on the same dates (month to date)", () => {
+    expect(DEFAULT_PRESET).toBe("MTD");
     const t = today();
-    expect(resolvePreset(PRESETS, DEFAULT_PRESET)).toEqual({ from: t, to: t });
+    expect(resolvePreset(PRESETS, DEFAULT_PRESET)).toEqual({ from: `${t.slice(0, 7)}-01`, to: t });
   });
 
   it("names a preset that actually exists", () => {

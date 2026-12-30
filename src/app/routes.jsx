@@ -4,19 +4,11 @@ import {
   AlertTriangle,
   Ban,
   Banknote,
-  BarChart3,
-  BookOpen,
   Building2,
-  CalendarDays,
-  CalendarRange,
   Clock,
-  Coins,
   Database,
   Gauge,
-  Handshake,
   Megaphone,
-  PieChart,
-  Receipt,
   Wallet,
   FileClock,
   Funnel,
@@ -26,12 +18,10 @@ import {
   LayoutDashboard,
   MessageSquare,
   ScanSearch,
-  Search,
   ShieldCheck,
   SlidersHorizontal,
   Target,
   TrendingUp,
-  UserCheck,
   UserCog,
   Users,
   Workflow,
@@ -54,18 +44,18 @@ const RulesPageLazy = page(() => import("@/features/intel/pages/RulesPage"));
 const TabbedPageLazy = page(() => import("@/components/TabbedPage"));
 
 const FunnelPage = page(() => import("@/features/analytics/pages/FunnelPage"));
-const RpmOverviewPage = page(() => import("@/features/rpm/pages/RpmOverviewPage"));
 const RpmExecOverviewPage = page(() => import("@/features/rpm/pages/RpmExecOverviewPage"));
 const RpmDashboardPage = page(() => import("@/features/rpm/pages/RpmDashboardPage"));
 const RpmKycPage = page(() => import("@/features/rpm/pages/RpmKycPage"));
 const RpmRejectionsPage = page(() => import("@/features/rpm/pages/RpmRejectionsPage"));
-const RpmSourcesPage = page(() => import("@/features/rpm/pages/RpmSourcesPage"));
 const RpmRepaymentsPage = page(() => import("@/features/rpm/pages/RpmRepaymentsPage"));
 const RpmLendersPage = page(() => import("@/features/rpm/pages/RpmLendersPage"));
 const RpmDisbursalsPage = page(() => import("@/features/rpm/pages/RpmDisbursalsPage"));
-const RpmCustomersPage = page(() => import("@/features/rpm/pages/RpmCustomersPage"));
 const RpmRepeatCustomersPage = page(() => import("@/features/rpm/pages/RpmRepeatCustomersPage"));
-const RpmLeadExplorerPage = page(() => import("@/features/rpm/pages/RpmLeadExplorerPage"));
+const RpmChannelHubPage = page(() => import("@/features/rpm/pages/RpmChannelHubPage"));
+const RpmClosuresPage = page(() => import("@/features/rpm/pages/RpmClosuresPage"));
+const RpmCohortPayPage = page(() => import("@/features/rpm/pages/RpmCohortPayPage"));
+const RpmBreComparePage = page(() => import("@/features/rpm/pages/RpmBreComparePage"));
 const RpmChannelsPage = page(() => import("@/features/rpm/pages/RpmChannelsPage"));
 const RpmCampaignsPage = page(() => import("@/features/rpm/pages/RpmCampaignsPage"));
 const RpmCampaignFunnelPage = page(() => import("@/features/rpm/pages/RpmCampaignFunnelPage"));
@@ -102,8 +92,7 @@ const RpmRulesPage = page(() => import("@/features/rpm/pages/RpmRulesPage"));
 const RpmApiMonitoringPage = page(() => import("@/features/rpm/pages/RpmApiMonitoringPage"));
 const RpmBrePage = page(() => import("@/features/rpm/pages/RpmBrePage"));
 const RpmMovedTodayPage = page(() => import("@/features/rpm/pages/RpmMovedTodayPage"));
-const creadyTab = (name) => page(() => import("@/features/rpm/pages/RpmCreadyBrePage")
-  .then((m) => ({ default: name ? m[name] : m.default })));
+const RpmCreadyBrePage = page(() => import("@/features/rpm/pages/RpmCreadyBrePage"));
 const RpmChannelGroupsPage = page(() => import("@/features/rpm/pages/RpmChannelGroupsPage"));
 const CampaignPage = page(() => import("@/features/analytics/pages/CampaignPage"));
 const CreditScorePage = page(() => import("@/features/analytics/pages/CreditScorePage"));
@@ -154,7 +143,7 @@ function tabbed({ path, label, icon, tabs, end }) {
   const Component = (props) => <TabbedPageLazy tabs={tabs} {...props} />;
   Component.displayName = `Tabbed(${label})`;
   Component.preload = () => Promise.all([TabbedPageLazy.preload(), tabs[0].Component.preload?.()]);
-  return { path, label, icon, tabs, ...(end ? { end } : {}), ...gate(tabs.map((t) => t.permission)), Component };
+  return { path, label, icon, tabs, ...(end ? { end } : {}), ...gate(tabs.flatMap((t) => t.permission)), Component };
 }
 
 // ── Pages built from several old pages ──────────────────────────────────────
@@ -331,41 +320,34 @@ const ADMIN_ITEMS = [
  */
 /* Each page asks for its own permission (29-Dec-2026); the backend enforces the
    same map (PAGE_GATES in routers/rpm.py). Pages without one need dash.overview. */
-const rpmTab = (key, label, Component, perm = "dash.overview") => classicTab(key, label, perm, Component);
+const rpmTab = (key, label, Component, perm = "dash.overview", props = {}) => ({ ...classicTab(key, label, perm, Component), props });
 const rpmPage = (path, label, icon, Component, perms = ["dash.overview"]) => ({
   path, label, icon, ...gate(perms), Component,
 });
 
-/* "/": the executive Overview first; the live day ("is today normal") and
-   the lender comparison are tabs, so the page never mixes two notions of when. */
-const RPM_HOME = tabbed({
-  path: "/", end: true, label: "Overview", icon: LayoutDashboard,
+/* 30-Dec-2026: one section per team (Growth, Operations, Collections, Risk),
+   so each team works in one place and nothing is listed twice. Old addresses
+   redirect (REDIRECTS). */
+const RPM_HOME = { ...rpmPage("/", "Overview", LayoutDashboard, RpmExecOverviewPage), end: true };
+
+// ── Growth: channels, campaigns, funnel, bringing customers back ─────────────
+const RPM_TRENDS = tabbed({
+  path: "/rapidmoney/trends", label: "Trends", icon: TrendingUp,
   tabs: [
-    rpmTab("overview", "Overview", RpmExecOverviewPage),
-    rpmTab("live", "Live today", RpmDashboardPage),
-    rpmTab("by-lender", "By lender", RpmOverviewPage),
-    rpmTab("region", "By region", RpmRegionPage),
+    rpmTab("daily", "Daily", RpmDailyPage),
+    rpmTab("monthly", "Monthly", RpmMonthlyPage),
+    rpmTab("quarterly", "Quarterly", RpmQuarterlyPage),
+    rpmTab("yearly", "Yearly", RpmYearlyPage),
   ],
 });
-
-// ── Performance ──────────────────────────────────────────────────────────────
-const RPM_TARGET = rpmPage("/rapidmoney/target", "Target vs actual", Target, RpmTargetPage);
-const RPM_DAILY = rpmPage("/rapidmoney/daily", "Daily", CalendarDays, RpmDailyPage);
-const RPM_MONTHLY = rpmPage("/rapidmoney/monthly", "Monthly", CalendarRange, RpmMonthlyPage);
-const RPM_QUARTERLY = rpmPage("/rapidmoney/quarterly", "Quarterly", PieChart, RpmQuarterlyPage);
-const RPM_YEARLY = rpmPage("/rapidmoney/yearly", "Yearly", TrendingUp, RpmYearlyPage);
-
-// ── Acquire ──────────────────────────────────────────────────────────────────
-/* Channels and Campaigns stay split as QuickMoney has them: a channel is a
-   standing route into the product, a campaign is switched on and off. The
-   combined Channels & campaigns page stays routed for anyone with the link. */
 const RPM_CHANNELS = tabbed({
-  path: "/rapidmoney/channels", label: "Channels", icon: Megaphone,
+  path: "/rapidmoney/channels", label: "Channels and partners", icon: Megaphone,
   tabs: [
-    rpmTab("channels", "Channels", RpmChannelsPage, "dash.channels"),
-    rpmTab("quality", "Source quality", RpmSourceQualityPage, "dash.channels"),
+    rpmTab("channels", "Channels", RpmChannelHubPage, "dash.channels"),
+    rpmTab("partners", "Partners and payout", RpmPartnersPage, ["dash.channels", "dash.campaigns"]),
+    rpmTab("quality", "Lead quality", RpmSourceQualityPage, "dash.channels"),
     rpmTab("hours", "Hour and weekday", RpmHourlyPage, "dash.channels"),
-    rpmTab("groups", "Channel groups", RpmChannelGroupsPage, "dash.channels"),
+    rpmTab("tags", "Mediums and tags", RpmChannelsPage, "dash.channels"),
   ],
 });
 const RPM_CAMPAIGNS = tabbed({
@@ -375,87 +357,112 @@ const RPM_CAMPAIGNS = tabbed({
     rpmTab("funnel", "Campaign funnel", RpmCampaignFunnelPage, "dash.campaigns"),
   ],
 });
-/* A partner is a route into the product, alongside its channels and campaigns. */
-const RPM_PARTNERS = rpmPage("/rapidmoney/partners", "Channel partners", Handshake, RpmPartnersPage, ["dash.channels", "dash.campaigns"]);
-const RPM_SOURCES = rpmPage("/rapidmoney/sources", "Channels & campaigns", Megaphone, RpmSourcesPage, ["dash.channels", "dash.campaigns"]);
-
-// ── Convert ──────────────────────────────────────────────────────────────────
 const RPM_FUNNEL = tabbed({
-  path: "/rapidmoney/funnel", label: "Funnel", icon: Clock,
+  path: "/rapidmoney/funnel", label: "Funnel", icon: Funnel,
   tabs: [
     rpmTab("funnel", "Funnel", RpmFunnelPage),
     rpmTab("time", "Time taken", RpmTimeTakenPage),
-    rpmTab("stages", "Stages and waiting", RpmStagesPage),
   ],
 });
-/* Where journeys stand right now, and who moved forward today. */
-const RPM_PIPELINE = tabbed({
-  path: "/rapidmoney/pipeline", label: "Pipeline now", icon: UserCheck,
+const RPM_RETARGET = tabbed({
+  path: "/rapidmoney/retargeting", label: "Retargeting", icon: Target,
   tabs: [
-    rpmTab("in-funnel", "In-funnel now", RpmInFunnelPage),
+    rpmTab("closures", "Upcoming closures", RpmClosuresPage),
+    rpmTab("in-funnel", "In the funnel now", RpmInFunnelPage),
+    rpmTab("repeat", "Repeat customers", RpmRepeatCustomersPage),
     rpmTab("moved-today", "Moved today", RpmMovedTodayPage),
   ],
 });
-/* BRE funnel (24-Dec-2026, spec C): our CRIF rules, then Credeau -- who was
-   sent, pass / proceed / reject and why, and how far the cleared ones got. */
-const RPM_CREADY_BRE = tabbed({
-  path: "/rapidmoney/bre-funnel", label: "BRE funnel (CRIF + Credeau)", icon: ScanSearch,
-  tabs: [
-    rpmTab("funnel", "Funnel", creadyTab(null)),
-    rpmTab("reasons", "Reject reasons", creadyTab("RpmCreadyReasonsTab")),
-    rpmTab("days", "Day-wise", creadyTab("RpmCreadyDaysTab")),
-    rpmTab("score", "Score bands", creadyTab("RpmCreadyScoreTab")),
-  ],
-});
-const RPM_KYC = rpmPage("/rapidmoney/kyc", "KYC", ShieldCheck, RpmKycPage);
-const RPM_FEES = rpmPage("/rapidmoney/fees", "Assessment fees", Receipt, RpmAssessmentFeesPage);
-const RPM_REJECTIONS = rpmPage("/rapidmoney/rejections", "Rejections", Ban, RpmRejectionsPage);
-
-// ── Lend ─────────────────────────────────────────────────────────────────────
-const RPM_DISBURSALS = rpmPage("/rapidmoney/disbursals", "Disbursals", Banknote, RpmDisbursalsPage);
-const RPM_LENDERS = rpmPage("/rapidmoney/lenders", "Lenders", Building2, RpmLendersPage);
-const RPM_LIMITS = rpmPage("/rapidmoney/lender-limits", "Lender limits", Gauge, RpmLenderLimitsPage);
-
-// ── Collect ──────────────────────────────────────────────────────────────────
-const RPM_COLLECTIONS_MIS = rpmPage("/rapidmoney/collections-mis", "Collections MIS", HandCoins, RpmCollectionsMisPage, ["dash.collections_mis", "dash.collections"]);
-const RPM_COLLECTIONS = rpmPage("/rapidmoney/collections", "Collections", Coins, RpmCollectionsPage, ["dash.collections", "dash.servicing_collections"]);
-const RPM_REPAYMENTS = tabbed({
-  path: "/rapidmoney/repayments", label: "Repayments", icon: Wallet,
-  tabs: [
-    rpmTab("repayments", "Repayments", RpmRepaymentsPage, "dash.repayments"),
-    rpmTab("behaviour", "How EMIs were paid", RpmPaymentBehaviourPage, "dash.repayments"),
-  ],
-});
-const RPM_NPA = rpmPage("/rapidmoney/npa", "NPA", AlertTriangle, RpmNpaPage, ["dash.npa"]);
-const RPM_ALLOC = rpmPage("/rapidmoney/alloc", "Collection allocation", UserCog, RpmAllocPage, ["dash.alloc"]);
-
-// ── Customers ────────────────────────────────────────────────────────────────
-// Customers | Repeat customers | Cohorts & retention (?tab=repeat, ?tab=cohorts).
 const RPM_CUSTOMERS = tabbed({
   path: "/rapidmoney/customers", label: "Customers", icon: Users,
   tabs: [
-    rpmTab("customers", "Customers", RpmCustomersPage),
-    rpmTab("profile", "Profile", RpmProfilePage),
+    rpmTab("profile", "Who gets a loan", RpmProfilePage),
     rpmTab("fresh-repeat", "Fresh and repeat", RpmFreshRepeatPage),
-    rpmTab("repeat", "Repeat customers", RpmRepeatCustomersPage),
-    rpmTab("cohorts", "Cohorts & retention", RpmCohortsPage),
+    rpmTab("region", "State and city", RpmRegionPage),
+    rpmTab("cohorts", "Retention", RpmCohortsPage),
   ],
 });
 
-// ── Earn ─────────────────────────────────────────────────────────────────────
-const RPM_ECONOMICS = rpmPage("/rapidmoney/economics", "Economics", IndianRupee, RpmEconomicsPage, ["dash.economics"]);
-const RPM_FORECAST = rpmPage("/rapidmoney/forecast", "Forecast", BarChart3, RpmForecastPage, ["dash.forecast"]);
+// ── Operations: today, targets, credit queue, lenders, money earned ──────────
+const RPM_LIVE = rpmPage("/rapidmoney/live", "Live today", Activity, RpmDashboardPage);
+const RPM_TARGET = rpmPage("/rapidmoney/target", "Target and achievement", Gauge, RpmTargetPage);
+const RPM_QUEUE = tabbed({
+  path: "/rapidmoney/credit-queue", label: "Credit queue", icon: Clock,
+  tabs: [
+    rpmTab("waiting", "Waiting by step", RpmStagesPage),
+    rpmTab("kyc", "KYC", RpmKycPage),
+  ],
+});
+const RPM_CREADY_BRE = tabbed({
+  path: "/rapidmoney/bre-funnel", label: "BRE funnel", icon: ScanSearch,
+  tabs: [
+    rpmTab("funnel", "Funnel and reasons", RpmCreadyBrePage),
+    rpmTab("compare", "Day, week, month", RpmBreComparePage),
+  ],
+});
+const RPM_REJECTIONS = rpmPage("/rapidmoney/rejections", "Rejections", Ban, RpmRejectionsPage);
+const RPM_LENDERS = tabbed({
+  path: "/rapidmoney/lenders", label: "Lenders and disbursals", icon: Building2,
+  tabs: [
+    rpmTab("lenders", "Lenders", RpmLendersPage),
+    rpmTab("disbursals", "Disbursals", RpmDisbursalsPage),
+    rpmTab("limits", "Lender limits", RpmLenderLimitsPage),
+  ],
+});
+const RPM_REVENUE = tabbed({
+  path: "/rapidmoney/revenue", label: "Revenue and income", icon: IndianRupee,
+  tabs: [
+    rpmTab("fees", "Assessment fees", RpmAssessmentFeesPage),
+    rpmTab("economics", "Economics", RpmEconomicsPage, "dash.economics"),
+    rpmTab("forecast", "Forecast", RpmForecastPage, "dash.forecast"),
+  ],
+});
 
-// ── Records & ops ────────────────────────────────────────────────────────────
-/* Last, like Records is for QuickMoney: the aggregate pages tell you something
-   is off, the lead explorer lets you go and look at the rows. */
-const RPM_LEADS = rpmPage("/rapidmoney/leads", "Lead explorer", Search, RpmLeadExplorerPage, ["dash.leads"]);
-const RPM_DB_HEALTH = rpmPage("/rapidmoney/database-health", "Database & quality", Database, RpmDatabaseHealthPage, ["dash.api"]);
+// ── Collections ──────────────────────────────────────────────────────────────
+const RPM_DUES = tabbed({
+  path: "/rapidmoney/collections-mis", label: "Dues and collection", icon: HandCoins,
+  tabs: [
+    rpmTab("mis", "Collections MIS", RpmCollectionsMisPage, ["dash.collections_mis", "dash.collections"]),
+    rpmTab("servicing", "Servicing", RpmCollectionsPage, ["dash.collections", "dash.servicing_collections"]),
+  ],
+});
+const RPM_REPAYMENTS = tabbed({
+  path: "/rapidmoney/repayments", label: "Who pays on time", icon: Wallet,
+  tabs: [
+    rpmTab("groups", "Customer groups", RpmCohortPayPage, "dash.repayments"),
+    rpmTab("behaviour", "How EMIs were paid", RpmPaymentBehaviourPage, "dash.repayments"),
+    rpmTab("repayments", "Payment methods", RpmRepaymentsPage, "dash.repayments"),
+  ],
+});
+const RPM_ALLOC = rpmPage("/rapidmoney/alloc", "Collection allocation", UserCog, RpmAllocPage, ["dash.alloc"]);
+
+// ── Risk ─────────────────────────────────────────────────────────────────────
+const RPM_NPA = tabbed({
+  path: "/rapidmoney/npa", label: "Overdue and NPA", icon: AlertTriangle,
+  tabs: [
+    rpmTab("npa", "NPA", RpmNpaPage, "dash.npa"),
+    rpmTab("groups", "Good and bad groups", RpmCohortPayPage, "dash.npa", { view: "risk" }),
+  ],
+});
+
+// ── Operations: alerts and rules. Admin: system and users ───────────────────
 const RPM_ALERTS = rpmPage("/rapidmoney/alerts", "Alerts and checks", AlertTriangle, RpmAlertsPage);
-const RPM_STANDARDS = rpmPage("/rapidmoney/standards", "Standards", SlidersHorizontal, RpmStandardsPage, ["dash.standards"]);
-const RPM_RULES = rpmPage("/rapidmoney/rules", "Commercial rules", BookOpen, RpmRulesPage, ["dash.rules"]);
-const RPM_API_MONITORING = rpmPage("/rapidmoney/api", "API monitoring", Activity, RpmApiMonitoringPage, ["dash.api"]);
-const RPM_BRE = rpmPage("/rapidmoney/bre", "BRE", Workflow, RpmBrePage, ["dash.bre", "dash.api"]);
+const RPM_SETTINGS = tabbed({
+  path: "/rapidmoney/rules", label: "Rules and standards", icon: SlidersHorizontal,
+  tabs: [
+    rpmTab("rules", "Commercial rules", RpmRulesPage, "dash.rules"),
+    rpmTab("standards", "Standards", RpmStandardsPage, "dash.standards"),
+    rpmTab("groups", "Channel groups", RpmChannelGroupsPage, "dash.channels"),
+  ],
+});
+const RPM_SYSTEM = tabbed({
+  path: "/rapidmoney/api", label: "System health", icon: Database,
+  tabs: [
+    rpmTab("api", "API monitoring", RpmApiMonitoringPage, "dash.api"),
+    rpmTab("database", "Database", RpmDatabaseHealthPage, "dash.api"),
+    rpmTab("lender-bre", "Lender BRE", RpmBrePage, ["dash.bre", "dash.api"]),
+  ],
+});
 
 const RPM_ADMIN_ITEMS = ADMIN_ITEMS.map((item) => ({
   ...item,
@@ -504,26 +511,16 @@ function buildSection(group) {
 }
 
 /**
- * Single source of truth for navigation. The router and the sidebar both
- * read this. Sections in flow order (24-Dec-2026): Overview · Performance ·
- * Acquire · Convert · Lend · Collect · Customers · Earn · Records & ops.
+ * Single source of truth for navigation; the router and the sidebar read this.
+ * One section per team (30-Dec-2026).
  */
 export const NAV_SECTIONS = [
-  // Same flow as the QuickMoney redesign so anyone moving between the two
-  // dashboards finds the same thing in the same place. Only the grouping is
-  // shared -- every page below reads RapidMoney's own schema.
-  { label: "Overview",      items: [RPM_HOME] },
-  { label: "Performance",   items: [RPM_TARGET, RPM_DAILY, RPM_MONTHLY, RPM_QUARTERLY, RPM_YEARLY] },
-  { label: "Acquire",       items: [RPM_CHANNELS, RPM_CAMPAIGNS, RPM_PARTNERS] },
-  { label: "Convert",       items: [RPM_FUNNEL, RPM_PIPELINE, RPM_CREADY_BRE, RPM_KYC, RPM_FEES,
-                                    RPM_REJECTIONS] },
-  { label: "Lend",          items: [RPM_DISBURSALS, RPM_LENDERS, RPM_LIMITS] },
-  { label: "Collect",       items: [RPM_COLLECTIONS_MIS, RPM_COLLECTIONS, RPM_REPAYMENTS, RPM_NPA,
-                                    RPM_ALLOC] },
-  { label: "Customers",     items: [RPM_CUSTOMERS] },
-  { label: "Earn",          items: [RPM_ECONOMICS, RPM_FORECAST] },
-  { label: "Records & ops", items: [RPM_ALERTS, RPM_LEADS, RPM_DB_HEALTH, RPM_STANDARDS, RPM_RULES,
-                                    RPM_API_MONITORING, RPM_BRE, ...RPM_ADMIN_ITEMS] },
+  { label: "Home",        items: [RPM_HOME] },
+  { label: "Growth",      items: [RPM_TRENDS, RPM_CHANNELS, RPM_CAMPAIGNS, RPM_FUNNEL, RPM_RETARGET, RPM_CUSTOMERS] },
+  { label: "Operations",  items: [RPM_LIVE, RPM_TARGET, RPM_QUEUE, RPM_CREADY_BRE, RPM_REJECTIONS, RPM_LENDERS, RPM_REVENUE, RPM_ALERTS, RPM_SETTINGS] },
+  { label: "Collections", items: [RPM_DUES, RPM_REPAYMENTS, RPM_ALLOC] },
+  { label: "Risk",        items: [RPM_NPA] },
+  { label: "Admin",       items: [RPM_SYSTEM, ...RPM_ADMIN_ITEMS] },
 ];
 
 /* The QuickMoney sections, still routed so old links resolve, but not
@@ -534,10 +531,6 @@ export const LEGACY_SECTIONS = INTEL_GROUPS.map(buildSection).filter((s) => s.it
  * Routed but deliberately absent from the sidebar (reachable by URL only).
  */
 export const UNLISTED_ROUTES = [
-  // The combined Channels & campaigns page, superseded in the sidebar by the
-  // two split pages but kept routed: links to it still work.
-  RPM_SOURCES,
-
   // KPI explorer: Overview cards -> KPI detail -> drill-down (filters in the URL).
   {
     path: "/kpi/:kpi",
@@ -558,23 +551,37 @@ export const UNLISTED_ROUTES = [
  * target's ?tab= wins). Bookmarks and shared links keep working.
  */
 export const REDIRECTS = [
-  // One Funnel page since 29-Dec-2026: Conversion funnel and By day are on it.
+  // 30-Dec-2026: menu by team. Pages that became tabs or moved.
+  ...["daily", "monthly", "quarterly", "yearly"].map((t) => ({ from: `/rapidmoney/${t}`, to: `/rapidmoney/trends?tab=${t}` })),
+  { from: "/rapidmoney/dashboard", to: "/rapidmoney/live" },
+  { from: "/rapidmoney/leads", to: "/" },                  // removed on 30-Dec-2026
+  { from: "/rapidmoney/partners", to: "/rapidmoney/channels?tab=partners" },
+  { from: "/rapidmoney/sources", to: "/rapidmoney/channels" },
+  { from: "/rapidmoney/channel-groups", to: "/rapidmoney/rules?tab=groups" },
+  { from: "/rapidmoney/pipeline", to: "/rapidmoney/retargeting?tab=in-funnel" },
+  { from: "/rapidmoney/in-funnel", to: "/rapidmoney/retargeting?tab=in-funnel" },
+  { from: "/rapidmoney/moved-today", to: "/rapidmoney/retargeting?tab=moved-today" },
+  { from: "/rapidmoney/repeat-customers", to: "/rapidmoney/retargeting?tab=repeat" },
+  { from: "/rapidmoney/closures", to: "/rapidmoney/retargeting?tab=closures" },
+  { from: "/rapidmoney/region", to: "/rapidmoney/customers?tab=region" },
+  { from: "/rapidmoney/kyc", to: "/rapidmoney/credit-queue?tab=kyc" },
+  { from: "/rapidmoney/fees", to: "/rapidmoney/revenue?tab=fees" },
+  { from: "/rapidmoney/economics", to: "/rapidmoney/revenue?tab=economics" },
+  { from: "/rapidmoney/forecast", to: "/rapidmoney/revenue?tab=forecast" },
+  { from: "/rapidmoney/disbursals", to: "/rapidmoney/lenders?tab=disbursals" },
+  { from: "/rapidmoney/lender-limits", to: "/rapidmoney/lenders?tab=limits" },
+  { from: "/rapidmoney/collections", to: "/rapidmoney/collections-mis?tab=servicing" },
+  { from: "/rapidmoney/standards", to: "/rapidmoney/rules?tab=standards" },
+  { from: "/rapidmoney/database-health", to: "/rapidmoney/api?tab=database" },
+  { from: "/rapidmoney/bre", to: "/rapidmoney/api?tab=lender-bre" },
   { from: "/rapidmoney/conversion", to: "/rapidmoney/funnel" },
-  // Every page but Overview lives under /rapidmoney, so that is what people
-  // type. It is not a route of its own; send it to Overview rather than to
-  // the not-found page.
+  // Every page but Overview lives under /rapidmoney, so that is what people type.
   { from: "/rapidmoney", to: "/" },
-  { from: "/rapidmoney/repeat-customers", to: "/rapidmoney/customers?tab=repeat" },
-  // 24-Dec-2026 regroup: pages that became tabs.
-  { from: "/rapidmoney/dashboard", to: "/?tab=live" },
   { from: "/rapidmoney/overview", to: "/" },
-  { from: "/rapidmoney/in-funnel", to: "/rapidmoney/pipeline" },
   { from: "/rapidmoney/cohorts", to: "/rapidmoney/customers?tab=cohorts" },
   { from: "/rapidmoney/cready-bre", to: "/rapidmoney/bre-funnel" },
   { from: "/rapidmoney/credu-bre", to: "/rapidmoney/bre-funnel" },
   { from: "/rapidmoney/credeau-bre", to: "/rapidmoney/bre-funnel" },
-  { from: "/rapidmoney/moved-today", to: "/rapidmoney/pipeline?tab=moved-today" },
-  { from: "/rapidmoney/channel-groups", to: "/rapidmoney/channels?tab=groups" },
 
   { from: "/intel/overview", to: "/" },
   { from: "/business/executive-overview", to: "/" },

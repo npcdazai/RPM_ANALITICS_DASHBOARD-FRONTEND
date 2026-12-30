@@ -7,7 +7,7 @@ import Modal from "@/components/Modal";
 import Breadcrumb from "@/components/Breadcrumb";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorState from "@/components/ErrorState";
-import { formatCurrency, formatIndian } from "@/lib/format";
+import { formatCurrency, formatIndian, formatRupees } from "@/lib/format";
 import { useRpmBiJourneyTimeline } from "@/features/rpm/api";
 
 const TABS = [
@@ -296,7 +296,7 @@ export default function JourneyTimelineModal({ identifier, sectionLabel = "Data 
                     <div><span className="text-gray-400">Status:</span> <b>{d.loan.status}</b></div>
                     <div><span className="text-gray-400">Principal:</span> <b>{formatCurrency(d.loan.principal_amount)}</b></div>
                     <div><span className="text-gray-400">Net Disbursed:</span> <b>{formatCurrency(d.loan.disb_net)}</b></div>
-                    <div><span className="text-gray-400">PF + GST:</span> <b>{formatCurrency(d.loan.total_processing_fee)}</b></div>
+                    <div><span className="text-gray-400">PF + GST:</span> <b>{formatRupees(d.loan.total_processing_fee)}</b></div>
                     <div><span className="text-gray-400">Rate / Tenure:</span> <b>{d.loan.interest_rate}% / {d.loan.tenure_days}d</b></div>
                     <div><span className="text-gray-400">Total Repaid:</span> <b>{formatCurrency(d.loan.total_repaid)}</b></div>
                     <div><span className="text-gray-400">Outstanding:</span> <b>{formatCurrency(d.loan.outstanding_amount)}</b></div>

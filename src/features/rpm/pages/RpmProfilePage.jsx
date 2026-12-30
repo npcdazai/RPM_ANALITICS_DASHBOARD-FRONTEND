@@ -7,7 +7,7 @@ import { useRpmProfile } from "@/features/rpm/api";
 const DIMS = [["age", "Age"], ["gender", "Gender"], ["employment", "Employment"], ["income", "Monthly income"], ["crif", "CRIF score"]];
 const COLS = [{ key: "applications", label: "Applications", fmt: "int" }, { key: "approved", label: "Approved", fmt: "int", pctOf: "applications", pctLabel: "Approved %" },
   { key: "disbursed", label: "Disbursed", fmt: "int", pctOf: "applications", pctLabel: "Disbursed %" }, { key: "amount", label: "Amount", fmt: "lakh" },
-  { key: "avg_ticket", label: "Average ticket", fmt: "amt", total: (_, t) => (t.disbursed ? t.amount / t.disbursed : null) },
+  { key: "avg_ticket", label: "Average ticket", fmt: "rupee", total: (_, t) => (t.disbursed ? t.amount / t.disbursed : null) },
   { key: "due", label: "EMIs due so far", fmt: "int" }, { key: "on_time_pct", label: "Paid on time %", fmt: "pct", total: "none" },
   { key: "overdue", label: "Overdue now", fmt: "int" }];
 

@@ -1,4 +1,4 @@
-import { formatIndian, fmtCompact } from "@/lib/format";
+import { formatIndian, fmtCompact, formatRupees } from "@/lib/format";
 import { useRpmRejectionTrend, useRpmTodayFeesHourly } from "@/features/rpm/api";
 import { daysBefore, isoToday } from "@/features/rpm/lib/dates";
 import { feesPace, rejectionPace, signedPct } from "@/features/rpm/lib/livePace";
@@ -44,7 +44,7 @@ export default function LivePaceStrip() {
         value={fp ? signedPct(fp.amount_change) : "–"} tone={toneFor(fp?.amount_change)}
         sub={fp ? `${fmtCompact(fp.amount)} vs ${fmtCompact(fp.amount_y)} ${byHour}` : "Not available yet"} />
       <Tile label="AVERAGE FEE"
-        value={fp?.avg_fee != null ? `₹${formatIndian(Math.round(fp.avg_fee))}` : "–"}
+        value={fp?.avg_fee != null ? formatRupees(fp.avg_fee) : "–"}
         sub={fp ? `Yesterday's whole day: ${formatIndian(fp.yesterday_total)} fees` : "Not available yet"} />
       <Tile testId="pace-rejection" label="LOANS REFUSED BY LENDER TODAY"
         value={rp?.today?.pct != null ? `${Number(rp.today.pct).toFixed(1)}%` : "–"}

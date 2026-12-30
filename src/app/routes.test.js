@@ -54,29 +54,37 @@ describe("route config", () => {
   });
 
   it("builds the approved sidebar", () => {
-    // 24-Dec-2026: flow order, same as the QuickMoney redesign. The pages
-    // behind it are RapidMoney's own.
+    // 30-Dec-2026: one section per team.
     expect(NAV_SECTIONS.map((s) => [s.label, s.items.map((i) => i.label)])).toEqual([
-      ["Overview", ["Overview"]],
-      ["Performance", ["Target vs actual", "Daily", "Monthly", "Quarterly", "Yearly"]],
-      ["Acquire", ["Channels", "Campaigns", "Channel partners"]],
-      ["Convert", ["Funnel", "Pipeline now", "BRE funnel (CRIF + Credeau)", "KYC", "Assessment fees", "Rejections"]],
-      ["Lend", ["Disbursals", "Lenders", "Lender limits"]],
-      ["Collect", ["Collections MIS", "Collections", "Repayments", "NPA", "Collection allocation"]],
-      ["Customers", ["Customers"]],
-      ["Earn", ["Economics", "Forecast"]],
-      ["Records & ops", ["Alerts and checks", "Lead explorer", "Database & quality", "Standards", "Commercial rules",
-        "API monitoring", "BRE", "Users", "Roles", "Permission matrix", "Audit Log"]],
+      ["Home", ["Overview"]],
+      ["Growth", ["Trends", "Channels and partners", "Campaigns", "Funnel", "Retargeting", "Customers"]],
+      ["Operations", ["Live today", "Target and achievement", "Credit queue", "BRE funnel", "Rejections", "Lenders and disbursals", "Revenue and income", "Alerts and checks", "Rules and standards"]],
+      ["Collections", ["Dues and collection", "Who pays on time", "Collection allocation"]],
+      ["Risk", ["Overdue and NPA"]],
+      ["Admin", ["System health", "Users", "Roles", "Permission matrix", "Audit Log"]],
     ]);
+  });
+
+  it("keeps every address used before the menu by team", () => {
+    const routed = Object.fromEntries(APP_ROUTES.map((r) => [r.path, r]));
+    const olds = ["target", "daily", "monthly", "quarterly", "yearly", "channels", "campaigns", "partners", "sources", "funnel", "pipeline",
+      "bre-funnel", "kyc", "fees", "rejections", "disbursals", "lenders", "lender-limits", "collections-mis", "collections", "repayments",
+      "npa", "alloc", "customers", "economics", "forecast", "alerts", "leads", "database-health", "standards", "rules", "api", "bre"];
+    for (const o of olds.map((x) => `/rapidmoney/${x}`)) {
+      const [path, q = ""] = (REDIRECTS.find((r) => r.from === o)?.to || o).split("?");
+      expect(routed[path], o).toBeDefined();
+      const tab = new URLSearchParams(q).get("tab");
+      if (tab) expect(routed[path].tabs.map((t) => t.key), o).toContain(tab);
+    }
   });
 
   it("redirects the RapidMoney pages that became tabs (24-Dec-2026)", () => {
     const routed = Object.fromEntries(APP_ROUTES.map((r) => [r.path, r]));
     const olds = {
-      "/rapidmoney/dashboard": ["/", "live"],
-      "/rapidmoney/in-funnel": ["/rapidmoney/pipeline", null],
+      "/rapidmoney/dashboard": ["/rapidmoney/live", null],
+      "/rapidmoney/in-funnel": ["/rapidmoney/retargeting", "in-funnel"],
       "/rapidmoney/cohorts": ["/rapidmoney/customers", "cohorts"],
-      "/rapidmoney/repeat-customers": ["/rapidmoney/customers", "repeat"],
+      "/rapidmoney/repeat-customers": ["/rapidmoney/retargeting", "repeat"],
     };
     for (const [old, [path, tab]] of Object.entries(olds)) {
       const r = REDIRECTS.find((x) => x.from === old);
@@ -90,10 +98,10 @@ describe("route config", () => {
     }
   });
 
-  it("opens Overview on the overview tab and keeps the live day as a tab", () => {
+  it("opens on one Overview page without tabs", () => {
     const home = APP_ROUTES.find((r) => r.path === "/");
     expect(home.end).toBe(true);
-    expect(home.tabs.map((t) => t.key)).toEqual(["overview", "live", "by-lender", "region"]);
+    expect(home.tabs).toBeUndefined();
   });
 
   it("routes every RapidMoney page under /rapidmoney and reaches it", () => {
@@ -108,7 +116,7 @@ describe("route config", () => {
   it("only offers a tab to holders of its permission (item gate = any tab's)", () => {
     for (const item of navItems.filter((i) => i.tabs)) {
       expect(new Set(item.anyPermission || [item.permission]), item.path)
-        .toEqual(new Set(item.tabs.map((t) => t.permission)));
+        .toEqual(new Set(item.tabs.flatMap((t) => t.permission)));
     }
   });
 

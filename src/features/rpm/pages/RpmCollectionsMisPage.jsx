@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import { notifyError } from "@/lib/notify";
 import KPICard from "@/components/common/KPICard";
 import ClassTable from "@/features/rpm/components/ClassTable";
@@ -63,7 +64,7 @@ const MODE_COLORS = {
   "Closed without payment record": "#CBD5E1",
 };
 
-const fmtLakhs = (v) => (v == null ? "—" : `₹${(Number(v) / 1e5).toFixed(2)} L`);
+const fmtLakhs = (v) => (v == null ? "—" : fmtCompact(v));
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 const fmtPp = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${Number(v).toFixed(2)} pp`);
 
@@ -109,7 +110,7 @@ export default function RpmCollectionsMisPage() {
      filter (URL + localStorage). Here the dates are EMI DUE dates, so the To
      date may run ahead of today. Channel is not applied (lender only). "As
      of" stays a page control: it is a time-travel point, not a range. */
-  const rpmF = useRpmFilter("MTD");
+  const rpmF = useRpmFilter();
   const [tab, setTab] = useState("overview");
   const [asof, setAsof] = useState(null);
   const tabRef = useRef(null);
@@ -264,10 +265,10 @@ function MisOverviewTab({ d0, d1, asof, lender }) {
             <ResponsiveContainer width="100%" height={290}>
               <BarChart data={lenders} layout="vertical" margin={{ left: 20, right: 20 }}>
                 <CartesianGrid {...GRID} horizontal={false} />
-                <XAxis type="number" {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+                <XAxis type="number" {...AXIS} tickFormatter={moneyAxis} />
                 <YAxis type="category" dataKey="lender" width={160} tick={{ fontSize: 11, fill: "#4B5563" }} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(val) => formatCurrency(val)} />
-                <Legend />
+                <Legend itemSorter={null} />
                 <Bar dataKey="paid_amt" name="Collected (EMI)" stackId="a" fill={RPM.disbursals} radius={[0, 0, 0, 0]} />
                 <Bar dataKey="recv_amt" name="Unpaid (EMI)" stackId="a" fill={RPM.rejected} radius={[0, 4, 4, 0]} />
               </BarChart>
@@ -428,9 +429,9 @@ function MisDuesTab({ kind, d0, d1, asof, lender }) {
             <BarChart data={chartData}>
               <CartesianGrid {...GRID} vertical={false} />
               <XAxis dataKey="key" {...AXIS} />
-              <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+              <YAxis {...AXIS} tickFormatter={moneyAxis} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="paid_amt" name="Collected" stackId="a" fill={RPM.disbursals} />
               <Bar dataKey="recv_amt" name="Unpaid" stackId="a" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -475,14 +476,14 @@ function MisDuesTab({ kind, d0, d1, asof, lender }) {
             <tr className="border-b border-gray-200 text-[11px] uppercase text-gray-500">
               <th className="py-2 px-3 text-left">{kind === "month" ? "Due month" : "Due date"}</th>
               <th className="py-2 px-2">Due loans</th>
-              <th className="py-2 px-2">EMI (₹L)</th>
+              <th className="py-2 px-2">EMI</th>
               <th className="py-2 px-2">Paid (cnt)</th>
-              <th className="py-2 px-2">Collected (₹L)</th>
+              <th className="py-2 px-2">Collected</th>
               <th className="py-2 px-2">% Paid</th>
               {showPartial && <th className="py-2 px-2">Partial (cnt)</th>}
-              {showPartial && <th className="py-2 px-2">Partial (₹L)</th>}
+              {showPartial && <th className="py-2 px-2">Partial</th>}
               <th className="py-2 px-2">Unpaid (cnt)</th>
-              <th className="py-2 px-2">Unpaid (₹L)</th>
+              <th className="py-2 px-2">Unpaid</th>
               <th className="py-2 px-2">% Unpaid</th>
               <th className="py-2 px-2">Yday Unpaid %</th>
               <th className="py-2 px-2">Change (pp)</th>
@@ -668,7 +669,7 @@ function MisSameDayTab({ asof, lender }) {
                 <XAxis dataKey="label" {...AXIS} />
                 <YAxis {...AXIS} tickFormatter={(v) => `${v}%`} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => fmtPct(v)} />
-                <Legend />
+                <Legend itemSorter={null} />
                 <Line type="monotone" dataKey="cur_unpaid" name={d.cur_month} stroke={RPM.disbursals} strokeWidth={2.5} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="prev_unpaid" name={d.compare_month} stroke={RPM.amount} strokeWidth={2} strokeDasharray="4 4" dot={{ r: 2 }} />
               </LineChart>
@@ -721,7 +722,7 @@ function MisSameDayTab({ asof, lender }) {
                 <XAxis dataKey="month" {...AXIS} />
                 <YAxis {...AXIS} tickFormatter={(v) => `${v}%`} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => fmtPct(v)} />
-                <Legend />
+                <Legend itemSorter={null} />
                 <Line type="monotone" dataKey="unpaid_pct" name="% Unpaid at day checkpoint" stroke={RPM.rejected} strokeWidth={2.5} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="paid_pct" name="% Paid at day checkpoint" stroke={RPM.disbursals} strokeWidth={2.5} dot={{ r: 3 }} />
               </LineChart>
@@ -881,9 +882,9 @@ function MisOverdueTab({ d0, d1, asof, lender }) {
           <BarChart data={rows}>
             <CartesianGrid {...GRID} vertical={false} />
             <XAxis dataKey="bucket" {...AXIS} />
-            <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+            <YAxis {...AXIS} tickFormatter={moneyAxis} />
             <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar dataKey="recv_amt" name="Unpaid EMI" fill={RPM.amount} radius={[4, 4, 0, 0]} />
             <Bar dataKey="outstanding_amt" name="Current Outstanding" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
           </BarChart>
@@ -991,7 +992,7 @@ function MisPaymentsTab({ d0, d1, asof, lender }) {
               <XAxis dataKey="key" {...AXIS} />
               <YAxis {...AXIS} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => `${v}%`} />
-              <Legend />
+              <Legend itemSorter={null} />
               {timing_keys.map((k) => (
                 <Bar key={k} dataKey={k} stackId="t" fill={TIMING_COLORS[k] || "#64748B"} />
               ))}
@@ -1004,9 +1005,9 @@ function MisPaymentsTab({ d0, d1, asof, lender }) {
             <BarChart data={rows.map((r) => ({ key: r.key, ...r.mode }))}>
               <CartesianGrid {...GRID} vertical={false} />
               <XAxis dataKey="key" {...AXIS} />
-              <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+              <YAxis {...AXIS} tickFormatter={moneyAxis} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-              <Legend />
+              <Legend itemSorter={null} />
               {mode_keys.map((k) => (
                 <Bar key={k} dataKey={k} stackId="m" fill={MODE_COLORS[k] || "#64748B"} />
               ))}

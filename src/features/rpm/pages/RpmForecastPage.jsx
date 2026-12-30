@@ -8,7 +8,8 @@ import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend,
 } from "recharts";
-import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
+import { fmtCompact, formatCurrency, formatIndian, formatRupees } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -92,7 +93,7 @@ export default function RpmForecastPage() {
         <KPICard label="Expected AF net ₹" value={fmtCompact(s.af_net_amt)} theme="green" icon={IndianRupee}
           subtitle={`Avg gross AF ₹${a.avg_af_gross} (ex-GST)`} />
         <KPICard label="Expected disbursals" value={formatIndian(s.disbursed)} theme="green" icon={CheckCircle2}
-          subtitle={`Principal ${fmtCompact(s.principal)} (Avg ₹${formatIndian(Math.round(a.avg_ticket || 0))})`} />
+          subtitle={`Principal ${fmtCompact(s.principal)} (avg ${formatRupees(a.avg_ticket)})`} />
         <KPICard label="Expected contribution" value={fmtCompact(s.contribution)} theme="amber" icon={BarChart3}
           subtitle={`Commission ${fmtCompact(s.commission_net)} − Partner AF ${fmtCompact(s.partner_share)}`} />
       </div>
@@ -107,7 +108,7 @@ export default function RpmForecastPage() {
               <YAxis yAxisId="left" {...AXIS} />
               <YAxis yAxisId="right" orientation="right" {...AXIS} />
               <Tooltip contentStyle={TOOLTIP_STYLE} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar yAxisId="left" dataKey="af_new" name="AF from new leads" stackId="af" fill={RPM.applications} />
               <Bar yAxisId="left" dataKey="af_pipeline" name="AF from existing pipeline" stackId="af" fill={RPM.amount} radius={[4, 4, 0, 0]} />
               <Line yAxisId="right" type="monotone" dataKey="disbursed" name="Disbursals" stroke={RPM.disbursals} strokeWidth={2.5} dot={{ r: 3 }} />
@@ -120,9 +121,9 @@ export default function RpmForecastPage() {
             <ComposedChart data={daily}>
               <CartesianGrid {...GRID} vertical={false} />
               <XAxis dataKey="label" {...AXIS} />
-              <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+              <YAxis {...AXIS} tickFormatter={moneyAxis} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="af_net_amt" name="AF Net ₹" stackId="m" fill={RPM.applications} />
               <Bar dataKey="commission_net" name="Commission Net ₹" stackId="m" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
               <Line type="monotone" dataKey="contribution" name="Contribution" stroke={RPM.amount} strokeWidth={2.5} dot={false} />

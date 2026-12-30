@@ -26,7 +26,7 @@ describe("shared filter in the URL", () => {
     expect(rangeFrom(parseFilterSearch(q.toString()))).toEqual({ label: CUSTOM, from: "2026-12-01", to: "2026-12-23" });
     expect(rangeFrom({ preset: "Today" }).to).toBe(today());
     expect(rangeFrom({}, "Last 7 days").label).toBe("Last 7 days");
-    expect(rangeFrom({}, "nonsense").label).toBe("Today");
+    expect(rangeFrom({}, "nonsense").label).toBe("MTD");
   });
   it("sends comma-joined lists to the endpoints", () => {
     const f = filterObject({ from: "a", to: "b" }, ["X", "Y"], ["group:g"]);

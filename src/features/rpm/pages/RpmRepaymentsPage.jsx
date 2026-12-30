@@ -122,7 +122,7 @@ export default function RpmRepaymentsPage() {
             <YAxis yAxisId="r" orientation="right" {...AXIS} />
             <Tooltip {...TOOLTIP_STYLE}
                      formatter={(v, n) => [n === "Amount" ? fmtCompact(v) : formatIndian(v), n]} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="l" dataKey="on_time" name="On time" stackId="a" fill={RPM.disbursals} />
             <Bar yAxisId="l" dataKey="late" name="Late" stackId="a" fill={RPM.amount} />
             <Line yAxisId="r" type="monotone" dataKey="amount" name="Amount" stroke={RPM.amount} dot={false} />

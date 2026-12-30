@@ -7,7 +7,8 @@ import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
-import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
+import { fmtCompact, formatCurrency, formatIndian, formatRupees } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -32,7 +33,7 @@ const ALLOC_BADGE = {
 export default function RpmNpaPage() {
   const rpmF = useRpmFilter();
   const { filter } = rpmF;
-  const [npaDays, setNpaDays] = useState(90);
+  const [npaDays, setNpaDays] = useState(75);
   const [grain, setGrain] = useState("monthly");
   const [statusFilter, setStatusFilter] = useState("open");
   const [searchInput, setSearchInput] = useState("");
@@ -180,10 +181,10 @@ export default function RpmNpaPage() {
               <ComposedChart data={trend}>
                 <CartesianGrid {...GRID} vertical={false} />
                 <XAxis dataKey="period" {...AXIS} />
-                <YAxis yAxisId="flow" {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
-                <YAxis yAxisId="cum" orientation="right" {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+                <YAxis yAxisId="flow" {...AXIS} tickFormatter={moneyAxis} />
+                <YAxis yAxisId="cum" orientation="right" {...AXIS} tickFormatter={moneyAxis} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
-                <Legend />
+                <Legend itemSorter={null} />
                 <Bar yAxisId="flow" dataKey="new_npa_emi" name="New NPA EMI" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
                 <Bar yAxisId="flow" dataKey="recovered_amt" name="Post-NPA Recovery" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
                 <Line yAxisId="cum" type="monotone" dataKey="cumulative_npa_emi" name="Cumulative Net NPA EMI" stroke={RPM.amount} strokeWidth={2.5} dot={false} />
@@ -197,7 +198,7 @@ export default function RpmNpaPage() {
             <BarChart data={dpdDist}>
               <CartesianGrid {...GRID} vertical={false} />
               <XAxis dataKey="bucket" {...AXIS} />
-              <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+              <YAxis {...AXIS} tickFormatter={moneyAxis} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatCurrency(v)} />
               <Bar dataKey="outstanding_amt" name="Outstanding" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -293,7 +294,7 @@ export default function RpmNpaPage() {
                     <td className="py-2 px-2 text-left">{r.lender_name}</td>
                     <td className="py-2 px-2">{r.due_date}</td>
                     <td className="py-2 px-2 font-bold text-red-700">{r.dpd}</td>
-                    <td className="py-2 px-2">{formatCurrency(r.emi_amount)}</td>
+                    <td className="py-2 px-2">{formatRupees(r.emi_amount)}</td>
                     <td className="py-2 px-2 text-emerald-700">{formatCurrency(r.total_repaid)}</td>
                     <td className="py-2 px-2 text-gray-500">{formatCurrency(r.charges_total)}</td>
                     <td className="py-2 px-2 font-bold">{formatCurrency(r.outstanding_amount)}</td>

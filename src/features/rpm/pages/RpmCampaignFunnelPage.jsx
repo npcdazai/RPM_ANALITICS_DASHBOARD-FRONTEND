@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CreditCard, IndianRupee, MousePointerClick, Send } from "lucide-react";
-import { formatIndian } from "@/lib/format";
+import { formatIndian, fmtCompact } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import LiveBadge from "@/components/LiveBadge";
 import ClassTable from "@/features/rpm/components/ClassTable";
@@ -86,7 +86,7 @@ export default function RpmCampaignFunnelPage() {
               subtitle={rate(m.total.clicked, m.total.delivered, "delivered")} />
             <KPICard label="Paid AF after click" value={formatIndian(m.total.af)} loading={busy} theme="purple" icon={CreditCard}
               subtitle={rate(m.total.af, m.total.clicked, "clicked")} />
-            <KPICard label="Campaign cost" value={`₹${formatIndian(Math.round(m.total.cost))}`} loading={busy} theme="sunset" icon={IndianRupee}
+            <KPICard label="Campaign cost" value={fmtCompact(m.total.cost)} loading={busy} theme="sunset" icon={IndianRupee}
               subtitle={m.total.cost_af ? `₹${m.total.cost_af.toFixed(1)} per AF` : undefined} />
           </div>
 

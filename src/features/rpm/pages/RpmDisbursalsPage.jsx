@@ -3,7 +3,7 @@ import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   BarChart, Cell, LabelList,
 } from "recharts";
-import { formatIndian, fmtCompact, formatCurrency } from "@/lib/format";
+import { formatIndian, fmtCompact, formatRupees } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -60,8 +60,8 @@ export default function RpmDisbursalsPage() {
                  subtitle="after deductions" />
         <KPICard label="Deductions" value={fmtCompact(s.deductions)} theme="amber" icon={Scissors}
                  subtitle={`${s.deduction_pct ?? 0}% taken at source`} />
-        <KPICard label="Avg Ticket" value={formatCurrency(s.avg_ticket)} theme="blue" icon={TrendingUp}
-                 subtitle={`max ${formatCurrency(s.max_ticket)}`} />
+        <KPICard label="Avg Ticket" value={formatRupees(s.avg_ticket)} theme="blue" icon={TrendingUp}
+                 subtitle={`max ${formatRupees(s.max_ticket)}`} />
         <KPICard label="Ready for disbursement" value={formatIndian(s.pending)} theme="orange" icon={Hourglass}
                  subtitle={`${fmtCompact(s.pending_amount)} principal · approved, agreement done, money not sent · as of now`} />
       </div>
@@ -84,7 +84,7 @@ export default function RpmDisbursalsPage() {
             <YAxis yAxisId="r" orientation="right" {...AXIS} />
             <Tooltip {...TOOLTIP_STYLE}
                      formatter={(v, n) => [n === "Disbursals" ? formatIndian(v) : fmtCompact(v), n]} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="r" dataKey="gross" name="Gross" fill={RPM.applications} />
             <Bar yAxisId="r" dataKey="net" name="Net to customer" fill={RPM.disbursals} />
             <Line yAxisId="l" type="monotone" dataKey="disbursals" name="Disbursals"

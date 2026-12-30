@@ -68,7 +68,7 @@ export function SegmentTables({ filter }) {
         { key: "segment", label, fmt: "text" },
         { key: "loans", label: "Loans", fmt: "int", share: true, shareLabel: "Share" },
         { key: "amount", label: "Disbursed", fmt: "lakh" },
-        { key: "avg_ticket", label: "Avg ticket", fmt: "amt", total: (_, t) => (t.loans ? t.amount / t.loans : null) },
+        { key: "avg_ticket", label: "Avg ticket", fmt: "rupee", total: (_, t) => (t.loans ? t.amount / t.loans : null) },
         { key: "overdue", label: "Overdue now", fmt: "int", pctOf: "loans", pctLabel: "Overdue %" },
       ]}
       rows={rows} rowKey={(r) => r.segment} loading={q.isPending} error={q.error}

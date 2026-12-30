@@ -10,7 +10,7 @@ import {
 import {
   ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
-import { formatIndian, fmtCompact, formatCurrency } from "@/lib/format";
+import { formatIndian, fmtCompact, formatCurrency, formatRupees } from "@/lib/format";
 import { hasPermission, useAuth } from "@/features/auth/AuthContext";
 import { buildSegments, CUSTOMER_TYPES, segmentGrid, segmentTotals } from "@/features/intel/lib/segments";
 import { notifyError } from "@/lib/notify";
@@ -268,7 +268,7 @@ export default function RpmTargetPage() {
                       <td className="px-2 py-1.5">{formatIndian(segTot.count)}</td>
                       <td className="px-2 py-1.5">
                         {formatCurrency(segTot.amount)}
-                        {segTot.ats ? ` · ATS ${formatCurrency(Math.round(segTot.ats))}` : ""}
+                        {segTot.ats ? ` · ATS ${formatRupees(Math.round(segTot.ats))}` : ""}
                       </td>
                       <td className="px-2 py-1.5">{segTot.af != null ? formatIndian(segTot.af) : "ratio above"}</td>
                     </tr>
@@ -376,7 +376,7 @@ export default function RpmTargetPage() {
           value={formatIndian(k.mtd_disb)}
           theme="navy"
           icon={Banknote}
-          subtitle={k.target_disb ? `target ${formatIndian(k.target_disb)}` : `ATS ${k.mtd_ats ? formatCurrency(k.mtd_ats) : "—"}`}
+          subtitle={k.target_disb ? `target ${formatIndian(k.target_disb)}` : `ATS ${k.mtd_ats ? formatRupees(k.mtd_ats) : "—"}`}
         />
         <KPICard
           label="MTD AF Payments"
@@ -397,7 +397,7 @@ export default function RpmTargetPage() {
           value={fmtCompact(k.mtd_coll)}
           theme="orange"
           icon={IndianRupee}
-          subtitle={`ATS MTD ${k.mtd_ats ? formatCurrency(k.mtd_ats) : "—"}`}
+          subtitle={`ATS MTD ${k.mtd_ats ? formatRupees(k.mtd_ats) : "—"}`}
         />
       </div>
 
@@ -412,8 +412,8 @@ export default function RpmTargetPage() {
             <CartesianGrid {...GRID} />
             <XAxis dataKey="day" {...AXIS} />
             <YAxis unit=" L" {...AXIS} />
-            <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [`₹${Number(v).toFixed(2)} L`, n]} />
-            <Legend />
+            <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [fmtCompact(Number(v) * 1e5), n]} />
+            <Legend itemSorter={null} />
             {hasTarget && (
               <Line
                 type="monotone"
@@ -517,7 +517,7 @@ export default function RpmTargetPage() {
                   <td className="py-2 pr-3 text-right font-semibold">{r.amt != null ? fmtCompact(r.amt) : "—"}</td>
                   <td className="py-2 pr-3 text-right text-gray-500">{r.t_amt ? fmtCompact(r.t_amt) : "—"}</td>
                   <td className="py-2 pr-3 text-right">{r.amt_ach != null ? `${r.amt_ach}%` : "—"}</td>
-                  <td className="py-2 pr-3 text-right">{r.ats ? formatCurrency(r.ats) : "—"}</td>
+                  <td className="py-2 pr-3 text-right">{r.ats ? formatRupees(r.ats) : "—"}</td>
                   <td className="py-2 pr-3 text-right">{r.af_to_disb != null ? `${r.af_to_disb}%` : "—"}</td>
                   <td className="py-2 pr-3 text-right">{r.cum_amt != null ? fmtCompact(r.cum_amt) : "—"}</td>
                   <td className="py-2 pr-3 text-right">{r.cum_ach != null ? `${r.cum_ach}%` : "—"}</td>
@@ -598,7 +598,7 @@ export default function RpmTargetPage() {
                     <td className="py-2 pr-3 text-right">{r.af_disb_pct != null ? `${r.af_disb_pct}%` : "—"}</td>
                     <td className="py-2 pr-3 text-right">{fmtCompact(r.amt)}</td>
                     <td className="py-2 pr-3 text-right">{r.share_pct != null ? `${r.share_pct}%` : "—"}</td>
-                    <td className="py-2 pr-3 text-right">{r.ats ? formatCurrency(r.ats) : "—"}</td>
+                    <td className="py-2 pr-3 text-right">{r.ats ? formatRupees(r.ats) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -627,7 +627,7 @@ export default function RpmTargetPage() {
                     <td className="py-2 pr-3 text-right">{formatIndian(r.applications)}</td>
                     <td className="py-2 pr-3 text-right font-semibold">{formatIndian(r.disb)}</td>
                     <td className="py-2 pr-3 text-right">{fmtCompact(r.amt)}</td>
-                    <td className="py-2 pr-3 text-right">{r.ats ? formatCurrency(r.ats) : "—"}</td>
+                    <td className="py-2 pr-3 text-right">{r.ats ? formatRupees(r.ats) : "—"}</td>
                   </tr>
                 ))}
               </tbody>

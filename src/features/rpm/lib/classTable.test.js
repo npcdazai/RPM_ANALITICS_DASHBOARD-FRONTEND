@@ -16,7 +16,7 @@ const ROWS = [
 describe("classification table model", () => {
   it("formats the Indian way", () => {
     expect(fmtCell(1234567, "int")).toBe("12,34,567");
-    expect(fmtCell(1234567, "amt")).toBe("₹12,34,567");
+    expect(fmtCell(1234567, "amt")).toBe("₹12.35 L");
     expect(fmtCell(250000, "lakh")).toBe("₹2.50 L");
     expect(fmtCell(12.345, "pct")).toBe("12.3%");
     expect(fmtCell(null, "int")).toBe("–");

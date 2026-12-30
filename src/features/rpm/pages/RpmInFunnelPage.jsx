@@ -100,7 +100,7 @@ export default function RpmInFunnelPage() {
             <XAxis type="number" tickFormatter={(v) => formatIndian(v)} {...AXIS} />
             <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 11 }} interval={0} />
             <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [formatIndian(v), n]} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar dataKey="lt_1d" name="< 1 day" stackId="a" fill={RPM.disbursals} />
             <Bar dataKey="d1_3" name="1–3 days" stackId="a" fill={RPM.brand} />
             <Bar dataKey="d3_7" name="3–7 days" stackId="a" fill={RPM.applications} />

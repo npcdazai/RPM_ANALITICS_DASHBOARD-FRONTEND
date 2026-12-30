@@ -3,7 +3,7 @@ import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
 import ChartCard from "@/components/ChartCard";
-import { formatIndian } from "@/lib/format";
+import { formatIndian, fmtCompact } from "@/lib/format";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 import { useRpmHourlyCompare } from "@/features/rpm/api";
@@ -48,10 +48,10 @@ export default function RpmHourlyCompare() {
 
   const cards = [
     [`${aName} ${m.label.toLowerCase()}`, formatIndian(t.a),
-     fees ? `₹${formatIndian(t.a_amount)}` : (d.is_today ? "so far today" : "full day"), "text-primary-600"],
+     fees ? fmtCompact(t.a_amount) : (d.is_today ? "so far today" : "full day"), "text-primary-600"],
     [`${bName}${sameNote}`, formatIndian(d.is_today ? t.b_same_time : t.b),
-     fees ? `₹${formatIndian(d.is_today ? t.b_same_time_amount : t.b_amount)}` : "same hours, comparison day", "text-gray-700"],
-    [`${bName} full day`, formatIndian(t.b), fees ? `₹${formatIndian(t.b_amount)}` : "all 24 hours", "text-gray-500"],
+     fees ? fmtCompact(d.is_today ? t.b_same_time_amount : t.b_amount) : "same hours, comparison day", "text-gray-700"],
+    [`${bName} full day`, formatIndian(t.b), fees ? fmtCompact(t.b_amount) : "all 24 hours", "text-gray-500"],
   ];
 
   return (
@@ -94,7 +94,7 @@ export default function RpmHourlyCompare() {
                 <XAxis dataKey="label" {...AXIS} interval={1} />
                 <YAxis {...AXIS} />
                 <Tooltip {...TOOLTIP_STYLE} />
-                <Legend />
+                <Legend itemSorter={null} />
                 <Bar dataKey="a" name={aName} fill={m.color} radius={[4, 4, 0, 0]} />
                 <Line type="monotone" dataKey="b" name={bName}
                       stroke="#9CA3AF" strokeDasharray="4 4" strokeWidth={2} dot={false} />

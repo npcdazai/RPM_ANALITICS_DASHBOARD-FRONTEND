@@ -25,7 +25,7 @@ export default function RpmSourceQualityPage() {
         columns={[{ key: "segment", label: "Source", fmt: "text" }, { key: "applications", label: "Applications", fmt: "int" },
           { key: "approved", label: "Approved", fmt: "int" }, { key: "approval_pct", label: "Approved %", fmt: "pct" },
           { key: "disbursed", label: "Disbursed", fmt: "int" }, { key: "disbursal_pct", label: "Disbursed %", fmt: "pct" },
-          { key: "amount", label: "Amount", fmt: "lakh" }, { key: "avg_ticket", label: "Average ticket", fmt: "amt" },
+          { key: "amount", label: "Amount", fmt: "lakh" }, { key: "avg_ticket", label: "Average ticket", fmt: "rupee" },
           { key: "avg_score", label: "Average score", fmt: "int", group: "Customer" }, { key: "salaried_pct", label: "Salaried %", fmt: "pct", group: "Customer" },
           { key: "income_25k_pct", label: "Income above ₹25,000 %", fmt: "pct", group: "Customer" }]}
         rows={p.data?.by_source} rowKey={(r) => r.segment} />
@@ -38,7 +38,7 @@ export default function RpmSourceQualityPage() {
         rows={pay.data?.by_source} rowKey={(r) => r.label} empty="No EMI fell due in this range." />
       <ClassTable title="30-day source rule" loading={at.isPending} error={at.error}
         subtitle={a ? `${formatIndian(a.fees)} fees paid · ${a.in_window_pct ?? 0}% within ${a.days} days of sign-up · ${formatIndian(a.post_window)} after the window` : ""}
-        note="The original source is the customer’s first journey and is never overwritten. A fee paid more than 30 days after sign-up is “After the window”. The lead explorer shows the source of each customer."
+        note="The original source is the customer’s first journey and is never overwritten. A fee paid more than 30 days after sign-up is “After the window”."
         columns={[{ key: "source", label: "Original source", fmt: "text" }, { key: "fees", label: "Fees paid", fmt: "int" },
           { key: "amount", label: "Fee amount", fmt: "amt" }, { key: "in_window", label: "Credited to source", fmt: "int", pctOf: "fees", pctLabel: "Credited %" },
           { key: "post_window", label: "After the window", fmt: "int" }, { key: "no_source", label: "No source", fmt: "int" },

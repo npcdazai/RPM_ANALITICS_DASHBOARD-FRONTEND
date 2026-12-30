@@ -6,7 +6,8 @@ import { ArrowDownRight, ArrowUpRight, Minus, Activity, IndianRupee, Banknote, W
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
-import { formatIndian, fmtCompact, formatCurrency } from "@/lib/format";
+import { formatIndian, fmtCompact, formatCurrency, formatRupees } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -17,16 +18,11 @@ import KPICard from "@/components/common/KPICard";
 import FlowStrip from "@/features/rpm/components/FlowStrip";
 import { RPM, GRID, AXIS } from "@/features/rpm/theme";
 
-const fmtVal = (v, fmt) => {
+// Averages (avg_*, ats_*) are per loan or per payment: full rupees.
+const fmtVal = (v, fmt, key = "") => {
   if (v === null || v === undefined) return "—";
+  if (fmt === "inr" && /^(avg|ats)_/.test(key)) return formatRupees(v);
   if (fmt === "inr") return formatCurrency(v);
-  if (fmt === "pct") return `${Number(v).toFixed(2)}%`;
-  return formatIndian(Math.round(Number(v)));
-};
-
-const fmtCompactOrVal = (v, fmt) => {
-  if (v === null || v === undefined) return "—";
-  if (fmt === "inr") return fmtCompact(v);
   if (fmt === "pct") return `${Number(v).toFixed(2)}%`;
   return formatIndian(Math.round(Number(v)));
 };
@@ -220,7 +216,7 @@ export default function RpmPeriodView({
           label="Disbursed ₹"
           theme="sunset"
           value={fmtCompact(k.gross_amount)}
-          sub={`ATS ${k.avg_ticket ? formatCurrency(k.avg_ticket) : "—"} (fresh ${k.ats_fresh ? formatCurrency(k.ats_fresh) : "—"} | repeat ${k.ats_repeat ? formatCurrency(k.ats_repeat) : "—"})`}
+          sub={`ATS ${k.avg_ticket ? formatRupees(k.avg_ticket) : "—"} (fresh ${k.ats_fresh ? formatRupees(k.ats_fresh) : "—"} | repeat ${k.ats_repeat ? formatRupees(k.ats_repeat) : "—"})`}
           cur={k.gross_amount}
           prev={k.gross_prev}
           icon={TrendingUp}
@@ -254,12 +250,12 @@ export default function RpmPeriodView({
             <CartesianGrid {...GRID} />
             <XAxis dataKey="period" {...AXIS} />
             <YAxis yAxisId="l" tickFormatter={(v) => formatIndian(v)} {...AXIS} />
-            <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => fmtCompact(v)} {...AXIS} />
+            <YAxis yAxisId="r" orientation="right" tickFormatter={moneyAxis} {...AXIS} />
             <Tooltip
               {...TOOLTIP_STYLE}
               formatter={(v, n) => [n === "Disbursed ₹" ? fmtCompact(v) : formatIndian(v), n]}
             />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="l" dataKey="signups" name="Sign-ups" fill={RPM.applications} />
             <Bar yAxisId="l" dataKey="af_paid" name="AF payments" fill={RPM.brand} />
             <Bar yAxisId="l" dataKey="disbursed" name="Disbursals" fill={RPM.disbursals} />
@@ -312,7 +308,7 @@ export default function RpmPeriodView({
                     const absText = row.abs == null
                       ? "—"
                       : (row.abs > 0 ? "+" : "")
-                        + (row.fmt === "pct" ? `${row.abs.toFixed(2)} pp` : fmtVal(row.abs, row.fmt));
+                        + (row.fmt === "pct" ? `${row.abs.toFixed(2)} pp` : fmtVal(row.abs, row.fmt, row.key));
                     const relText = row.rel == null
                       ? null
                       : `${row.rel > 0 ? "+" : ""}${row.rel.toFixed(1)}%`;
@@ -348,7 +344,7 @@ export default function RpmPeriodView({
                         <td className="py-2.5 pr-8 text-right">
                           <span className="inline-flex items-baseline justify-end gap-2.5">
                             <span className="font-semibold text-gray-900">
-                              {fmtVal(row.cur, row.fmt)}
+                              {fmtVal(row.cur, row.fmt, row.key)}
                             </span>
                             <span className="w-16 text-right text-xs text-gray-400">
                               {fmtIdx(curIdx)}
@@ -361,7 +357,7 @@ export default function RpmPeriodView({
                             the two columns stay parallel. */}
                         <td className="py-2.5 pr-8 text-right">
                           <span className="inline-flex items-baseline justify-end gap-2.5">
-                            <span className="text-gray-500">{fmtVal(row.prev, row.fmt)}</span>
+                            <span className="text-gray-500">{fmtVal(row.prev, row.fmt, row.key)}</span>
                             <span className="w-16 text-right text-xs text-gray-400">
                               {fmtIdx(prevIdx)}
                             </span>
@@ -398,7 +394,7 @@ export default function RpmPeriodView({
           { key: "af_amount", label: "AF ₹", fmt: "lakh" },
           { key: "disbursed", label: "Disbursed", fmt: "int" },
           { key: "gross_amount", label: "Disbursed ₹", fmt: "lakh" },
-          { key: "avg_ticket", label: "ATS ₹", fmt: "amt", total: (_r, t) => (t.disbursed ? t.gross_amount / t.disbursed : null) },
+          { key: "avg_ticket", label: "ATS ₹", fmt: "rupee", total: (_r, t) => (t.disbursed ? t.gross_amount / t.disbursed : null) },
           { key: "af_to_disb_pct", label: "AF→Disb %", fmt: "pct", total: "none" },
           { key: "collected", label: "Collected ₹", fmt: "lakh" },
           { key: "on_time_pct", label: "On time %", fmt: "pct", total: "none" },
@@ -422,8 +418,8 @@ export default function RpmPeriodView({
             { key: "disb_prev", label: "Prior", fmt: "int", group: "Disbursed" },
             { key: "gross_amount", label: "Gross ₹", fmt: "lakh", group: "Gross" },
             ...(byLender.some((r) => "gross_prev" in r) ? [{ key: "gross_prev", label: "Prior", fmt: "lakh", group: "Gross" }] : []),
-            { key: "ats", label: "ATS ₹", fmt: "amt", group: "ATS" },
-            ...(byLender.some((r) => "ats_prev" in r) ? [{ key: "ats_prev", label: "Prior", fmt: "amt", group: "ATS" }] : []),
+            { key: "ats", label: "ATS ₹", fmt: "rupee", group: "ATS" },
+            ...(byLender.some((r) => "ats_prev" in r) ? [{ key: "ats_prev", label: "Prior", fmt: "rupee", group: "ATS" }] : []),
             { key: "af_to_disb", label: "AF→Disb %", fmt: "pct", group: "AF → disbursal" },
             ...(byLender.some((r) => "af_to_disb_prev" in r)
               ? [{ key: "af_to_disb_prev", label: "Prior", fmt: "pct", group: "AF → disbursal" }] : []),

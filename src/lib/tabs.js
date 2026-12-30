@@ -1,8 +1,8 @@
 import { withSharedFilters } from "@/features/rpm/filters";
 
-/** Tabs of a TabbedPage the user may open (`can(permission)`), in order. */
+/** Tabs of a TabbedPage the user may open (any of its permissions), in order. */
 export function visibleTabs(tabs, can) {
-  return (tabs || []).filter((t) => !t.permission || can(t.permission));
+  return (tabs || []).filter((t) => !t.permission || [t.permission].flat().some(can));
 }
 
 /**

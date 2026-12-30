@@ -89,10 +89,19 @@ export default function RpmStagesPage() {
   const when = d ? `Customers who paid the fee ${d.from === d.to ? `on ${d.to}` : `from ${d.from} to ${d.to}`}` : "";
   const ws = { loading: w.isPending, error: w.error, totalRow: false };
   return (
-    <ReportPage title="Stages and waiting time" q={t} rpmF={rpmF} endpoints={["/rpm/reports/stage-time", "/rpm/reports/waiting"]}
-      intro="How long each step takes, where customers leave, and who is waiting now.">
+    <ReportPage title="Credit queue" q={t} rpmF={rpmF} endpoints={["/rpm/reports/stage-time", "/rpm/reports/waiting"]}
+      intro="Who is waiting now and for how long, then how long each step takes.">
+      <ClassTable title="Waiting now" {...ws} subtitle="As of now, not filtered by the dates above"
+        note="Journeys with activity in the last 30 days. Rejected and expired journeys are left out."
+        columns={[{ key: "stage", label: "Between", fmt: "text" }, ...WAIT]} rows={w.data?.stages} rowKey={(r) => r.key} />
+      <ClassTable title="Waiting now, by lender" {...ws}
+        columns={[{ key: "stage", label: "Between", fmt: "text" }, { key: "lender", label: "Lender", fmt: "text" }, ...WAIT]}
+        rows={w.data?.by_lender} rowKey={(r) => `${r.key}|${r.lender}`} />
+      <ClassTable title="Waiting now, by source" {...ws} subtitle="The 8 largest sources of each stage"
+        columns={[{ key: "stage", label: "Between", fmt: "text" }, { key: "source", label: "Source", fmt: "text" }, ...WAIT]}
+        rows={w.data?.by_source} rowKey={(r) => `${r.key}|${r.source}`} />
       <ClassTable title="By stage" totalRow={false} loading={t.isPending} error={t.error}
-        subtitle={d ? `${when} · stages: ${d.stage_list === "default" ? "default list" : d.stage_list}` : ""}
+        subtitle={d ? `${when}${d.stage_list === "default" ? "" : ` · stages of ${d.stage_list}`}` : ""}
         note="Covers the last 2 days of the range you pick, to keep the database load low."
         columns={[{ key: "stage", label: "Stage", fmt: "text" }, { key: "entered", label: "Entered", fmt: "int" },
           { key: "completed", label: "Completed", fmt: "int" }, { key: "pending", label: "Waiting", fmt: "int" },
@@ -108,15 +117,6 @@ export default function RpmStagesPage() {
           { key: "avg", label: "Average", fmt: "dec", group: "Time taken", render: (r) => mins(r.avg) },
           { key: "p90", label: "90% within", fmt: "dec", group: "Time taken", render: (r) => mins(r.p90) }]}
         rows={d?.rows} rowKey={(r) => r.step} />
-      <ClassTable title="Waiting now" {...ws} subtitle="As of now, not filtered by the dates above"
-        note="Journeys with activity in the last 30 days. Rejected and expired journeys are left out."
-        columns={[{ key: "stage", label: "Between", fmt: "text" }, ...WAIT]} rows={w.data?.stages} rowKey={(r) => r.key} />
-      <ClassTable title="Waiting now, by lender" {...ws}
-        columns={[{ key: "stage", label: "Between", fmt: "text" }, { key: "lender", label: "Lender", fmt: "text" }, ...WAIT]}
-        rows={w.data?.by_lender} rowKey={(r) => `${r.key}|${r.lender}`} />
-      <ClassTable title="Waiting now, by source" {...ws} subtitle="The 8 largest sources of each stage"
-        columns={[{ key: "stage", label: "Between", fmt: "text" }, { key: "source", label: "Source", fmt: "text" }, ...WAIT]}
-        rows={w.data?.by_source} rowKey={(r) => `${r.key}|${r.source}`} />
       <StageSettings />
     </ReportPage>
   );

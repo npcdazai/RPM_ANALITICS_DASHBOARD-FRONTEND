@@ -42,7 +42,7 @@ function Seg({ label, value, onChange, options }) {
 }
 
 export default function RpmRegionPage() {
-  const rpmF = useRpmFilter("MTD");
+  const rpmF = useRpmFilter();
   const [params, setParams] = useSearchParams();
   const level = ["city", "pincode"].includes(params.get("level")) ? params.get("level") : "state";
   const setLevel = (v) => setParams((p) => {

@@ -3,12 +3,17 @@ import { ArrowDown, ArrowUp, BarChart3, Download, Table2 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
+import { rupees } from "@/lib/moneyUnit";
 import { TOOLTIP_STYLE } from "@/constants/charts";
 import { canExport } from "@/lib/exportAccess";
 import { AXIS, GRID } from "@/features/rpm/theme";
 import { downloadTables } from "@/features/collections/lib/xlsx";
 import { buildTableModel, fmtCell, nextSort, toXlsxTable } from "@/features/rpm/lib/classTable";
 
+// "FINTREE FINANCE PRIVATE LIMITED" -> "Fintree": the full name shows on hover and in the Excel.
+const lenderName = (n) => (/(LIMITED|LTD)\.?$/i.test(n || "") ? <span title={n}>{n[0] + n.split(" ")[0].slice(1).toLowerCase()}</span> : fmtCell(n, "text"));
+// A total in lakh or crore: the full amount shows on hover.
+const cell = (v, fmt) => ((fmt === "amt" || fmt === "lakh") && v ? <span title={rupees(v)}>{fmtCell(v, fmt)}</span> : fmtCell(v, fmt));
 const SERIES = ["#7c3aed", "#f97316", "#0ea5e9", "#10b981", "#e11d48", "#a16207", "#475569"];
 
 /**
@@ -92,7 +97,7 @@ export default function ClassTable({
                 <XAxis dataKey={chart.x} {...AXIS} />
                 <YAxis {...AXIS} />
                 <Tooltip {...TOOLTIP_STYLE} formatter={(v, n, p) => [fmtCell(v, cols.find((c) => c.key === p.dataKey)?.fmt), n]} />
-                <Legend />
+                <Legend itemSorter={null} />
                 {chart.series.map((k, i) => (
                   <Line key={k} type="monotone" dataKey={k} name={cols.find((c) => c.key === k)?.label || k}
                     stroke={SERIES[i % SERIES.length]} dot={false} strokeWidth={2} />
@@ -104,7 +109,7 @@ export default function ClassTable({
                 <XAxis dataKey={chart.x} {...AXIS} />
                 <YAxis {...AXIS} />
                 <Tooltip {...TOOLTIP_STYLE} formatter={(v, n, p) => [fmtCell(v, cols.find((c) => c.key === p.dataKey)?.fmt), n]} />
-                <Legend />
+                <Legend itemSorter={null} />
                 {chart.series.map((k, i) => (
                   <Bar key={k} dataKey={k} name={cols.find((c) => c.key === k)?.label || k}
                     fill={SERIES[i % SERIES.length]} stackId={chart.stacked ? "s" : undefined} />
@@ -150,9 +155,9 @@ export default function ClassTable({
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
                   className={`border-b border-gray-100 ${onRowClick ? "cursor-pointer hover:bg-primary-50/50" : ""}`}>
                   {cols.map((c) => (
-                    <td key={c.key} className={`px-3 py-2 tabular-nums ${align(c) === "right" ? "text-right whitespace-nowrap" : ""} ${
+                    <td key={c.key} className={`px-3 py-2 tabular-nums ${align(c) === "right" ? "text-right whitespace-nowrap" : c.fmt === "date" || c.nowrap || c.key === "lender" || String(r[c.key] ?? "").length <= 28 ? "whitespace-nowrap" : ""} ${
                       c.derived ? "text-gray-500" : ""}`}>
-                      {c.render ? c.render(r) : fmtCell(r[c.key], c.fmt)}
+                      {c.render ? c.render(r) : c.key === "lender" ? lenderName(r.lender) : cell(r[c.key], c.fmt)}
                     </td>
                   ))}
                 </tr>
@@ -163,7 +168,7 @@ export default function ClassTable({
                 <tr className="bg-primary-50/60 font-semibold border-t-2 border-primary-200">
                   {cols.map((c) => (
                     <td key={c.key} className={`px-3 py-2 tabular-nums ${align(c) === "right" ? "text-right whitespace-nowrap" : ""}`}>
-                      {c.renderTotal ? c.renderTotal(total) : fmtCell(total[c.key], c.fmt === "text" || !c.fmt ? "text" : c.fmt)}
+                      {c.renderTotal ? c.renderTotal(total) : cell(total[c.key], c.fmt || "text")}
                     </td>
                   ))}
                 </tr>

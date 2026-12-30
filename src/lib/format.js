@@ -1,3 +1,5 @@
+import { money, rupees } from "@/lib/moneyUnit";
+
 /**
  * Format number with Indian grouping: 10,00,000
  * Uses en-IN locale for proper lakh/crore comma placement.
@@ -7,35 +9,25 @@ export function formatNumber(num) {
   return Number(num).toLocaleString("en-IN");
 }
 
-/**
- * Format as Indian Rupees with proper grouping: ₹10,00,000
- */
+/** A total in rupees, in the unit picked at the top of the page. */
 export function formatCurrency(num) {
-  if (num == null) return "\u20B90";
-  return "\u20B9" + Number(num).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  return money(num);
 }
 
-/**
- * Compact format for large numbers: 1.5L, 2.3Cr
- * Used on cards and chart labels where space is limited.
- */
+/** One customer's amount or an average: always full rupees. */
+export function formatRupees(num) {
+  return rupees(num);
+}
+
+/** A count, always in full: 2,83,673 (never "2.84 L", so pages can be compared). */
 export function formatIndian(num) {
   if (num == null) return "0";
-  num = Number(num);
-  if (Math.abs(num) >= 1e7) return `${(num / 1e7).toFixed(2)} Cr`;
-  if (Math.abs(num) >= 1e5) return `${(num / 1e5).toFixed(2)} L`;
-  return num.toLocaleString("en-IN");
+  return Number(num).toLocaleString("en-IN");
 }
 
-/**
- * Compact currency for cards/labels: ₹1.5L, ₹2.3Cr
- */
+/** Same as formatCurrency (kept for its many callers). */
 export function fmtCompact(num) {
-  if (num == null) return "\u20B90";
-  num = Number(num);
-  if (Math.abs(num) >= 1e7) return `\u20B9${(num / 1e7).toFixed(2)} Cr`;
-  if (Math.abs(num) >= 1e5) return `\u20B9${(num / 1e5).toFixed(2)} L`;
-  return `\u20B9${num.toLocaleString("en-IN")}`;
+  return money(num);
 }
 
 export function fmtDate(dateStr) {

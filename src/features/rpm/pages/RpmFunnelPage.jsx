@@ -135,7 +135,7 @@ export default function RpmFunnelPage() {
             <XAxis type="number" tickFormatter={(v) => formatIndian(v)} {...AXIS} />
             <YAxis type="category" dataKey="label" width={170} tick={{ fontSize: 11 }} interval={0} />
             <Tooltip {...TOOLTIP_STYLE} formatter={(v, name) => [formatIndian(v), name]} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar dataKey="moved_on" name="Moved on" stackId="s" fill="#16a34a" />
             <Bar dataKey="rejected_here" name="Rejected here" stackId="s" fill="#dc2626" />
             <Bar dataKey="in_progress_here" name="Waiting here" stackId="s" fill="#f59e0b" />
@@ -180,7 +180,7 @@ export default function RpmFunnelPage() {
               <XAxis dataKey="lender" tickFormatter={(v) => v.split(" ")[0]} {...AXIS} />
               <YAxis unit=" h" {...AXIS} />
               <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [fmtHours(v), n]} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="median_hours" name="Median (h)" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
               <Bar dataKey="p90_hours" name="P90 (h)" fill={RPM.amount} radius={[4, 4, 0, 0]} />
             </BarChart>

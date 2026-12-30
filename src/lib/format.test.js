@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fmtCompact, fmtMonth, fmtPct, formatCurrency, formatIndian, formatNumber } from "./format";
+import { fmtCompact, fmtMonth, fmtPct, formatCurrency, formatIndian, formatNumber, formatRupees } from "./format";
+import { moneyText, moneyUnit, setMoneyUnit } from "./moneyUnit";
 
 describe("formatNumber", () => {
   it("uses Indian digit grouping", () => {
@@ -11,23 +12,26 @@ describe("formatNumber", () => {
   });
 });
 
-describe("formatCurrency", () => {
-  it("prefixes rupee and drops paise", () => {
-    expect(formatCurrency(1234567.89)).toBe("₹12,34,568");
+describe("money", () => {
+  it("shows every total in the one chosen unit", () => {
+    setMoneyUnit("lakh");
+    expect([formatCurrency(12345678), fmtCompact(150000), fmtCompact(-250000), fmtCompact(99), fmtCompact(0)])
+      .toEqual(["₹123.46 L", "₹1.50 L", "-₹2.50 L", "<₹0.01 L", "₹0.00 L"]);
+    setMoneyUnit("crore");
+    expect(formatCurrency(12345678)).toBe("₹1.23 Cr");
+    setMoneyUnit("full");
+    expect([formatCurrency(1234567.89), fmtCompact(150000)]).toEqual(["₹12,34,568", "₹1,50,000"]);
+    setMoneyUnit("nonsense");
+    expect(moneyUnit()).toBe("full");
+    setMoneyUnit("lakh");
   });
-});
-
-describe("formatIndian / fmtCompact", () => {
-  it("abbreviates lakh and crore", () => {
-    expect(formatIndian(150000)).toBe("1.50 L");
-    expect(formatIndian(23000000)).toBe("2.30 Cr");
-    expect(fmtCompact(150000)).toBe("₹1.50 L");
+  it("follows the unit inside server sentences", () => {
+    expect(moneyText("₹14,64,83,012 paid of ₹99 · ₹2.50 L")).toBe("₹1,464.83 L paid of ₹99 · ₹2.50 L");
+    expect(moneyText(null)).toBe("");
   });
-  it("leaves small numbers grouped", () => {
-    expect(formatIndian(99999)).toBe("99,999");
-  });
-  it("handles negatives by magnitude", () => {
-    expect(formatIndian(-250000)).toBe("-2.50 L");
+  it("keeps averages and counts in full", () => {
+    expect(formatRupees(8640.4)).toBe("₹8,640");
+    expect([formatIndian(283673), formatIndian(23000000), formatIndian(null)]).toEqual(["2,83,673", "2,30,00,000", "0"]);
   });
 });
 

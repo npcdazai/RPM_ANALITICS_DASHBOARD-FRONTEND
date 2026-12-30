@@ -4,7 +4,8 @@ import {
   ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell,
   ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
-import { fmtCompact, formatCurrency, formatIndian } from "@/lib/format";
+import { formatIndian, formatRupees } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import KPICard from "@/components/common/KPICard";
 import ChartCard from "@/components/ChartCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -19,7 +20,7 @@ import { RpmFilterBar } from "@/features/rpm/FilterBar";
 const fmtPct = (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`);
 
 export default function RpmBrePage() {
-  const rpmF = useRpmFilter("Last 30 days");
+  const rpmF = useRpmFilter();
   const { filter } = rpmF;
   const [tab, setTab] = useState("decisions");
 
@@ -54,7 +55,7 @@ export default function RpmBrePage() {
           subtitle={`${formatIndian(d.manual_review)} manual review`} />
         <KPICard label="Avg processing time" value={`${Math.round(d.avg_processing_ms || 0)} ms`} theme="amber" icon={Clock}
           sub="Per BRE evaluation" />
-        <KPICard label="Avg assigned limit" value={formatCurrency(d.avg_limit || 0)} theme="teal" icon={Shield}
+        <KPICard label="Avg assigned limit" value={formatRupees(d.avg_limit || 0)} theme="teal" icon={Shield}
           sub="Across approved evaluations" />
         <KPICard label="High-risk rule failures" value={formatIndian(sev.high_risk_failures)} theme="red" icon={ShieldAlert}
           subtitle={`Critical ${formatIndian(sev.critical_failures)} · Avg red flags ${d.avg_red_flags}`} />
@@ -113,7 +114,7 @@ export default function RpmBrePage() {
                 <BarChart data={d.limit_distribution || []}>
                   <CartesianGrid {...GRID} vertical={false} />
                   <XAxis dataKey="bucket" {...AXIS} />
-                  <YAxis {...AXIS} tickFormatter={(v) => fmtCompact(v)} />
+                  <YAxis {...AXIS} tickFormatter={moneyAxis} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => formatIndian(v)} />
                   <Bar dataKey="count" name="Evaluations" fill={RPM.disbursals} radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -209,7 +210,7 @@ export default function RpmBrePage() {
                       <td className="py-2 px-2">{formatIndian(l.cnt)}</td>
                       <td className="py-2 px-2 text-emerald-700">{formatIndian(l.approved)}</td>
                       <td className="py-2 px-2">{fmtPct(l.approval_rate)}</td>
-                      <td className="py-2 px-2">{formatCurrency(l.avg_limit)}</td>
+                      <td className="py-2 px-2">{formatRupees(l.avg_limit)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -229,7 +230,7 @@ export default function RpmBrePage() {
                 <YAxis yAxisId="cnt" {...AXIS} tickFormatter={(v) => formatIndian(v)} />
                 <YAxis yAxisId="pct" orientation="right" {...AXIS} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend />
+                <Legend itemSorter={null} />
                 <Bar yAxisId="cnt" dataKey="approved" name="Approved" stackId="b" fill={RPM.disbursals} />
                 <Bar yAxisId="cnt" dataKey="rejected" name="Rejected" stackId="b" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
                 <Line yAxisId="pct" type="monotone" dataKey="approval_rate" name="Approval %" stroke={RPM.amount} strokeWidth={2.5} dot={{ r: 3 }} />

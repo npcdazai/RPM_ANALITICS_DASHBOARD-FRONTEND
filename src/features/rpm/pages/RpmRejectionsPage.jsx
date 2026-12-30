@@ -58,7 +58,7 @@ export default function RpmRejectionsPage() {
               <XAxis dataKey="day" {...AXIS} />
               <YAxis {...AXIS} />
               <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [formatIndian(v), n]} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="ours" stackId="r" name="By our rules" fill={RPM.baseline} />
               <Bar dataKey="lender" stackId="r" name="By the lender" fill={RPM.rejected} />
             </ComposedChart>

@@ -182,8 +182,19 @@ export const useRpmLeads = (f, { status, q, limit = 50, offset = 0 } = {}) =>
 
 /* The four headline numbers every page shares (components/FlowStrip). */
 export const useRpmFlow = (f, opts) => useApiQuery("/rpm/flow", { params: channelParams(f), ...opts });
-export const useRpmFlowBySource = (f) =>
-  useApiQuery("/rpm/flow/by-source", { params: channelParams({ ...f, channel: undefined }), refresh: REFRESH.slow });
+/* 30-Dec-2026: behind the cards, per day, who pays on time, what closes next. */
+export const useRpmFlowMix = (f, on = true) =>
+  useApiQuery("/rpm/flow/mix", { params: channelParams(f), enabled: on, refresh: REFRESH.slow });
+export const useRpmFlowDaily = (f, on = true) =>
+  useApiQuery("/rpm/flow/daily", { params: channelParams(f), enabled: on, refresh: REFRESH.slow });
+export const useRpmCohortPay = (f, on = true) =>
+  useApiQuery("/rpm/cohorts/repayment", { params: channelParams(f), enabled: on, refresh: false });
+export const useRpmClosures = (days, f) =>
+  useApiQuery("/rpm/closures/upcoming", { params: { days, ...channelParams({ lender: f?.lender, channel: f?.channel }) }, refresh: false });
+export const useRpmClosuresList = (day, f) =>
+  useApiQuery("/rpm/closures/list", { params: { day, ...channelParams({ lender: f?.lender, channel: f?.channel }) }, enabled: Boolean(day), refresh: false });
+export const useRpmFlowBySource = (f, on = true) =>
+  useApiQuery("/rpm/flow/by-source", { params: channelParams({ ...f, channel: undefined }), enabled: on, refresh: REFRESH.slow });
 
 export const useRpmFlowByLender = (f) =>
   useApiQuery("/rpm/flow/by-lender", { params: channelParams({ dateFrom: f?.dateFrom, dateTo: f?.dateTo, channel: f?.channel }), refresh: REFRESH.slow });

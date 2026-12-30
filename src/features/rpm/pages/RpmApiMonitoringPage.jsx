@@ -27,7 +27,7 @@ const STATUS_BADGE = {
 };
 
 export default function RpmApiMonitoringPage() {
-  const rpmF = useRpmFilter("Last 7 days");
+  const rpmF = useRpmFilter();
   const { filter } = rpmF;
   const q = useRpmApiMonitoring({ date_from: filter.dateFrom || undefined, date_to: filter.dateTo || undefined, lender: filter.lender || undefined });
 
@@ -78,7 +78,7 @@ export default function RpmApiMonitoringPage() {
             <YAxis yAxisId="cnt" {...AXIS} tickFormatter={(v) => formatIndian(v)} />
             <YAxis yAxisId="pct" orientation="right" {...AXIS} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="cnt" dataKey="ok" name="Success Calls" stackId="a" fill={RPM.disbursals} />
             <Bar yAxisId="cnt" dataKey="fail" name="Failed Calls" stackId="a" fill={RPM.rejected} radius={[4, 4, 0, 0]} />
             <Line yAxisId="pct" type="monotone" dataKey="success_pct" name="Success %" stroke={RPM.amount} strokeWidth={2.5} dot={{ r: 3 }} />

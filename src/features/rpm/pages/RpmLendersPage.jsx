@@ -106,25 +106,25 @@ export default function RpmLendersPage() {
                  subtitle={worstSync ? `${short(worstSync.lender)} · sync errors` : "—"} />
         <KPICard label="Best Collections" value={`${bestCollect?.on_time_pct ?? 0}%`}
                  theme="light-blue" icon={TrendingUp}
-                 subtitle={bestCollect ? `${short(bestCollect.lender)} · paid on time` : "—"} />
+                 subtitle={bestCollect ? `${short(bestCollect.lender)} · of paid EMIs, on time` : "—"} />
       </div>
 
       <SectionHeader icon={Building2} title="Scorecard" />
       <ClassTable title="Lender comparison"
-        subtitle="Funnel, money, integration and collections — the three live in different tables and are assembled, not joined"
+        subtitle="Applications by application date, loans and amounts by payout date"
         columns={[
           { key: "lender", label: "Lender", fmt: "text" },
           { key: "applications", label: "Apps", fmt: "int", group: "Funnel" },
+          { key: "approved", label: "Approved", fmt: "int", group: "Funnel", pctOf: "applications", pctLabel: "Appr %", hint: "Applications the lender did not reject" },
           { key: "disbursed", label: "Disbursed", fmt: "int", group: "Funnel", pctOf: "applications", pctLabel: "Disb %" },
           { key: "rejection_pct", label: "Rej %", fmt: "pct", group: "Funnel", total: "none", render: (r) => <Rate value={r.rejection_pct} warnAbove={10} /> },
           { key: "gross_amount", label: "Amount", fmt: "lakh", group: "Money" },
-          { key: "avg_ticket", label: "Avg ticket", fmt: "amt", group: "Money",
+          { key: "avg_ticket", label: "Avg ticket", fmt: "rupee", group: "Money",
             total: (_rows, t) => (t.disbursed ? t.gross_amount / t.disbursed : null) },
           { key: "sync_error_pct", label: "Sync err %", fmt: "pct", group: "Integration & collections", total: "none", render: (r) => <Rate value={r.sync_error_pct} warnAbove={8} /> },
-          { key: "overdue_pct", label: "Overdue %", fmt: "pct", group: "Integration & collections", total: "none", render: (r) => <Rate value={r.overdue_pct} warnAbove={10} /> },
-          { key: "on_time_pct", label: "On time %", fmt: "pct", group: "Integration & collections", total: "none" },
+          { key: "on_time_pct", label: "On time, % of paid EMIs", hint: "Only EMIs already paid. For all loans due, see Who pays on time.", fmt: "pct", group: "Integration & collections", total: "none" },
         ]}
-        rows={rows} rowKey={(r) => r.lender} loading={score.isPending} error={score.error} />
+        rows={rows?.map((r) => ({ ...r, approved: r.applications - r.rejected }))} rowKey={(r) => r.lender} loading={score.isPending} error={score.error} />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <ChartCard title="Conversion by lender" subtitle="Applications routed vs funded">
@@ -135,7 +135,7 @@ export default function RpmLendersPage() {
               <YAxis {...AXIS} />
               <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [formatIndian(v), n]}
                        labelFormatter={short} />
-              <Legend />
+              <Legend itemSorter={null} />
               <Bar dataKey="applications" name="Applications" fill={RPM.applications} />
               <Bar dataKey="disbursed" name="Disbursals" fill={RPM.disbursals} radius={[4, 4, 0, 0]}>
                 <LabelList dataKey="disbursal_pct" position="top" formatter={(v) => `${v}%`}
@@ -181,7 +181,7 @@ export default function RpmLendersPage() {
             <XAxis dataKey="day" {...AXIS} />
             <YAxis {...AXIS} />
             <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [formatIndian(v), short(n)]} />
-            <Legend formatter={short} />
+            <Legend itemSorter={null} formatter={short} />
             {names.map((n, i) => (
               <Bar key={n} dataKey={n} name={n} stackId="l"
                    fill={LENDER_COLOUR[i % LENDER_COLOUR.length]} />
@@ -224,12 +224,12 @@ export default function RpmLendersPage() {
             { key: "push_attempts", label: "Push Attempts", fmt: "int" },
             { key: "unique_apps_pushed", label: "Apps Pushed", fmt: "int" },
             { key: "integ_approval_pct", label: "Integ Appr %", fmt: "pct", total: "none" },
-            { key: "avg_approved_amt", label: "Avg Appr Limit", fmt: "amt", total: "none" },
+            { key: "avg_approved_amt", label: "Avg Appr Limit", fmt: "rupee", total: "none" },
             { key: "disbursed", label: "Disbursed", fmt: "int" },
             { key: "gross", label: "Gross", fmt: "lakh" },
             { key: "net", label: "Net", fmt: "lakh" },
             { key: "open_book", label: "Open Book", fmt: "lakh" },
-            { key: "npa_90_pct", label: "90+ NPA %", fmt: "pct", total: "none", render: (c) => <Rate value={c.npa_90_pct} warnAbove={15} /> },
+            { key: "npa_pct", label: "NPA % (75+ days)", fmt: "pct", total: "none", render: (c) => <Rate value={c.npa_pct} warnAbove={15} /> },
             { key: "api_success_pct", label: "API Success %", fmt: "pct", total: "none" },
             { key: "api_4xx", label: "4xx", fmt: "int" },
             { key: "api_5xx", label: "5xx", fmt: "int", render: (c) => (

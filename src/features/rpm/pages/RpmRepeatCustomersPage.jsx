@@ -3,7 +3,7 @@ import { Repeat, Users, Send, Timer, IndianRupee, Building2, CalendarDays, Searc
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LabelList,
 } from "recharts";
-import { formatIndian, fmtCompact } from "@/lib/format";
+import { formatIndian, fmtCompact, formatRupees } from "@/lib/format";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -32,7 +32,7 @@ const SHORT = {
 const short = (l) => SHORT[l] || l || "—";
 const pct = (v) => (v === null || v === undefined ? "—" : `${v}%`);
 const num = (v) => (v === null || v === undefined ? "—" : formatIndian(v));
-const inr = (v) => (v === null || v === undefined ? "—" : `₹${formatIndian(Math.round(v))}`);
+const inr = (v) => (v === null || v === undefined ? "—" : formatRupees(v));
 /* Applied again as a share of repaid, rounded like the API's repeat_pct. */
 const days = (v) => (v === null || v === undefined ? "—" : `${v} d`);
 const fmtDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN",
@@ -42,7 +42,7 @@ const TH = "py-2 pr-4 font-medium";
 const TD = "py-2 pr-4";
 
 export default function RpmRepeatCustomersPage() {
-  const rpmF = useRpmFilter("Last 30 days");
+  const rpmF = useRpmFilter();
   const { filter } = rpmF;
   const q = useRpmCustomerRepeat(filter);
   const funnel = useRpmRepeatFunnel(filter);

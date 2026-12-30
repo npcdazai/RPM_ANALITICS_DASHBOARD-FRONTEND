@@ -1,38 +1,25 @@
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   Banknote, CreditCard, Download, IndianRupee, Percent, TrendingUp, UserPlus,
 } from "lucide-react";
 import KPICard from "@/components/common/KPICard";
-import FlowStrip, { FlowBySource } from "@/features/rpm/components/FlowStrip";
+import DailyTrend from "@/features/rpm/components/DailyTrend";
+import FlowStrip, { FlowByLeadType, FlowByLender, FlowBySource } from "@/features/rpm/components/FlowStrip";
 import LiveBadge from "@/components/LiveBadge";
-import { fmt } from "@/features/intel/lib/intelFormat";
 import { downloadTables } from "@/features/collections/lib/xlsx";
-import { useRpmExecOverview } from "@/features/rpm/api";
+import { moneyText } from "@/lib/moneyUnit";
+import InfoTip from "@/components/InfoTip";
+import { fmtCompact, formatIndian } from "@/lib/format";
+import { useRpmCohortPay, useRpmExecOverview, useRpmFlow } from "@/features/rpm/api";
+import { shortRange } from "@/features/rpm/lib/flow";
 import { useRpmFilter, withSharedFilters } from "@/features/rpm/filters";
 import { RpmFilterBar } from "@/features/rpm/FilterBar";
-import { sectionKind, targetLines } from "@/features/rpm/lib/targetLines";
+import { fmt, sectionKind, targetLines } from "@/features/rpm/lib/targetLines";
 
 const CARD_LOOK = [
   [UserPlus, "purple"], [CreditCard, "blue"], [Banknote, "navy"],
   [IndianRupee, "sunset"], [Percent, "green"], [TrendingUp, "orange"],
 ];
-const ORDER = ["target", "funnel", "bridge", "attention", "table", "other"];
-
-function Seg({ value, onChange, options, label }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-gray-100 p-0.5">
-      {/* 4th item: a "why not" note -> the option is shown disabled with it as tooltip */}
-      {options.map(([k, l, title, off]) => (
-        <button key={k} type="button" role="radio" aria-checked={value === k} title={off || title}
-          disabled={Boolean(off)} aria-disabled={Boolean(off) || undefined} onClick={() => onChange(k)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-            value === k ? "bg-white text-primary-700 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}>
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function xlsx(section) {
   const cols = section.columns || [];
@@ -61,7 +48,7 @@ function Card({ title, note, section, children }) {
         )}
       </div>
       {children}
-      {note && <div className="px-5 py-2.5 border-t border-gray-100 text-xs text-gray-400">{note}</div>}
+      {note && <div className="px-5 py-2.5 border-t border-gray-100 text-xs text-gray-400">{moneyText(note)}</div>}
     </div>
   );
 }
@@ -138,8 +125,8 @@ function AttentionBlock({ s }) {
               warn ? "border-amber-300 bg-amber-50" : "border-gray-200 bg-white"} ${r.link ? "hover:border-primary-300" : ""}`;
             const body = (
               <>
-                <strong className="text-gray-900">{r.item}</strong>
-                <span className="text-gray-600">{r.note}{r.link ? " →" : ""}</span>
+                <strong className="text-gray-900">{moneyText(r.item)}</strong>
+                <span className="text-gray-600">{moneyText(r.note)}{r.link ? " →" : ""}</span>
               </>
             );
             return (
@@ -154,108 +141,90 @@ function AttentionBlock({ s }) {
   );
 }
 
+/** The target table shows the same reading as the cards above it. */
+const FLOW_KEY = { signups: "signups", af_paid: "af_paid", disbursed: "disbursed", principal: "disbursed_amount" };
+const withFlow = (s, f) => (!f ? s : { ...s, rows: s.rows.map((r) => {
+  const v = f[FLOW_KEY[r.key]];
+  return v == null ? r : { ...r, actual: v, pct_of_target: r.target ? Number(((100 * v) / r.target).toFixed(1)) : r.pct_of_target };
+}) });
+
 /**
- * Overview → Overview tab (24-Dec-2026, contract O): port of the QuickMoney
- * redesign's executive overview. Opens on event dates, this month (MTD); six
- * target cards as 3 + 3; then Target vs actual, Funnel, Money bridge, Needs
- * attention. The live day is the "Live today" tab.
+ * Home: the business on one page. Cards (click for what is behind them), the
+ * days, who brought the customers, lenders, repayment, targets, what needs attention.
  */
 export default function RpmExecOverviewPage() {
-  const rpmF = useRpmFilter("MTD", { fromStorage: false });
-  const [params, setParams] = useSearchParams();
-  const basis = params.get("basis") === "cohort" ? "cohort" : "event";
-  const asOf = params.get("as_of") === "range_end" ? "range_end" : "now";
-  const setParam = (k, v, dflt) => setParams((p) => {
-    const n = new URLSearchParams(p);
-    if (v === dflt) n.delete(k); else n.set(k, v);
-    return n;
-  }, { replace: true });
-
-  const q = useRpmExecOverview(rpmF.filter, { basis, asOf });
+  const rpmF = useRpmFilter();
+  const { filter } = rpmF;
+  const { search } = useLocation();
+  const q = useRpmExecOverview(filter, { basis: "event", asOf: "now" });
+  const pay = useRpmCohortPay(filter, shortRange(filter));
+  const flow = useRpmFlow(filter);
   const d = q.data || {};
   // The first three (sign-ups, AF, disbursed) are in the flow strip, with their targets.
   const kpis = (d.kpis || []).slice(3, 6);
   const targetsFor = Object.fromEntries((d.kpis || []).slice(1, 3).filter((k) => k.target).map((k) => [
     k.key, [`${fmt(k.target, k.fmt)} target \u00b7 ${k.pct_of_target}% done`]]));
-  const sections = [...(d.sections || [])].sort((a, b) => ORDER.indexOf(sectionKind(a)) - ORDER.indexOf(sectionKind(b)));
-  const notReady = q.isError && [404, 405, 501].includes(q.error?.response?.status);
-  const basisUsed = d.period?.basis_used;
-  /* Cohort basis: the backend accepts it but answers basis_used = "event"
-     until it is built. Then the option is disabled with a tooltip (no
-     notice); it switches on by itself once the server answers "cohort" or
-     lists it in period.bases / period.cohort_supported. */
-  const cohortOk = basisUsed === "cohort" || d.period?.cohort_supported === true
-    || (Array.isArray(d.period?.bases) && d.period.bases.includes("cohort"));
-  const cohortOff = cohortOk ? undefined
-    : "Signup cohort: not available on this page yet (the server computes event dates only)";
-  const shownBasis = basisUsed || (cohortOk ? basis : "event");
+  const by = Object.fromEntries((d.sections || []).map((s) => [sectionKind(s), s]));
+  const p = shortRange(filter) ? pay.data?.total : null;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Overview</h1>
-          {d.period?.d0 && (
-            <p className="text-sm text-gray-500 mt-1">
-              {d.period.d0} to {d.period.d1}{d.period.mtd ? " · month to date" : ""} · {basisUsed || basis} dates
-            </p>
-          )}
+          {d.period?.d0 && <p className="text-sm text-gray-500 mt-1">{d.period.d0} to {d.period.d1}{d.period.mtd ? " · month to date" : ""}</p>}
         </div>
         <LiveBadge lastUpdated={q.lastUpdated} onRefresh={q.refetch} />
       </div>
+      <RpmFilterBar f={rpmF} endpoints={["/rpm/overview/exec"]} responses={[q.data]} />
 
-      <RpmFilterBar f={rpmF} endpoints={["/rpm/overview/exec"]} responses={[q.data]}
-        extra={(
-          <>
-            <Seg label="Basis" value={shownBasis} onChange={(v) => setParam("basis", v, "event")}
-              options={[["event", "Event dates", "each step counted on its own date"],
-                ["cohort", "Signup cohort", "what the sign-ups of the dates did later", cohortOff]]} />
-            <Seg label="As of" value={asOf} onChange={(v) => setParam("as_of", v, "now")}
-              options={[["now", "As of now"], ["range_end", "As of range end"]]} />
-          </>
-        )} />
+      <FlowStrip filter={filter} extra={targetsFor} />
 
-      {notReady ? (
+      {q.isError && !q.data ? (
         <div className="card p-6 text-sm text-gray-500">
-          Not available yet: the server does not provide /api/rpm/overview/exec. The &quot;Live today&quot; and
-          &quot;By lender&quot; tabs work meanwhile.
-        </div>
-      ) : q.isError && !q.data ? (
-        <div className="card p-6 text-sm text-gray-500">
-          Could not load the overview. <button type="button" onClick={() => q.refetch()}
+          Could not load targets and money. <button type="button" onClick={() => q.refetch()}
             className="font-semibold text-primary-600 hover:underline">Retry</button>
         </div>
       ) : (
-        <>
-          <FlowStrip filter={rpmF.filter} extra={targetsFor} />
-
-          <div className="kpi-grid kpi-grid--thirds" data-testid="exec-kpis">
-            {(q.isPending ? Array.from({ length: 3 }, () => null) : kpis).map((k, i) => {
-              const [Icon, theme] = CARD_LOOK[(i + 3) % CARD_LOOK.length];
-              if (!k) return <KPICard key={i} loading icon={Icon} theme={theme} />;
-              const t = targetLines(k);
-              return (
-                <KPICard key={k.label} label={k.label} icon={Icon} theme={theme}
-                  value={k.value === null || k.value === undefined ? "—" : fmt(k.value, k.fmt)}
-                  meta={t.meta} progress={t.progress}
-                  subtitle={[k.note, ...t.lines].filter(Boolean)} />
-              );
-            })}
-          </div>
-
-          <FlowBySource filter={rpmF.filter} />
-
-          {sections.map((s, i) => {
-            const kind = sectionKind(s);
-            if (kind === "target") return <TargetTable key={i} s={s} />;
-            if (kind === "funnel") return null; // the strip on top is this funnel
-            if (kind === "bridge") return <BridgeBlock key={i} s={s} />;
-            if (kind === "attention") return <AttentionBlock key={i} s={s} />;
-            if (s.columns) return <TargetTable key={i} s={s} />;
-            return null;
+        <div className="kpi-grid kpi-grid--thirds" data-testid="exec-kpis">
+          {(q.isPending ? Array.from({ length: 3 }, () => null) : kpis).map((k, i) => {
+            const [Icon, theme] = CARD_LOOK[(i + 3) % CARD_LOOK.length];
+            if (!k) return <KPICard key={i} loading icon={Icon} theme={theme} />;
+            const t = targetLines(k);
+            return (
+              <KPICard key={k.label} label={k.label} icon={Icon} theme={theme}
+                value={k.value === null || k.value === undefined ? "—" : fmt(k.value, k.fmt)}
+                meta={t.meta} progress={t.progress} subtitle={[moneyText(k.note), ...t.lines].filter(Boolean)} />
+            );
           })}
-        </>
+        </div>
       )}
+
+      <DailyTrend filter={filter} />
+      <FlowByLeadType filter={filter} />
+      <FlowBySource filter={filter} />
+      <FlowByLender filter={filter} />
+
+      {p && p.due > 0 && (
+        <section className="space-y-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
+            Repayment of loans due in these dates
+            <InfoTip>Loans whose due date fell in the dates and before today. Click a card for customer groups.</InfoTip>
+          </h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[["Loans due", formatIndian(p.due), `${fmtCompact(p.due_amount)} to be paid`, "purple", "/rapidmoney/repayments"],
+              ["Paid on time", `${p.on_time_pct}%`, `${formatIndian(p.on_time)} loans`, "green", "/rapidmoney/repayments"],
+              ["Overdue now", `${p.overdue_pct}%`, `${formatIndian(p.overdue)} loans · ${fmtCompact(p.overdue_amount)}`, "amber", "/rapidmoney/npa?tab=groups"],
+              ["NPA (75+ days)", formatIndian(p.npa), fmtCompact(p.npa_amount), "red", "/rapidmoney/npa"]].map(([l, v, sub, theme, to]) => (
+              <KPICard key={l} label={l} value={v} subtitle={sub} theme={theme} size="sm" to={withSharedFilters(to, search)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {by.target && <TargetTable s={withFlow(by.target, flow.data)} />}
+      {by.attention && <AttentionBlock s={by.attention} />}
+      {by.bridge && <BridgeBlock s={by.bridge} />}
     </div>
   );
 }

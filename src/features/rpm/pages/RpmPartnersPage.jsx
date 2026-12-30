@@ -105,7 +105,7 @@ export default function RpmPartnersPage() {
             <YAxis yAxisId="l" {...AXIS} />
             <YAxis yAxisId="r" orientation="right" {...AXIS} />
             <Tooltip {...TOOLTIP_STYLE} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="l" dataKey="partner_af" name="Partner" stackId="a" fill={RPM.disbursals} />
             <Bar yAxisId="l" dataKey="direct_af" name="Direct" stackId="a" fill={RPM.baseline} />
             <Line yAxisId="r" type="monotone" dataKey="partner_amount" name="Partner fees ₹"
@@ -115,19 +115,19 @@ export default function RpmPartnersPage() {
       </ChartCard>
 
       <SectionHeader icon={Wallet} title="League" />
-      <ClassTable title="By partner" subtitle={`${rows.length} partners · ordered by fees brought in`}
+      <ClassTable title="By partner" subtitle={`${rows.length} partners · ordered by fees brought in. Loans here belong to these fees, whenever they were paid out; loans paid out in the dates are on the Channels tab`}
         columns={[
           { key: "partner", label: "Partner", fmt: "text" },
           { key: "af_payments", label: "AF paid", fmt: "int", group: "Fees" },
           { key: "af_amount", label: "AF amount", fmt: "lakh", group: "Fees" },
-          { key: "customers", label: "Customers", fmt: "int", group: "Loans" },
-          { key: "repeat_pct", label: "Repeat %", fmt: "pct", group: "Loans", total: "none" },
-          { key: "rejected", label: "Rejected", fmt: "int", group: "Loans" },
-          { key: "disbursed", label: "Disbursals", fmt: "int", group: "Loans" },
-          { key: "af_to_disbursal_pct", label: "AF → disbursal", fmt: "pct", group: "Loans", total: "none",
+          { key: "customers", label: "Customers", fmt: "int", group: "What those customers did next" },
+          { key: "repeat_pct", label: "Repeat %", fmt: "pct", group: "What those customers did next", total: "none" },
+          { key: "rejected", label: "Rejected", fmt: "int", group: "What those customers did next" },
+          { key: "disbursed", label: "Disbursals", fmt: "int", group: "What those customers did next" },
+          { key: "af_to_disbursal_pct", label: "AF → disbursal", fmt: "pct", group: "What those customers did next", total: "none",
             render: (r) => <span className={conversionTone(r.af_to_disbursal_pct)}>{r.af_to_disbursal_pct ?? 0}%</span> },
-          { key: "disb_amount", label: "Disbursed", fmt: "lakh", group: "Loans" },
-          { key: "avg_ticket", label: "ATS", fmt: "amt", group: "Loans", total: "none" },
+          { key: "disb_amount", label: "Disbursed", fmt: "lakh", group: "What those customers did next" },
+          { key: "avg_ticket", label: "ATS", fmt: "rupee", group: "What those customers did next", total: "none" },
           { key: "share_pct", label: "Share", fmt: "pct", group: "Payout", total: "none" },
           ...(hasWindow ? [
             { key: "window_days", label: "Window (days)", fmt: "int", group: "Payout", total: "none" },

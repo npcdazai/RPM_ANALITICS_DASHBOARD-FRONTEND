@@ -4,6 +4,7 @@ import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
 import { formatIndian, fmtCompact } from "@/lib/format";
+import { moneyAxis } from "@/lib/moneyUnit";
 import KPICard from "@/components/common/KPICard";
 import SectionHeader from "@/components/SectionHeader";
 import ChartCard from "@/components/ChartCard";
@@ -161,9 +162,9 @@ export default function RpmCohortsPage() {
             <CartesianGrid {...GRID} />
             <XAxis dataKey="cohort" {...AXIS} />
             <YAxis yAxisId="l" {...AXIS} tickFormatter={formatIndian} />
-            <YAxis yAxisId="r" orientation="right" {...AXIS} tickFormatter={fmtCompact} />
+            <YAxis yAxisId="r" orientation="right" {...AXIS} tickFormatter={moneyAxis} />
             <Tooltip {...TOOLTIP_STYLE} formatter={(v, n) => [n === "Gross Volume" ? fmtCompact(v) : formatIndian(v), n]} />
-            <Legend />
+            <Legend itemSorter={null} />
             <Bar yAxisId="l" dataKey="cohort_size" name="Cohort Size" fill={RPM.applications} />
             <Bar yAxisId="l" dataKey="converted_borrowers" name="Borrowers" fill={RPM.disbursals} />
             <Line yAxisId="r" type="monotone" dataKey="total_gross" name="Gross Volume" stroke={RPM.amount} strokeWidth={2.2} />
